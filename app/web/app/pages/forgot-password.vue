@@ -1,7 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-const { t } = useI18n()
-useSeoMeta({ title: () => `${t('auth.recoverTitle')} · HR365°` })
+useSeoMeta({ title: 'Recover password · HR365°' })
 
 const identity = ref('')
 const code = ref('')
@@ -17,7 +16,7 @@ const message = (error: unknown) => (error as { data?: { statusMessage?: string,
   || (error as { data?: { detail?: string } }).data?.detail
   || (error as { statusMessage?: string }).statusMessage
   || (error as { message?: string }).message
-  || t('auth.recoveryFailed')
+  || 'We could not complete password recovery.'
 
 function handleRecoveryError(error: unknown) {
   const detail = message(error)
@@ -28,7 +27,7 @@ function handleRecoveryError(error: unknown) {
     password.value = ''
     confirmation.value = ''
     step.value = 'identify'
-    errorMessage.value = t('auth.recoveryExpired')
+    errorMessage.value = 'Your recovery session expired or was replaced. Start again with your mobile number or username.'
     return
   }
   errorMessage.value = detail
@@ -38,11 +37,11 @@ async function start() {
   if (loading.value) return
   errorMessage.value = ''
   if (!identity.value.trim()) {
-    errorMessage.value = t('auth.enterIdentityPrompt')
+    errorMessage.value = 'Enter your mobile number or username.'
     return
   }
   if (identity.value.includes('@')) {
-    errorMessage.value = t('auth.noEmailIdentity')
+    errorMessage.value = 'Enter your mobile number or username, not your email address.'
     return
   }
   loading.value = true
@@ -61,7 +60,7 @@ async function verify() {
   if (loading.value) return
   errorMessage.value = ''
   if (!code.value.trim()) {
-    errorMessage.value = t('auth.enterAuthCode')
+    errorMessage.value = 'Enter your authenticator code.'
     return
   }
   loading.value = true
@@ -80,7 +79,7 @@ async function reset() {
   if (loading.value) return
   errorMessage.value = ''
   if (password.value !== confirmation.value) {
-    errorMessage.value = t('auth.passwordsMismatch')
+    errorMessage.value = 'The passwords do not match.'
     return
   }
   loading.value = true
@@ -97,25 +96,25 @@ async function reset() {
 
 <template>
   <div>
-    <h1>{{ step === 'done' ? t('auth.recoverDoneHeading') : t('auth.recoverHeading') }}</h1>
+    <h1>{{ step === 'done' ? 'You’re ready to return.' : 'Reset your password' }}</h1>
     <p class="auth-description">
-      {{ t('auth.recoverSubtitle') }}
+      Use the authenticator app linked to your HR365° account. Resetting your password signs out your other sessions.
     </p>
     <ol
       class="auth-steps"
-      :aria-label="t('auth.recoveryStepsAria')"
+      aria-label="Password recovery progress"
     >
       <li :aria-current="step === 'identify' ? 'step' : undefined">
-        1. {{ t('auth.steps.account') }}
+        1. Account
       </li>
       <li :aria-current="step === 'verify' ? 'step' : undefined">
-        2. {{ t('auth.steps.verify') }}
+        2. Verify
       </li>
       <li :aria-current="step === 'reset' ? 'step' : undefined">
-        3. {{ t('auth.steps.password') }}
+        3. Password
       </li>
       <li :aria-current="step === 'done' ? 'step' : undefined">
-        4. {{ t('auth.steps.complete') }}
+        4. Complete
       </li>
     </ol>
     <div
@@ -136,7 +135,7 @@ async function reset() {
     >
       <UFormField
         v-if="step === 'identify'"
-        :label="t('auth.identityLabel')"
+        label="Mobile number or username"
         name="identity"
         required
       >
@@ -145,14 +144,14 @@ async function reset() {
           class="w-full"
           size="xl"
           autocomplete="username"
-          :placeholder="t('auth.identityPlaceholder')"
+          placeholder="Enter mobile number or username"
           :autocapitalize="'none'"
           :spellcheck="false"
         />
       </UFormField>
       <UFormField
         v-else-if="step === 'verify'"
-        :label="t('auth.authenticatorCodeLabel')"
+        label="Authenticator code"
         name="code"
         required
       >
@@ -162,31 +161,31 @@ async function reset() {
           size="xl"
           inputmode="numeric"
           autocomplete="one-time-code"
-          :placeholder="t('auth.authenticatorCodePlaceholder')"
+          placeholder="Enter 6-digit code"
           autofocus
         />
       </UFormField>
       <template v-else>
         <UFormField
-          :label="t('auth.newPasswordLabel')"
+          label="New password"
           name="password"
           required
         >
           <AuthPasswordInput
             v-model="password"
             autocomplete="new-password"
-            :placeholder="t('auth.newPasswordPlaceholder')"
+            placeholder="Create your new password"
           />
         </UFormField>
         <UFormField
-          :label="t('auth.confirmPasswordLabel')"
+          label="Confirm new password"
           name="confirmation"
           required
         >
           <AuthPasswordInput
             v-model="confirmation"
             autocomplete="new-password"
-            :placeholder="t('auth.confirmPasswordPlaceholder')"
+            placeholder="Re-enter your new password"
           />
         </UFormField>
       </template>
@@ -198,7 +197,7 @@ async function reset() {
         :disabled="loading"
         trailing-icon="i-lucide-arrow-right"
       >
-        {{ step === 'identify' ? t('auth.continueBtn') : step === 'verify' ? t('auth.verifyAuthBtn') : t('auth.setNewPasswordBtn') }}
+        {{ step === 'identify' ? 'Continue' : step === 'verify' ? 'Verify authenticator' : 'Set new password' }}
       </UButton>
     </form>
     <div
@@ -209,8 +208,8 @@ async function reset() {
       <UAlert
         color="success"
         variant="soft"
-        :title="t('auth.passwordChangedTitle')"
-        :description="t('auth.passwordChangedBody')"
+        title="Password changed"
+        description="All sessions were ended. Sign in with your new password."
       />
     </div>
     <div class="auth-secondary-links">
@@ -220,7 +219,7 @@ async function reset() {
       ><UIcon
         name="i-lucide-arrow-left"
         class="mr-2 size-4"
-      />{{ step === 'done' ? t('auth.returnToSignIn') : t('auth.backToSignIn') }}</NuxtLink>
+      />{{ step === 'done' ? 'Return to sign in' : 'Back to sign in' }}</NuxtLink>
     </div>
   </div>
 </template>

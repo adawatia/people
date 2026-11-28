@@ -3,8 +3,7 @@ import type { FormError, FormErrorEvent } from '@nuxt/ui'
 import type { MfaChallenge } from '#shared/types/auth'
 
 definePageMeta({ layout: 'auth' })
-const { t } = useI18n()
-useSeoMeta({ title: () => `${t('auth.techSignInTitle')} · HR365°` })
+useSeoMeta({ title: 'Technical sign-in · HR365°' })
 
 /**
  * Super Admin sign-in. Deliberately a different route from /login: the technical
@@ -18,7 +17,6 @@ const form = reactive({ identity: '', password: '' })
 const formRef = useTemplateRef('formRef')
 const errorMessage = ref('')
 const errorTitle = ref('')
-const rateLimited = ref(false)
 const challenge = ref<MfaChallenge | null>(null)
 const countdown = ref(0)
 let countdownTimer: ReturnType<typeof setInterval> | null = null
@@ -42,10 +40,9 @@ function startCountdown(seconds: number) {
         clearInterval(countdownTimer)
         countdownTimer = null
       }
-      if (rateLimited.value) {
+      if (errorTitle.value === 'Too many attempts') {
         errorMessage.value = ''
         errorTitle.value = ''
-        rateLimited.value = false
       }
     }
   }, 1000)
@@ -62,22 +59,22 @@ function validate(state: { identity?: string, password?: string }): FormError[] 
   const errors: FormError[] = []
   const id = state.identity?.trim() || ''
   if (!id) {
-    errors.push({ name: 'identity', message: t('auth.techUsernameRequired') })
+    errors.push({ name: 'identity', message: 'Technical username is required.' })
   } else if (id.includes('@') || id.startsWith('+') || /^\d+$/.test(id)) {
     errors.push({
       name: 'identity',
-      message: t('auth.techUsernameNoEmailOrPhone')
+      message: 'Sign in with your technical username (not an email or mobile number).'
     })
   }
   if (!state.password) {
-    errors.push({ name: 'password', message: t('auth.passwordRequired') })
+    errors.push({ name: 'password', message: 'Password is required.' })
   }
   return errors
 }
 
 function onError(event: FormErrorEvent) {
   if (!form.identity.trim() || !form.password) {
-    errorMessage.value = t('auth.enterTechCredentials')
+    errorMessage.value = 'Enter the technical username and password.'
   } else if (event.errors?.[0]?.message) {
     errorMessage.value = event.errors[0].message
   }
@@ -87,7 +84,6 @@ watch(() => form.identity, () => {
   if (errorMessage.value && countdown.value === 0) {
     errorMessage.value = ''
     errorTitle.value = ''
-    rateLimited.value = false
   }
   formRef.value?.clear()
 })
@@ -95,7 +91,6 @@ watch(() => form.password, () => {
   if (errorMessage.value && countdown.value === 0) {
     errorMessage.value = ''
     errorTitle.value = ''
-    rateLimited.value = false
   }
   formRef.value?.clear()
 })
@@ -104,7 +99,6 @@ async function submit() {
   if (auth.loading.value || countdown.value > 0) return
   errorMessage.value = ''
   errorTitle.value = ''
-  rateLimited.value = false
 
   try {
     const result = await auth.login({ ...form, accountType: 'super_admin' })
@@ -119,15 +113,14 @@ async function submit() {
     const rawMsg = candidate.data?.detail || candidate.data?.statusMessage || candidate.data?.message || candidate.statusMessage || ''
 
     if (status === 429) {
-      rateLimited.value = true
-      errorTitle.value = t('auth.tooManyAttemptsTitle')
-      errorMessage.value = rawMsg || t('auth.tooManyAttemptsBody')
+      errorTitle.value = 'Too many attempts'
+      errorMessage.value = rawMsg || 'Too many failed login attempts.'
       startCountdown(30)
     } else {
-      errorTitle.value = t('auth.invalidCredentialsTitle')
+      errorTitle.value = 'Invalid credentials'
       errorMessage.value = rawMsg === 'Invalid login credentials'
-        ? t('auth.checkTechCredentials')
-        : (rawMsg || t('auth.credentialsNotAccepted'))
+        ? 'Check your technical username and password. Passwords are case-sensitive.'
+        : (rawMsg || 'Those credentials were not accepted. Passwords are case-sensitive.')
     }
   }
 }
@@ -148,9 +141,9 @@ async function afterMfa() {
       @cancelled="challenge = null"
     />
     <template v-else>
-      <h1>{{ t('auth.techSignInHeading') }}</h1>
+      <h1>Technical administration</h1>
       <p class="auth-description">
-        {{ t('auth.techSignInSubtitle') }}
+        Restricted to system administrators. For workforce access, use employee sign-in.
       </p>
       <UForm
         ref="formRef"
@@ -162,7 +155,7 @@ async function afterMfa() {
         @error="onError"
       >
         <UFormField
-          :label="t('auth.techUsernameLabel')"
+          label="Technical username"
           name="identity"
           required
         >
@@ -171,13 +164,13 @@ async function afterMfa() {
             class="w-full"
             size="xl"
             autocomplete="username"
-            :placeholder="t('auth.techUsernamePlaceholder')"
+            placeholder="Enter technical username"
             :autocapitalize="'none'"
             :spellcheck="false"
           />
         </UFormField>
         <UFormField
-          :label="t('auth.passwordLabel')"
+          label="Password"
           name="password"
           required
         >
@@ -191,7 +184,7 @@ async function afterMfa() {
             color="success"
             variant="soft"
             icon="i-lucide-shield-check"
-            :description="t('auth.passwordChangedNotice')"
+            description="Your password was changed and every device was signed out. Sign in with your new password."
           />
         </div>
         <div
@@ -203,7 +196,7 @@ async function afterMfa() {
             variant="soft"
             icon="i-lucide-circle-alert"
             :title="errorTitle || undefined"
-            :description="countdown > 0 ? t('auth.tooManyCountdown', { seconds: countdown }) : errorMessage"
+            :description="countdown > 0 ? `Too many failed login attempts. You can try again in ${countdown}s.` : errorMessage"
           />
         </div>
         <UButton
@@ -214,11 +207,11 @@ async function afterMfa() {
           :disabled="auth.loading.value || countdown > 0"
           trailing-icon="i-lucide-arrow-right"
         >
-          {{ countdown > 0 ? t('auth.tryAgainIn', { seconds: countdown }) : t('auth.signInButton') }}
+          {{ countdown > 0 ? `Try again in ${countdown}s` : 'Sign in' }}
         </UButton>
       </UForm>
       <p class="auth-security-note">
-        {{ t('auth.techSecurityNote') }}
+        Technical sign-ins are audited. A second factor is required once enrolled.
       </p>
       <div class="auth-secondary-links">
         <NuxtLink
@@ -227,7 +220,7 @@ async function afterMfa() {
         ><UIcon
           name="i-lucide-arrow-left"
           class="mr-2 size-4"
-        />{{ t('auth.employeeSignInLink') }}</NuxtLink>
+        />Employee sign-in</NuxtLink>
       </div>
     </template>
   </div>

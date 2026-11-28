@@ -1,9 +1,8 @@
 <script setup lang="ts">
-const { t } = useI18n()
 const route = useRoute()
 const isTechnical = computed(() => route.path.startsWith('/admin'))
 const brandLink = computed(() => (isTechnical.value ? '/admin/login' : '/login'))
-const brandLabel = computed(() => (isTechnical.value ? t('auth.brandTechnical') : t('auth.brandSignIn')))
+const brandLabel = computed(() => (isTechnical.value ? 'HR365° — technical administration' : 'HR365° — sign in'))
 </script>
 
 <template>

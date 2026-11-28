@@ -1,14 +1,9 @@
 <script setup lang="ts">
 useHead({ titleTemplate: '%s' })
-const { t, locale, setLocale } = useI18n()
 const route = useRoute()
 const technical = computed(() => route.path === '/admin/login')
 const recovery = computed(() => route.path === '/forgot-password')
 const year = useState('auth-copyright-year', () => new Date().getFullYear())
-const languageMenuItems = computed(() => [[
-  { label: 'English', icon: locale.value === 'en' ? 'i-lucide-check' : undefined, onSelect: () => setLocale('en') },
-  { label: 'हिन्दी (Hindi)', icon: locale.value === 'hi' ? 'i-lucide-check' : undefined, onSelect: () => setLocale('hi') }
-]])
 </script>
 
 <template>
@@ -19,24 +14,8 @@ const languageMenuItems = computed(() => [[
     <header class="auth-header">
       <AuthBrand />
       <div class="auth-header-actions">
-        <UDropdownMenu
-          :items="languageMenuItems"
-          :content="{ align: 'end' }"
-        >
-          <UTooltip :text="t('shell.switchLanguage')">
-            <UButton
-              icon="i-lucide-languages"
-              color="neutral"
-              variant="ghost"
-              class="auth-theme-toggle"
-              :aria-label="t('shell.switchLanguage')"
-            />
-          </UTooltip>
-        </UDropdownMenu>
         <ClientOnly>
-          <UTooltip :text="t('shell.toggleColorMode')">
-            <UColorModeButton class="auth-theme-toggle" />
-          </UTooltip>
+          <UColorModeButton class="auth-theme-toggle" />
           <template #fallback>
             <span
               class="auth-theme-toggle"
@@ -50,14 +29,14 @@ const languageMenuItems = computed(() => [[
       <section
         v-if="!technical"
         class="auth-story"
-        :aria-label="t('auth.storyAria')"
+        aria-label="About HR365°"
       >
         <div class="auth-story-copy">
-          <h2>{{ t('auth.storyHeadline') }}</h2>
+          <h2>A little more clarity. Every workday.</h2>
         </div>
         <AuthWorkdayArt :technical="technical" />
         <div class="auth-story-bottom">
-          <span>{{ t('auth.storyFooterTag') }}</span>
+          <span>Made for the everyday</span>
           <span class="hr365-wordmark text-sm">
             <span class="hr365-wordmark-hr">HR</span><span class="hr365-wordmark-num">365</span><span class="hr365-wordmark-deg">°</span>
           </span>
@@ -65,7 +44,7 @@ const languageMenuItems = computed(() => [[
       </section>
       <section
         class="auth-form-region"
-        :aria-label="technical ? t('auth.techRegionAria') : recovery ? t('auth.recoveryRegionAria') : t('auth.workforceRegionAria')"
+        :aria-label="technical ? 'Technical sign-in' : recovery ? 'Account recovery' : 'Workforce sign-in'"
       >
         <div class="auth-form-content">
           <slot />
@@ -78,7 +57,7 @@ const languageMenuItems = computed(() => [[
         target="_blank"
         rel="noopener noreferrer"
         class="underline-offset-4 hover:underline"
-      >Datlabs</a>. {{ t('auth.allRightsReserved') }}</span>
+      >Datlabs</a>. All rights reserved.</span>
       <a
         href="https://datlabs.in"
         target="_blank"
