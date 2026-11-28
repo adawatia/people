@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { PaginatedResponse } from '#shared/types/pagination'
+
 const { t } = useI18n()
 
 defineOptions({ inheritAttrs: false })

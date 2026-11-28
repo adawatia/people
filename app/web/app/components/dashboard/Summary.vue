@@ -6,16 +6,15 @@ defineProps<{
   pending?: boolean
   unavailable?: boolean
 }>()
-const { t, locale } = useI18n()
-const numberFormat = computed(() => new Intl.NumberFormat(locale.value === 'hi' ? 'hi-IN' : 'en-IN', { maximumFractionDigits: 20 }))
-const displayValue = (value: number | string) => typeof value === 'number' ? numberFormat.value.format(value) : value
+const numberFormat = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 20 })
+const displayValue = (value: number | string) => typeof value === 'number' ? numberFormat.format(value) : value
 </script>
 
 <template>
   <dl
     class="dashboard-summary"
     :class="{ 'dashboard-summary--compact': variant === 'compact', 'dashboard-summary--workforce': !variant || variant === 'workforce', 'dashboard-summary--technical': variant === 'technical', 'dashboard-summary--executive': variant === 'executive', 'dashboard-summary--paired': variant === 'paired' }"
-    :aria-label="label || t('dashboard.summaryAria')"
+    :aria-label="label || 'Dashboard summary'"
     :aria-busy="pending"
   >
     <div
