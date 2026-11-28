@@ -7,6 +7,7 @@ export interface WorkArrangement {
   employee_id: number
   employee_name?: string | null
   employee_code?: string | null
+  employee_photo_url?: string | null
   arrangement_type: WorkArrangementType
   from_date: string
   to_date: string

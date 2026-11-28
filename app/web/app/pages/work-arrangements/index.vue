@@ -3,8 +3,9 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { WorkArrangement, WorkArrangementType } from '#shared/types/work-arrangement'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 useSeoMeta({ title: () => t('nav.workArrangements') })
+const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
@@ -13,7 +14,7 @@ const toast = useToast()
 function copyArrangementId(id: number) {
   if (import.meta.client) {
     navigator.clipboard?.writeText(String(id))
-    toast.add({ title: `Copied request #${id}`, color: 'success' })
+    toast.add({ title: t('common.copiedRequest', { id }), color: 'success' })
   }
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
@@ -26,12 +27,12 @@ const filter = list.field('status')
 const today = new Date().toISOString().slice(0, 10)
 const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
 
-const typeConfig: Record<WorkArrangementType, { label: string, description: string, icon: string, tone: string }> = {
-  WORK_FROM_HOME: { label: 'Work from home', description: 'Request to work remotely from your residence', icon: 'i-lucide-house-wifi', tone: 'var(--people-forest)' },
-  OUT_DUTY: { label: 'Out duty', description: 'Official work away from your workplace', icon: 'i-lucide-building-2', tone: 'var(--people-blue)' },
-  FIELD_WORK: { label: 'Field work', description: 'Work at a client or field location', icon: 'i-lucide-map-pin', tone: 'var(--people-peach)' },
-  OFFICE: { label: 'Office', description: 'Temporary office-based arrangement', icon: 'i-lucide-briefcase-business', tone: 'var(--people-mint)' }
-}
+const typeConfig = computed<Record<WorkArrangementType, { label: string, description: string, icon: string, tone: string }>>(() => ({
+  WORK_FROM_HOME: { label: t('workArrangements.types.WORK_FROM_HOME.label'), description: t('workArrangements.types.WORK_FROM_HOME.description'), icon: 'i-lucide-house-wifi', tone: 'var(--people-forest)' },
+  OUT_DUTY: { label: t('workArrangements.types.OUT_DUTY.label'), description: t('workArrangements.types.OUT_DUTY.description'), icon: 'i-lucide-building-2', tone: 'var(--people-blue)' },
+  FIELD_WORK: { label: t('workArrangements.types.FIELD_WORK.label'), description: t('workArrangements.types.FIELD_WORK.description'), icon: 'i-lucide-map-pin', tone: 'var(--people-peach)' },
+  OFFICE: { label: t('workArrangements.types.OFFICE.label'), description: t('workArrangements.types.OFFICE.description'), icon: 'i-lucide-briefcase-business', tone: 'var(--people-mint)' }
+}))
 
 const { data: rawRequests, pending, error, refresh } = await useAsyncData('my-work-arrangements', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
@@ -58,7 +59,7 @@ function formatDate(value?: string | null) {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 function openRequest() {
   Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
@@ -82,11 +83,11 @@ async function submitRequest() {
       }
     })
     requestOpen.value = false
-    toast.add({ title: 'Work arrangement requested', description: 'Your request is ready for review.', color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: t('workArrangements.toasts.submittedTitle'), description: t('workArrangements.toasts.submittedDesc'), color: 'success', icon: 'i-lucide-circle-check' })
     await refresh()
   } catch (submitError) {
     const message = (submitError as { data?: { statusMessage?: string } }).data?.statusMessage
-    toast.add({ title: 'Could not submit request', description: message || 'Check the dates and try again.', color: 'error' })
+    toast.add({ title: t('workArrangements.toasts.submitErrorTitle'), description: message || t('workArrangements.toasts.submitErrorDesc'), color: 'error' })
   } finally {
     submitting.value = false
   }
@@ -103,12 +104,12 @@ async function confirmCancellation() {
   cancellingId.value = item.id
   try {
     await api.request(`work-arrangements/${item.id}/cancel`, { method: 'PATCH' })
-    toast.add({ title: 'Request cancelled', color: 'neutral', icon: 'i-lucide-ban' })
+    toast.add({ title: t('workArrangements.toasts.cancelled'), color: 'neutral', icon: 'i-lucide-ban' })
     cancelTarget.value = null
     await refresh()
   } catch (cancelError) {
     const message = (cancelError as { data?: { statusMessage?: string } }).data?.statusMessage
-    toast.add({ title: 'Could not cancel request', description: message || 'Please try again.', color: 'error' })
+    toast.add({ title: t('leaves.toasts.cancelErrorTitle'), description: message || t('common.tryAgainMoment'), color: 'error' })
   } finally {
     cancellingId.value = null
   }
@@ -125,9 +126,9 @@ async function confirmCancellation() {
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Work arrangements
+          {{ t('nav.workArrangements') }}
         </h1><p class="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          {{ selfService ? 'Request to work from home and follow the status of your requests.' : 'Review work arrangement requests within your authorized scope.' }}
+          {{ selfService ? t('workArrangements.selfSubtitle') : t('workArrangements.scopedSubtitle') }}
         </p>
       </div><UButton
         v-if="selfService"
@@ -136,7 +137,7 @@ async function confirmCancellation() {
         :disabled="!employeeId"
         @click="openRequest"
       >
-        New request
+        {{ t('workArrangements.newRequest') }}
       </UButton>
     </div>
 
@@ -146,8 +147,8 @@ async function confirmCancellation() {
       color="warning"
       variant="soft"
       icon="i-lucide-user-round-x"
-      title="No employee profile is linked"
-      description="Ask your administrator to link this account before creating requests."
+      :title="t('common.noLinkedEmployeeTitle')"
+      :description="t('workArrangements.noLinkedEmployeeDesc')"
     />
     <UAlert
       v-if="error"
@@ -155,9 +156,9 @@ async function confirmCancellation() {
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      title="Updates could not be loaded"
-      description="We couldn’t refresh your work arrangement requests right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh requests', onClick: () => refresh() }]"
+      :title="t('common.updatesLoadErrorTitle')"
+      :description="t('workArrangements.loadErrorDesc')"
+      :actions="[{ label: t('workArrangements.refreshRequests'), onClick: () => refresh() }]"
     />
     <UAlert
       v-else-if="selfService"
@@ -165,8 +166,8 @@ async function confirmCancellation() {
       color="info"
       variant="soft"
       icon="i-lucide-construction"
-      title="Work from home requests are in progress"
-      description="This feature is being built step by step. For now, you can submit and track work-from-home requests here."
+      :title="t('workArrangements.wfhNoticeTitle')"
+      :description="t('workArrangements.wfhNoticeDesc')"
     />
 
     <template v-if="selfService && employeeId">
@@ -191,9 +192,9 @@ async function confirmCancellation() {
         <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
-              Request history
+              {{ t('workArrangements.historyHeading') }}
             </h3><p class="mt-1 text-sm text-muted">
-              Current and previous work arrangements
+              {{ t('workArrangements.historySubtitle') }}
             </p>
           </div>
         </div>
@@ -202,8 +203,8 @@ async function confirmCancellation() {
           v-model:sort-by="list.sortBy.value"
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
-          :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-          search-placeholder="Search work arrangements"
+          :sorts="[{ label: t('common.submitted'), value: 'created_at' }, { label: t('common.status'), value: 'status' }]"
+          :search-placeholder="t('workArrangements.searchPlaceholder')"
           @clear="list.clear"
         >
           <template #quick>
@@ -216,7 +217,7 @@ async function confirmCancellation() {
               :aria-pressed="filter === option"
               @click="filter = option"
             >
-              {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
+              {{ option === 'ALL' ? t('common.allStatuses') : t(`workflow.status.${option}`) }}
             </UButton>
           </template>
         </ListControls>
@@ -251,7 +252,7 @@ async function confirmCancellation() {
                   <h4 class="break-words font-semibold">
                     {{ typeConfig[item.arrangement_type].label }}
                   </h4><p class="mt-1 text-xs text-muted">
-                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ Math.floor((new Date(`${item.to_date}T00:00:00`).getTime() - new Date(`${item.from_date}T00:00:00`).getTime()) / 86400000) + 1 }} day(s)
+                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ Math.floor((new Date(`${item.to_date}T00:00:00`).getTime() - new Date(`${item.from_date}T00:00:00`).getTime()) / 86400000) + 1 }} {{ t('reports.daysUnit') }}
                   </p>
                 </div>
               </div><div class="flex items-center gap-1.5">
@@ -260,9 +261,9 @@ async function confirmCancellation() {
                 <UDropdownMenu
                   :items="[
                     ...(['PENDING', 'APPROVED'].includes(item.status)
-                      ? [[{ label: 'Cancel request', icon: 'i-lucide-undo-2', disabled: cancellingId === item.id, onSelect: () => cancelRequest(item) }]]
+                      ? [[{ label: t('common.cancelRequest'), icon: 'i-lucide-undo-2', disabled: cancellingId === item.id, onSelect: () => cancelRequest(item) }]]
                       : []),
-                    [{ label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }]
+                    [{ label: t('common.copyId', { id: item.id }), icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }]
                   ]"
                   :content="{ align: 'end' }"
                 >
@@ -299,14 +300,14 @@ async function confirmCancellation() {
               :disabled="cancellingId === item.id"
               @click="cancelRequest(item)"
             >
-              Cancel request
+              {{ t('common.cancelRequest') }}
             </UButton>
           </article>
         </div>
         <ListEmptyState
           v-else-if="!pending && !error"
-          title="No work arrangement requests"
-          description="Your requests will appear here when you need to work from home."
+          :title="t('workArrangements.emptyTitle')"
+          :description="t('workArrangements.emptyDesc')"
           :filtered="list.active.value"
           icon="i-lucide-briefcase-business"
           @reset="list.clear"
@@ -323,8 +324,8 @@ async function confirmCancellation() {
         v-model:sort-by="list.sortBy.value"
         v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
-        :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-        search-placeholder="Search employee name or code"
+        :sorts="[{ label: t('common.submitted'), value: 'created_at' }, { label: t('common.status'), value: 'status' }]"
+        :search-placeholder="t('reports.searchPlaceholder')"
         @clear="list.clear"
       >
         <template #quick>
@@ -337,7 +338,7 @@ async function confirmCancellation() {
             :aria-pressed="filter === option"
             @click="filter = option"
           >
-            {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
+            {{ option === 'ALL' ? t('common.allStatuses') : t(`workflow.status.${option}`) }}
           </UButton>
         </template>
       </ListControls>
@@ -356,9 +357,9 @@ async function confirmCancellation() {
         class="m-5"
         color="warning"
         variant="soft"
-        title="Requests could not be loaded"
-        description="Refresh to try again. The list is restricted to your assigned scope."
-        :actions="[{ label: 'Refresh', onClick: () => refresh() }]"
+        :title="t('common.requestsLoadErrorTitle')"
+        :description="t('workArrangements.scopedLoadErrorDesc')"
+        :actions="[{ label: t('common.refresh'), onClick: () => refresh() }]"
       />
       <div
         v-if="filtered.length"
@@ -369,10 +370,13 @@ async function confirmCancellation() {
           :key="item.id"
           class="flex flex-wrap items-center gap-3 p-5 sm:px-6"
         >
-          <UAvatar :text="(item.employee_name || `E${item.employee_id}`).split(/\s+/).map(part => part[0]).join('').slice(0, 2)" />
+          <EmployeeAvatar
+            :src="item.employee_photo_url"
+            :name="item.employee_name || t('common.employeeFallback', { id: item.employee_id })"
+          />
           <div class="min-w-0 flex-1">
             <p class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
+              {{ item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
             </p>
             <p class="text-xs text-muted">
               {{ typeConfig[item.arrangement_type].label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
@@ -387,7 +391,7 @@ async function confirmCancellation() {
             <UDropdownMenu
               :items="[[
                 { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
-                { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
+                { label: t('common.copyId', { id: item.id }), icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
               ]]"
               :content="{ align: 'end' }"
             >
@@ -406,8 +410,8 @@ async function confirmCancellation() {
       </div>
       <ListEmptyState
         v-else-if="!pending && !error"
-        title="No requests found"
-        description="Work arrangement requests are shown within your assigned scope."
+        :title="t('common.noRequestsFound')"
+        :description="t('workArrangements.scopedEmptyDesc')"
         :filtered="list.active.value"
         @reset="list.clear"
       />
@@ -415,13 +419,13 @@ async function confirmCancellation() {
 
     <UModal
       v-model:open="requestOpen"
-      title="Request work from home"
-      description="Provide the dates and context for your approver."
+      :title="t('workArrangements.modalTitle')"
+      :description="t('workArrangements.modalDesc')"
     >
       <template #body>
         <div class="mt-6 grid gap-5 sm:grid-cols-2">
           <UFormField
-            label="From"
+            :label="t('common.from')"
             required
           >
             <UInput
@@ -432,8 +436,8 @@ async function confirmCancellation() {
               :min="today"
             />
           </UFormField><UFormField
-            label="To"
-            :error="requestDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
+            :label="t('common.to')"
+            :error="requestDays <= 0 ? t('leaves.invalidDateRange') : undefined"
             required
           >
             <UInput
@@ -445,8 +449,8 @@ async function confirmCancellation() {
             />
           </UFormField><UFormField
             class="sm:col-span-2"
-            label="Contact phone"
-            help="Optional number where you can be reached during this arrangement."
+            :label="t('workArrangements.contactPhone')"
+            :help="t('workArrangements.contactPhoneHelp')"
           >
             <UInput
               v-model="form.contact_phone"
@@ -457,33 +461,33 @@ async function confirmCancellation() {
             />
           </UFormField><UFormField
             class="sm:col-span-2"
-            label="Reason"
-            :error="form.reason && form.reason.trim().length < 5 ? 'Enter at least 5 characters.' : undefined"
+            :label="t('common.reason')"
+            :error="form.reason && form.reason.trim().length < 5 ? t('common.min5Chars') : undefined"
             required
           >
             <UTextarea
               v-model="form.reason"
               class="w-full"
               :rows="4"
-              placeholder="Explain the business or personal context for your approver."
+              :placeholder="t('workArrangements.reasonPlaceholder')"
             />
           </UFormField>
         </div><div class="mt-5 rounded-2xl bg-[var(--people-forest)] p-4 text-sm">
-          <span class="font-semibold">{{ requestDays }} day{{ requestDays === 1 ? '' : 's' }}</span><span class="ml-2 text-muted">requested as {{ typeConfig[form.arrangement_type].label.toLowerCase() }}</span>
+          <span class="font-semibold">{{ requestDays }} {{ t('reports.daysUnit') }}</span><span class="ml-2 text-muted">· {{ typeConfig[form.arrangement_type].label }}</span>
         </div><div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
           <UButton
             color="neutral"
             variant="soft"
             @click="requestOpen = false"
           >
-            Cancel
+            {{ t('common.cancel') }}
           </UButton><UButton
             icon="i-lucide-send"
             :loading="submitting"
             :disabled="submitting || !formValid"
             @click="submitRequest"
           >
-            Submit request
+            {{ t('common.submitRequest') }}
           </UButton>
         </div>
       </template>
@@ -495,17 +499,17 @@ async function confirmCancellation() {
       :total="requests?.total || 0"
       :total-pages="requests?.total_pages"
       :loading="pending"
-      label="requests"
+      :label="t('common.requestsLabel')"
     />
     <UModal
       :open="!!cancelTarget"
-      title="Cancel request"
-      description="Confirm cancellation. The work arrangement will no longer apply."
+      :title="t('common.cancelRequest')"
+      :description="t('workArrangements.cancelModalDesc')"
       @update:open="value => { if (!value && !cancellingId) cancelTarget = null }"
     >
       <template #body>
         <p class="text-sm text-muted">
-          This cancels the request and removes any approved work arrangement for its dates.
+          {{ t('workArrangements.cancelModalBody') }}
         </p>
       </template>
       <template #footer>
@@ -515,7 +519,7 @@ async function confirmCancellation() {
           :disabled="!!cancellingId"
           @click="cancelTarget = null"
         >
-          Keep request
+          {{ t('common.keepRequest') }}
         </UButton>
         <UButton
           color="error"
@@ -523,7 +527,7 @@ async function confirmCancellation() {
           :disabled="!!cancellingId"
           @click="confirmCancellation"
         >
-          Confirm cancellation
+          {{ t('common.confirmCancellation') }}
         </UButton>
       </template>
     </UModal>

@@ -5,21 +5,32 @@
     "more": "More",
     "signOut": "Sign out",
     "searchPages": "Search pages",
-    "searchTitle": "Search Emploi",
+    "searchTitle": "Search HR365°",
     "searchDescription": "Open a page available in your current workspace.",
     "searchingWorkspace": "Searching {workspace} · Press Enter to open the first result",
     "noMatchingPages": "No matching pages",
     "tryAnotherPage": "Try another page name.",
     "noPagesAvailable": "No pages are available in this section.",
     "switchLanguage": "Switch language",
-    "toggleColorMode": "Toggle light or dark mode"
+    "toggleColorMode": "Toggle light or dark mode",
+    "poweredBy": "Powered by"
   },
   "workspaces": {
-    "MY": { "label": "My Workspace" },
-    "TEAM": { "label": "Team Workspace" },
-    "HR": { "label": "HR Workspace" },
-    "EXECUTIVE": { "label": "Executive Workspace" },
-    "TECHNICAL": { "label": "Technical Administration" }
+    "MY": {
+      "label": "My Workspace"
+    },
+    "TEAM": {
+      "label": "Team Workspace"
+    },
+    "HR": {
+      "label": "HR Workspace"
+    },
+    "EXECUTIVE": {
+      "label": "Executive Workspace"
+    },
+    "TECHNICAL": {
+      "label": "Technical Administration"
+    }
   },
   "navGroups": {
     "myWork": "My work",
@@ -122,7 +133,15 @@
     "updatingResults": "Updating results… Previous results remain visible.",
     "loadingResults": "Loading results…",
     "staleResults": "Showing results from the last successful update. Retry to get the latest information.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "optionsLoadError": "Could not load options",
+    "previousOptions": "Previous options",
+    "nextOptions": "Next options",
+    "lookupPageSummary": "Page {page} of {pages} · {total} results",
+    "clearSelection": "Clear {label}",
+    "resultsPagination": "Results pagination",
+    "listFilters": "List filters"
   },
   "workflow": {
     "stepProgress": "Step {current}/{total}",
@@ -279,7 +298,7 @@
   },
   "help": {
     "title": "Help & Documentation",
-    "subtitle": "Quick-start guides, answers to common questions, and keyboard shortcuts for Emploi.",
+    "subtitle": "Quick-start guides, answers to common questions, and keyboard shortcuts for HR365°.",
     "searchPlaceholder": "Search help topics...",
     "openPage": "Open page",
     "faqHeading": "Frequently asked questions",
@@ -321,7 +340,7 @@
       },
       "q4": {
         "q": "Why are employee master details read-only?",
-        "a": "Employee master records, holidays, and payroll syncs are owned by your organization's ERP system. Emploi synchronizes these records automatically."
+        "a": "Employee master records, holidays, and payroll syncs are owned by your organization's ERP system. HR365° synchronizes these records automatically."
       },
       "q5": {
         "q": "How do I enable multi-factor authentication (MFA)?",
@@ -385,5 +404,45 @@
     "leaveChartLabel": "Leave allocation, usage, and pending requests by leave type",
     "daysUnit": "Days",
     "employeesLabel": "employees"
+  },
+  "organization": {
+    "branding": {
+      "updateLogo": "Update logo",
+      "modalTitle": "Company logo",
+      "modalDescription": "Shown in the navigation sidebar across your workspace. Structure details remain ERP-managed.",
+      "uploadLabel": "Upload PNG, JPEG, or WebP (max 250 KB)",
+      "chooseFile": "Choose image",
+      "urlLabel": "Or enter HTTPS logo URL",
+      "urlPlaceholder": "https://cdn.company.com/logo.png",
+      "previewLabel": "Sidebar preview",
+      "removeLogo": "Remove logo",
+      "saveLogo": "Save logo",
+      "invalidFileType": "Please choose a PNG, JPEG, or WebP image.",
+      "fileTooLarge": "Logo image must be 250 KB or smaller.",
+      "saved": "Company logo updated",
+      "removed": "Company logo removed",
+      "saveError": "Could not update company logo"
+    }
+  },
+  "error": {
+    "unavailableTitle": "This page is temporarily unavailable",
+    "notFoundTitle": "We could not open this page",
+    "unavailableDescription": "The service did not respond. Please try again. If the problem continues, contact your administrator.",
+    "notFoundDescription": "The page could not be loaded. Try again, or return to sign in."
+  },
+  "auth": {
+    "goToSignIn": "Go to sign in",
+    "passwordPlaceholder": "Enter your password",
+    "hidePassword": "Hide password",
+    "showPassword": "Show password",
+    "mfa": {
+      "qrRenderError": "The QR code could not be drawn. Use the setup key below.",
+      "qrCodeAlt": "QR code containing your authenticator setup key",
+      "preparingQrCode": "Preparing your QR code…",
+      "hideSetupKey": "Hide setup key",
+      "enterKeyManually": "Can’t scan? Enter the key manually",
+      "setupKey": "Setup key",
+      "setupKeyInstructions": "In your authenticator app choose “Enter a setup key” and pick Time-based."
+    }
   }
 }

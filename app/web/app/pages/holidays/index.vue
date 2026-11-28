@@ -3,7 +3,9 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { Holiday, HolidayList } from '#shared/types/workforce'
 
-useSeoMeta({ title: 'Holidays' })
+const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('nav.holidays') })
+const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const api = useHrmsApi()
 const list = useListState({ sort_order: 'asc' })
 const selectedId = ref<number>()
@@ -13,10 +15,10 @@ const unitSelection = computed({
   get: () => Number(unit.value) || 0,
   set: (value: number) => { unit.value = value > 0 ? String(value) : '' }
 })
-const sortOptions = [
-  { label: 'Name', value: 'name' },
-  { label: 'Newest', value: 'id' }
-]
+const sortOptions = computed(() => [
+  { label: t('reports.sorts.name'), value: 'name' },
+  { label: t('common.newest'), value: 'id' }
+])
 // Holiday calendars are ERP-owned; the UI is display-only.
 const { data: rawData, pending, error, refresh } = await useAsyncData('holiday-workspace', async () => {
   const lists = await api.request<PaginatedResponse<HolidayList>>('holidays/lists', {
@@ -31,31 +33,37 @@ watchEffect(() => {
 const selected = computed(() => data.value?.lists.find(item => item.id === selectedId.value))
 const calendarOptions = computed(() => (data.value?.lists || []).map(item => ({ label: item.name, value: item.id })))
 
-const dateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-const weekdayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'long' })
-const monthFormat = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
-const shortDateFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' })
+const dateFormat = computed(() => new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' }))
+const weekdayFormat = computed(() => new Intl.DateTimeFormat(intlLocale.value, { weekday: 'long' }))
+const monthFormat = computed(() => new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }))
+const shortDateFormat = computed(() => new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short' }))
 const formatDate = (value?: string | null) => {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
+  return Number.isNaN(date.getTime()) ? '—' : dateFormat.value.format(date)
 }
 const formatWeekday = (value?: string | null) => {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? '—' : weekdayFormat.format(date)
+  return Number.isNaN(date.getTime()) ? '—' : weekdayFormat.value.format(date)
 }
 const formatMonth = (value?: string | null) => {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? '—' : monthFormat.format(date)
+  return Number.isNaN(date.getTime()) ? '—' : monthFormat.value.format(date)
 }
 const formatShort = (value?: string | null) => {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? '—' : shortDateFormat.format(date)
+  return Number.isNaN(date.getTime()) ? '—' : shortDateFormat.value.format(date)
 }
-const weeklyOffLabel = (value?: string | null) => value ? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ') : '—'
+const weeklyOffLabel = (value?: string | null) => {
+  if (!value) return '—'
+  const upper = value.toUpperCase()
+  return ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'].includes(upper)
+    ? t(`holidays.weekdaysFull.${upper}`)
+    : value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ')
+}
 
 const holidays = computed(() => [...(selected.value?.holidays || [])].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)))
 const holidayCount = computed(() => holidays.value.filter(item => !item.is_weekly_off).length)
@@ -75,9 +83,9 @@ const monthGroups = computed(() => {
 })
 
 const summaryItems = computed(() => [
-  { label: 'Holidays', value: holidayCount.value, icon: 'i-lucide-party-popper', note: 'Declared in this calendar' },
-  { label: 'Weekly offs', value: weeklyOffCount.value, icon: 'i-lucide-calendar-off', note: 'Generated from the weekly off day' },
-  { label: 'Next holiday', value: nextHoliday.value ? formatShort(nextHoliday.value.holiday_date) : '—', icon: 'i-lucide-calendar-heart', note: nextHoliday.value?.name }
+  { label: t('nav.holidays'), value: holidayCount.value, icon: 'i-lucide-party-popper', note: t('holidays.declaredNote') },
+  { label: t('holidays.weeklyOffs'), value: weeklyOffCount.value, icon: 'i-lucide-calendar-off', note: t('holidays.weeklyOffNote') },
+  { label: t('holidays.nextHoliday'), value: nextHoliday.value ? formatShort(nextHoliday.value.holiday_date) : '—', icon: 'i-lucide-calendar-heart', note: nextHoliday.value?.name }
 ])
 </script>
 
@@ -92,10 +100,10 @@ const summaryItems = computed(() => [
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Holidays
+          {{ t('nav.holidays') }}
         </h1>
         <p class="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          View the organization holiday calendar synchronized from ERP. Calendars and weekly offs are maintained in ERP and shown here for reference.
+          {{ t('holidays.subtitle') }}
         </p>
       </div>
     </div>
@@ -106,17 +114,17 @@ const summaryItems = computed(() => [
       v-model:sort-order="list.sortOrder.value"
       :sorts="sortOptions"
       :active="list.active.value"
-      search-placeholder="Search holiday calendars"
+      :search-placeholder="t('holidays.searchPlaceholder')"
       @clear="list.clear"
     >
       <UFormField
-        label="Unit"
+        :label="t('workflows.fields.unit')"
         class="min-w-0"
       >
         <RemoteSelect
           v-model="unitSelection"
           endpoint="org/units"
-          label="All units"
+          :label="t('workflows.fields.allUnits')"
           clearable
         />
       </UFormField>
@@ -128,15 +136,15 @@ const summaryItems = computed(() => [
       color="warning"
       variant="soft"
       icon="i-lucide-sun-medium"
-      title="Holiday calendars could not be loaded"
-      description="We couldn’t refresh the holiday calendars right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh calendars', onClick: () => refresh() }]"
+      :title="t('holidays.loadErrorTitle')"
+      :description="t('holidays.loadErrorDesc')"
+      :actions="[{ label: t('holidays.refreshCalendars'), onClick: () => refresh() }]"
     />
 
     <ListEmptyState
       v-if="!pending && !error && !data?.lists.length"
-      title="No holiday calendars found"
-      description="Holiday calendars are synchronized from ERP."
+      :title="t('holidays.emptyTitle')"
+      :description="t('holidays.emptyDesc')"
       :filtered="list.active.value"
       @reset="list.clear"
     />
@@ -154,7 +162,7 @@ const summaryItems = computed(() => [
         </div>
         <UFormField
           v-else
-          label="Calendar"
+          :label="t('holidays.calendarLabel')"
         >
           <USelect
             v-model="selectedId"
@@ -168,7 +176,7 @@ const summaryItems = computed(() => [
         <aside class="people-card hidden h-fit overflow-hidden lg:block">
           <div class="border-b border-[var(--people-border)] p-4">
             <h2 class="font-semibold">
-              Calendars
+              {{ t('holidays.calendarsHeading') }}
             </h2>
           </div>
           <div
@@ -192,14 +200,14 @@ const summaryItems = computed(() => [
             @click="selectedId = item.id"
           >
             <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)] text-[var(--people-forest-ink)]"><UIcon name="i-lucide-calendar-days" /></span>
-            <span class="min-w-0 flex-1"><span class="block break-words font-medium">{{ item.name }}</span><span class="mt-1 block text-xs text-muted">{{ weeklyOffLabel(item.weekly_off_day) }} weekly off · {{ item.holidays.length }} day{{ item.holidays.length === 1 ? '' : 's' }}</span></span>
+            <span class="min-w-0 flex-1"><span class="block break-words font-medium">{{ item.name }}</span><span class="mt-1 block text-xs text-muted">{{ t('holidays.weeklyOffSummary', { day: weeklyOffLabel(item.weekly_off_day), count: item.holidays.length }) }}</span></span>
             <UBadge
               v-if="item.is_default"
               color="primary"
               variant="soft"
               size="sm"
             >
-              Default
+              {{ t('holidays.defaultBadge') }}
             </UBadge>
           </button>
         </aside>
@@ -207,7 +215,7 @@ const summaryItems = computed(() => [
         <section class="min-w-0 space-y-6">
           <DashboardSummary
             v-if="data || pending"
-            label="Selected calendar summary"
+            :label="t('holidays.summaryAria')"
             variant="compact"
             :pending="pending && !data"
             :unavailable="!selected"
@@ -218,7 +226,7 @@ const summaryItems = computed(() => [
             <div class="flex flex-col gap-3 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div class="min-w-0">
                 <h2 class="font-semibold">
-                  {{ selected?.name || 'Select a calendar' }}
+                  {{ selected?.name || t('holidays.selectCalendar') }}
                 </h2>
                 <p
                   v-if="selected"
@@ -235,13 +243,13 @@ const summaryItems = computed(() => [
                   color="neutral"
                   variant="soft"
                   icon="i-lucide-calendar-off"
-                  :label="`${weeklyOffLabel(selected.weekly_off_day)} weekly off`"
+                  :label="t('holidays.weeklyOffChip', { day: weeklyOffLabel(selected.weekly_off_day) })"
                 />
                 <UBadge
                   v-if="selected.is_default"
                   color="primary"
                   variant="soft"
-                  label="Default"
+                  :label="t('holidays.defaultBadge')"
                 />
               </div>
             </div>
@@ -261,32 +269,32 @@ const summaryItems = computed(() => [
               v-else-if="selected && !holidays.length"
               class="px-6 py-12 text-center text-sm text-muted"
             >
-              No holidays in this calendar.
+              {{ t('holidays.noneInCalendar') }}
             </div>
 
             <template v-else-if="selected">
               <div
                 class="hidden overflow-x-auto md:block"
                 tabindex="0"
-                aria-label="Holiday table"
+                :aria-label="t('holidays.tableAria')"
               >
                 <table class="w-full min-w-[640px] text-left text-sm">
                   <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
                     <tr>
                       <th class="px-6 py-3 font-semibold">
-                        Date
+                        {{ t('owner.cols.date') }}
                       </th>
                       <th class="px-4 py-3 font-semibold">
-                        Day
+                        {{ t('holidays.dayCol') }}
                       </th>
                       <th class="px-4 py-3 font-semibold">
-                        Holiday
+                        {{ t('holidays.holidayCol') }}
                       </th>
                       <th class="px-4 py-3 font-semibold">
-                        Type
+                        {{ t('employees.typeCol') }}
                       </th>
                       <th class="px-6 py-3 font-semibold">
-                        Description
+                        {{ t('workflows.fields.description') }}
                       </th>
                     </tr>
                   </thead>
@@ -300,7 +308,7 @@ const summaryItems = computed(() => [
                           colspan="5"
                           class="px-6 py-2 text-xs font-semibold uppercase tracking-wide text-muted"
                         >
-                          {{ group.label }} · {{ group.items.length }} day{{ group.items.length === 1 ? '' : 's' }}
+                          {{ group.label }} · {{ group.items.length }} {{ t('reports.daysUnit') }}
                         </td>
                       </tr>
                       <tr
@@ -321,7 +329,7 @@ const summaryItems = computed(() => [
                           <UBadge
                             :color="item.is_weekly_off ? 'neutral' : 'info'"
                             variant="soft"
-                            :label="item.is_weekly_off ? 'Weekly off' : 'Holiday'"
+                            :label="item.is_weekly_off ? t('status.WEEKLY_OFF') : t('status.HOLIDAY')"
                           />
                         </td>
                         <td class="max-w-72 break-words px-6 py-3 text-muted">
@@ -360,7 +368,7 @@ const summaryItems = computed(() => [
                         <UBadge
                           :color="item.is_weekly_off ? 'neutral' : 'info'"
                           variant="soft"
-                          :label="item.is_weekly_off ? 'Weekly off' : 'Holiday'"
+                          :label="item.is_weekly_off ? t('status.WEEKLY_OFF') : t('status.HOLIDAY')"
                         />
                       </div>
                       <p class="mt-1 text-xs text-muted">
@@ -388,7 +396,7 @@ const summaryItems = computed(() => [
       v-model:page-size="list.pageSize.value"
       :total="data.total"
       :loading="pending"
-      label="calendars"
+      :label="t('holidays.calendarsLabel')"
     />
   </div>
 </template>

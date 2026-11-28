@@ -86,6 +86,7 @@ async def get_current_user_me(
     if employee:
         user_read.employee_id = employee.id
         user_read.employee_code = employee.employee_code
+        user_read.photo_url = employee.photo_url
         user_read.role = employee.role
         # Resolved (not raw) role/scope, so rows written before the scope
         # columns existed report the access they actually have.

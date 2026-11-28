@@ -7,11 +7,12 @@ withDefaults(defineProps<{
   disabled?: boolean
 }>(), {
   autocomplete: 'current-password',
-  placeholder: 'Enter your password',
+  placeholder: '',
   disabled: false
 })
 
 const attrs = useAttrs()
+const { t } = useI18n()
 const model = defineModel<string>({ required: true })
 const visible = ref(false)
 </script>
@@ -23,7 +24,7 @@ const visible = ref(false)
     size="xl"
     :type="visible ? 'text' : 'password'"
     :autocomplete="autocomplete"
-    :placeholder="placeholder"
+    :placeholder="placeholder || t('auth.passwordPlaceholder')"
     :disabled="disabled"
     :ui="{ trailing: 'pe-1' }"
   >
@@ -35,7 +36,7 @@ const visible = ref(false)
         type="button"
         class="auth-password-toggle cursor-pointer"
         :icon="visible ? 'i-lucide-eye-off' : 'i-lucide-eye'"
-        :aria-label="visible ? 'Hide password' : 'Show password'"
+        :aria-label="visible ? t('auth.hidePassword') : t('auth.showPassword')"
         :aria-pressed="visible"
         :aria-controls="(attrs.id as string) || 'password'"
         :disabled="disabled"

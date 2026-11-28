@@ -51,6 +51,11 @@
   --people-peach-ink: #9a4f0a;
   --people-yellow-ink: #925d07;
   --people-rose-ink: #b42336;
+  --emploi-logo-badge: #287448;
+  --emploi-logo-slot: #bdddc5;
+  --emploi-logo-person: #ffffff;
+  --emploi-logo-text: #123f27;
+  --emploi-logo-sub: #617168;
 }
 
 html, body { background: var(--people-canvas); }
@@ -99,6 +104,11 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   --people-peach-ink: #fdba74;
   --people-yellow-ink: #fcd34d;
   --people-rose-ink: #fda4af;
+  --emploi-logo-badge: #8ad5a4;
+  --emploi-logo-slot: #2f6b46;
+  --emploi-logo-person: #111a14;
+  --emploi-logo-text: #edf5ee;
+  --emploi-logo-sub: #afc0b3;
 }
 
 @layer base {
@@ -112,6 +122,17 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 @utility people-page { min-width: 0; }
 @utility people-remote-select { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 @utility people-data-feedback { margin-block: 12px; color: var(--people-muted); font-size: 13px; line-height: 1.6; }
+
+@utility hr365-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+@utility hr365-wordmark-hr { font-weight: 800; color: var(--people-text); }
+@utility hr365-wordmark-num { font-weight: 600; color: var(--ui-primary); }
+@utility hr365-wordmark-deg { font-weight: 700; color: var(--ui-primary); font-size: 0.78em; vertical-align: super; margin-left: 1px; }
 
 /* Suppress browser native password reveal and clear buttons (e.g. Edge, WebKit) */
 input::-ms-reveal,

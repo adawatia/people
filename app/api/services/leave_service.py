@@ -183,6 +183,7 @@ class LeaveService:
             if refreshed.employee:
                 read_obj.employee_name = f"{refreshed.employee.first_name} {refreshed.employee.last_name or ''}".strip()
                 read_obj.employee_code = refreshed.employee.employee_code
+                read_obj.employee_photo_url = refreshed.employee.photo_url
             if refreshed.leave_type:
                 read_obj.leave_type_name = refreshed.leave_type.name
             if refreshed.leave_period:
@@ -208,6 +209,7 @@ class LeaveService:
             if a.employee:
                 r.employee_name = f"{a.employee.first_name} {a.employee.last_name or ''}".strip()
                 r.employee_code = a.employee.employee_code
+                r.employee_photo_url = a.employee.photo_url
             if a.leave_type:
                 r.leave_type_name = a.leave_type.name
             if a.leave_period:
@@ -374,6 +376,7 @@ class LeaveService:
         if app.employee:
             read_obj.employee_name = f"{app.employee.first_name} {app.employee.last_name or ''}".strip()
             read_obj.employee_code = app.employee.employee_code
+            read_obj.employee_photo_url = app.employee.photo_url
         entity_type = "LEAVE_CANCELLATION" if app.status == "CANCELLATION_PENDING" else "LEAVE"
         caller_emp = (
             await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
@@ -776,6 +779,7 @@ class LeaveService:
             if a.employee:
                 r.employee_name = f"{a.employee.first_name} {a.employee.last_name or ''}".strip()
                 r.employee_code = a.employee.employee_code
+                r.employee_photo_url = a.employee.photo_url
             reads.append(r)
         return reads
 
@@ -836,6 +840,7 @@ class LeaveService:
             if a.employee:
                 r.employee_name = f"{a.employee.first_name} {a.employee.last_name or ''}".strip()
                 r.employee_code = a.employee.employee_code
+                r.employee_photo_url = a.employee.photo_url
             r.approval_summary = (
                 cancel_summaries.get(a.id) if a.status == "CANCELLATION_PENDING" else leave_summaries.get(a.id)
             )

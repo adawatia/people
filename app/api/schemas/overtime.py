@@ -10,6 +10,7 @@ class OvertimeRecordRead(BaseModel):
     employee_id: int
     employee_name: str | None = None
     employee_code: str | None = None
+    employee_photo_url: str | None = None
     attendance_date: date | None = None
     attendance_record_id: int
     calculated_minutes: int

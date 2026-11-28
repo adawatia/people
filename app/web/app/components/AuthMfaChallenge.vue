@@ -9,6 +9,7 @@ import type { MfaEnrollment } from '#shared/types/auth'
 const props = defineProps<{ mfaToken: string, enrollmentRequired: boolean, accountType?: 'employee' | 'super_admin' }>()
 const emit = defineEmits<{ verified: [user: object], cancelled: [] }>()
 
+const { t } = useI18n()
 const auth = useAuth()
 const { isDesktop } = useIsDesktop()
 const code = ref('')
@@ -22,7 +23,7 @@ async function loadEnrollment() {
   try {
     enrollment.value = await auth.startMfaEnrollment(props.mfaToken)
   } catch {
-    errorMessage.value = 'We could not start authenticator setup. Sign in again to retry.'
+    errorMessage.value = t('auth.mfa.setupStartError')
   } finally {
     loadingEnrollment.value = false
   }
@@ -44,7 +45,7 @@ async function submit() {
   if (auth.loading.value || loadingEnrollment.value) return
   errorMessage.value = ''
   if (!code.value.trim()) {
-    errorMessage.value = 'Enter the 6-digit code from your authenticator app.'
+    errorMessage.value = t('auth.mfa.enter6DigitCode')
     return
   }
   try {
@@ -56,7 +57,7 @@ async function submit() {
     emit('verified', user as object)
   } catch (error) {
     const candidate = error as { data?: { statusMessage?: string, message?: string }, statusMessage?: string }
-    errorMessage.value = candidate.data?.statusMessage || candidate.data?.message || candidate.statusMessage || 'That code was not accepted.'
+    errorMessage.value = candidate.data?.statusMessage || candidate.data?.message || candidate.statusMessage || t('auth.mfa.codeNotAccepted')
   }
 }
 
@@ -67,19 +68,19 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
   <div class="space-y-6">
     <div>
       <h1>
-        {{ enrollmentRequired ? 'Add a second factor' : 'Enter your code' }}
+        {{ enrollmentRequired ? t('auth.mfa.enrollHeading') : t('auth.mfa.codeHeading') }}
       </h1>
       <p class="auth-description">
         <template v-if="enrollmentRequired">
           <template v-if="isDesktop">
-            This account requires two-step verification. Scan the QR code with your authenticator app, then confirm with the code it shows.
+            {{ t('auth.mfa.enrollDesktopDesc') }}
           </template>
           <template v-else>
-            This account requires two-step verification, which must be set up from a desktop computer.
+            {{ t('auth.mfa.enrollMobileDesc') }}
           </template>
         </template>
         <template v-else>
-          Open your authenticator app and enter the current 6-digit code. A single-use recovery code works too.
+          {{ t('auth.mfa.verifyDesc') }}
         </template>
       </p>
     </div>
@@ -97,14 +98,14 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
       </div>
       <div class="space-y-1">
         <h2 class="text-base font-semibold">
-          Desktop required for setup
+          {{ t('auth.mfa.desktopRequiredTitle') }}
         </h2>
         <p class="text-sm text-muted">
-          Two-step verification must be set up on a desktop computer so you can easily scan the QR code with your mobile authenticator app and save your recovery keys.
+          {{ t('auth.mfa.desktopRequiredDesc') }}
         </p>
       </div>
       <p class="text-xs text-muted">
-        Please sign in from a desktop browser to complete setup. Once enrolled, you can sign in from any device.
+        {{ t('auth.mfa.desktopRequiredHint') }}
       </p>
       <div class="pt-2">
         <UButton
@@ -115,7 +116,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
           icon="i-lucide-arrow-left"
           @click="emit('cancelled')"
         >
-          Back to sign in
+          {{ t('auth.backToSignIn') }}
         </UButton>
       </div>
     </div>
@@ -130,7 +131,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
           v-if="loadingEnrollment"
           class="text-sm text-muted"
         >
-          Preparing your secret…
+          {{ t('auth.mfa.preparingSecret') }}
         </p>
         <template v-else-if="enrollment">
           <MfaQrCode
@@ -147,7 +148,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
         @submit.prevent="submit"
       >
         <UFormField
-          label="Authenticator or recovery code"
+          :label="t('auth.mfa.codeInputLabel')"
           name="code"
           required
         >
@@ -157,7 +158,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
             size="xl"
             icon="i-lucide-shield-check"
             autocomplete="one-time-code"
-            placeholder="Enter your code"
+            :placeholder="t('auth.mfa.codeInputPlaceholder')"
             :autocapitalize="'none'"
             :spellcheck="false"
             autofocus
@@ -182,7 +183,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
           :loading="auth.loading.value"
           :disabled="auth.loading.value || loadingEnrollment || (enrollmentRequired && !enrollment)"
         >
-          {{ enrollmentRequired ? 'Confirm and sign in' : 'Verify and sign in' }}
+          {{ enrollmentRequired ? t('auth.mfa.confirmAndSignIn') : t('auth.mfa.verifyAndSignIn') }}
         </UButton>
         <UButton
           type="button"
@@ -192,7 +193,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
           :disabled="auth.loading.value"
           @click="emit('cancelled')"
         >
-          Back to sign in
+          {{ t('auth.backToSignIn') }}
         </UButton>
       </form>
     </template>

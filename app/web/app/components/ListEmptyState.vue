@@ -1,10 +1,11 @@
 <script setup lang="ts">
+const { t } = useI18n()
 withDefaults(defineProps<{
   title: string
   description?: string
   filtered?: boolean
   icon?: string
-}>(), { description: 'Records will appear here when they are available.', filtered: false, icon: 'i-lucide-inbox' })
+}>(), { description: '', filtered: false, icon: 'i-lucide-inbox' })
 const emit = defineEmits<{ reset: [] }>()
 const root = useTemplateRef('root')
 async function reset() {
@@ -29,7 +30,7 @@ async function reset() {
       {{ title }}
     </h3>
     <p class="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-      {{ filtered ? 'Try changing your search or resetting filters to see more results.' : description }}
+      {{ filtered ? t('common.filteredEmptyHint') : (description || t('common.defaultEmptyDescription')) }}
     </p>
     <UButton
       v-if="filtered"
@@ -39,7 +40,7 @@ async function reset() {
       icon="i-lucide-rotate-ccw"
       @click="reset"
     >
-      Reset filters
+      {{ t('common.resetFilters') }}
     </UButton>
   </div>
 </template>

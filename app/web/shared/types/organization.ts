@@ -14,6 +14,7 @@ export interface Organization {
   email?: string | null
   website?: string | null
   tax_id?: string | null
+  logo_url?: string | null
   created_at: string
   updated_at?: string
 }

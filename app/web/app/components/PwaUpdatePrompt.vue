@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 const pwa = usePWA()
 const dismissed = ref(false)
 
@@ -24,11 +25,11 @@ function dismiss() {
       color="primary"
       variant="subtle"
       icon="i-lucide-sparkles"
-      title="Update available"
-      description="A new version of Emploi is ready. Reload to apply updates."
+      :title="t('common.updateAvailable')"
+      :description="t('common.updateReady')"
       :actions="[
-        { label: 'Reload', color: 'primary', variant: 'solid', size: 'xs', onClick: reload },
-        { label: 'Later', color: 'neutral', variant: 'ghost', size: 'xs', onClick: dismiss }
+        { label: t('common.reload'), color: 'primary', variant: 'solid', size: 'xs', onClick: reload },
+        { label: t('common.later'), color: 'neutral', variant: 'ghost', size: 'xs', onClick: dismiss }
       ]"
     />
   </div>

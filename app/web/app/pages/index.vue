@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { DashboardMetrics, EmployeeDashboardShift } from '#shared/types/dashboard'
 
-useSeoMeta({ title: 'Dashboard' })
+const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('nav.dashboard') })
 const auth = useAuth()
 const api = useHrmsApi()
 const workspace = useWorkspace()
+const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const technicalNoticeOpen = useCookie<boolean>('people_technical_notice_open', {
   default: () => true,
   maxAge: 60 * 60 * 24 * 30,
@@ -15,12 +17,12 @@ const isExecutiveWorkspace = computed(() => workspace.current.value === 'EXECUTI
 const scopeType = computed(() => auth.scopeType.value)
 const hasTeamScope = computed(() => workspace.current.value === 'TEAM' || workspace.current.value === 'HR')
 const canReviewApprovals = computed(() => ['leave.approve', 'work_arrangement.approve'].some(auth.hasPermission))
-const teamLabel = computed(() => scopeType.value === 'ORGANIZATION' ? 'Organization members' : scopeType.value === 'UNIT' ? 'Unit members' : scopeType.value === 'DEPARTMENT' ? 'Department members' : 'Employees')
-const dashboardTitle = computed(() => isTechnicalAdmin.value ? 'Technical administration' : workspace.current.value === 'EXECUTIVE' ? 'Organization performance at a glance.' : workspace.current.value === 'HR' ? 'People operations at a glance.' : workspace.current.value === 'TEAM' ? 'Your team at a glance.' : 'Here’s your workday at a glance.')
-const dashboardSubtitle = computed(() => isTechnicalAdmin.value ? 'System access, ERP structure and technical account settings.' : workspace.current.value === 'EXECUTIVE' ? 'Monitor company-wide attendance, workforce exceptions, leave and overtime.' : workspace.current.value === 'HR' ? `Manage people operations across your ${scopeType.value === 'ORGANIZATION' ? 'organization' : 'unit'} scope.` : workspace.current.value === 'TEAM' ? 'Review your department attendance, leave and approval workload.' : 'Review your attendance, leave balance and work schedule.')
+const teamLabel = computed(() => scopeType.value === 'ORGANIZATION' ? t('dashboard.orgMembers') : scopeType.value === 'UNIT' ? t('dashboard.unitMembers') : scopeType.value === 'DEPARTMENT' ? t('dashboard.deptMembers') : t('nav.employees'))
+const dashboardTitle = computed(() => isTechnicalAdmin.value ? t('dashboard.titles.technical') : workspace.current.value === 'EXECUTIVE' ? t('dashboard.titles.executive') : workspace.current.value === 'HR' ? t('dashboard.titles.hr') : workspace.current.value === 'TEAM' ? t('dashboard.titles.team') : t('dashboard.titles.employee'))
+const dashboardSubtitle = computed(() => isTechnicalAdmin.value ? t('dashboard.subtitles.technical') : workspace.current.value === 'EXECUTIVE' ? t('dashboard.subtitles.executive') : workspace.current.value === 'HR' ? t('dashboard.subtitles.hr', { scope: t(`dashboard.scopes.${scopeType.value === 'ORGANIZATION' ? 'organization' : 'unit'}`) }) : workspace.current.value === 'TEAM' ? t('dashboard.subtitles.team') : t('dashboard.subtitles.employee'))
 const greeting = computed(() => {
   const hour = new Date().getHours()
-  return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  return hour < 12 ? t('dashboard.greeting.morning') : hour < 17 ? t('dashboard.greeting.afternoon') : t('dashboard.greeting.evening')
 })
 const { data: response, pending, error, refresh } = useLazyAsyncData('dashboard-metrics', () => api.request<DashboardMetrics>('dashboard/metrics'), { immediate: !isTechnicalAdmin.value && !isExecutiveWorkspace.value })
 watch(() => workspace.current.value, () => {
@@ -38,38 +40,38 @@ watch(technicalResponse, (value) => {
 }, { immediate: true })
 const technicalMetrics = computed(() => technicalResponse.value || lastTechnical.value)
 const technicalStats = computed(() => [
-  { label: 'Users', value: technicalMetrics.value?.users ?? 0, icon: 'i-lucide-users-round' },
-  { label: 'Employees', value: technicalMetrics.value?.employees ?? 0, icon: 'i-lucide-user-round' },
-  { label: 'Units', value: technicalMetrics.value?.units ?? 0, icon: 'i-lucide-building-2' },
-  { label: 'Departments', value: technicalMetrics.value?.departments ?? 0, icon: 'i-lucide-network' },
-  { label: 'Designations', value: technicalMetrics.value?.designations ?? 0, icon: 'i-lucide-badge' }
+  { label: t('dashboard.stats.users'), value: technicalMetrics.value?.users ?? 0, icon: 'i-lucide-users-round' },
+  { label: t('dashboard.stats.employees'), value: technicalMetrics.value?.employees ?? 0, icon: 'i-lucide-user-round' },
+  { label: t('dashboard.stats.units'), value: technicalMetrics.value?.units ?? 0, icon: 'i-lucide-building-2' },
+  { label: t('dashboard.stats.departments'), value: technicalMetrics.value?.departments ?? 0, icon: 'i-lucide-network' },
+  { label: t('dashboard.stats.designations'), value: technicalMetrics.value?.designations ?? 0, icon: 'i-lucide-badge' }
 ])
 const stats = computed(() => hasTeamScope.value
   ? [
       { label: teamLabel.value, value: data.value?.unitMetrics.totalHeadcount ?? 0, icon: 'i-lucide-users-round' },
-      { label: 'Present today', value: data.value?.unitMetrics.presentCount ?? 0, icon: 'i-lucide-circle-check-big' },
-      { label: 'On leave', value: data.value?.unitMetrics.leaveCount ?? 0, icon: 'i-lucide-calendar-heart' },
-      { label: 'Needs attention', value: (data.value?.unitMetrics.pendingLeaves ?? 0) + (data.value?.unitMetrics.pendingCorrections ?? 0), icon: 'i-lucide-inbox' }
+      { label: t('dashboard.stats.presentToday'), value: data.value?.unitMetrics.presentCount ?? 0, icon: 'i-lucide-circle-check-big' },
+      { label: t('dashboard.stats.onLeave'), value: data.value?.unitMetrics.leaveCount ?? 0, icon: 'i-lucide-calendar-heart' },
+      { label: t('dashboard.stats.needsAttention'), value: (data.value?.unitMetrics.pendingLeaves ?? 0) + (data.value?.unitMetrics.pendingCorrections ?? 0), icon: 'i-lucide-inbox' }
     ]
   : [
-      { label: 'Present this month', value: data.value?.employeeMetrics.monthlyPresent ?? 0, icon: 'i-lucide-circle-check-big' },
-      { label: 'Absent this month', value: data.value?.employeeMetrics.monthlyAbsent ?? 0, icon: 'i-lucide-calendar-x-2' },
-      { label: 'Leave days', value: data.value?.employeeMetrics.monthlyLeave ?? 0, icon: 'i-lucide-calendar-heart' },
-      { label: 'Overtime', value: `${data.value?.employeeMetrics.overtimeHours ?? 0}h`, icon: 'i-lucide-timer' }
+      { label: t('dashboard.stats.presentMonth'), value: data.value?.employeeMetrics.monthlyPresent ?? 0, icon: 'i-lucide-circle-check-big' },
+      { label: t('dashboard.stats.absentMonth'), value: data.value?.employeeMetrics.monthlyAbsent ?? 0, icon: 'i-lucide-calendar-x-2' },
+      { label: t('dashboard.stats.leaveDays'), value: data.value?.employeeMetrics.monthlyLeave ?? 0, icon: 'i-lucide-calendar-heart' },
+      { label: t('dashboard.stats.overtime'), value: `${data.value?.employeeMetrics.overtimeHours ?? 0}${t('dashboard.hoursShort')}`, icon: 'i-lucide-timer' }
     ])
 
 const formatShiftTime = (value?: string) => value
-  ? new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value))
+  ? new Intl.DateTimeFormat(intlLocale.value, { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value))
   : '—'
 
 const formatShiftDate = (shift?: EmployeeDashboardShift | null) => {
-  if (!shift) return 'No upcoming assignment'
-  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${shift.shiftDate}T00:00:00`))
+  if (!shift) return t('dashboard.noUpcomingAssignment')
+  return new Intl.DateTimeFormat(intlLocale.value, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${shift.shiftDate}T00:00:00`))
 }
 
 const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
   ? `${formatShiftTime(shift.startsAt)} – ${formatShiftTime(shift.endsAt)}`
-  : 'Not assigned'
+  : t('dashboard.notAssigned')
 </script>
 
 <template>
@@ -81,7 +83,7 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
       </div>
       <div class="dashboard-meta">
         <span>{{ greeting }}, {{ auth.user.value?.first_name || auth.user.value?.username }}</span>
-        <time>{{ new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()) }}</time>
+        <time>{{ new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()) }}</time>
       </div>
     </header>
 
@@ -94,22 +96,22 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
         icon="i-lucide-shield-check"
         close
         close-icon="i-lucide-x"
-        title="Technical administration workspace"
-        description="Manage system access, ERP integrations, synchronization health and technical account settings. This account is not an employee and does not have attendance, leave or approval records."
-        :actions="[{ label: 'Open system administration', to: '/settings' }]"
+        :title="t('dashboard.technicalNoticeTitle')"
+        :description="t('dashboard.technicalNoticeDesc')"
+        :actions="[{ label: t('dashboard.openSysAdmin'), to: '/settings' }]"
       />
       <UAlert
         v-if="technicalError"
         color="error"
-        title="Technical metrics could not be loaded"
-        :actions="[{ label: 'Retry', onClick: () => refreshTechnical() }]"
+        :title="t('dashboard.technicalLoadError')"
+        :actions="[{ label: t('common.retry'), onClick: () => refreshTechnical() }]"
       />
       <p
         v-if="technicalPending"
         class="dashboard-sync"
         role="status"
       >
-        {{ technicalMetrics ? 'Updating technical metrics…' : 'Loading technical metrics…' }}
+        {{ technicalMetrics ? t('dashboard.updatingTechnical') : t('dashboard.loadingTechnical') }}
       </p>
       <DashboardSummary
         :items="technicalStats"
@@ -119,23 +121,23 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
       />
       <div class="dashboard-columns">
         <section class="dashboard-panel">
-          <h2>Technical administration</h2>
+          <h2>{{ t('dashboard.titles.technical') }}</h2>
           <p class="dashboard-description">
-            Monitor the structure managed by ERP and maintain this technical account.
+            {{ t('dashboard.technicalPanelDesc') }}
           </p>
           <div class="dashboard-panel-actions">
             <UButton
               to="/settings"
               icon="i-lucide-shield-check"
             >
-              Account settings
+              {{ t('dashboard.accountSettings') }}
             </UButton>
           </div>
         </section>
         <section class="dashboard-panel">
-          <h2>ERP ownership</h2>
+          <h2>{{ t('dashboard.erpOwnershipTitle') }}</h2>
           <p class="dashboard-description">
-            Employees, users, units, departments and designations are synchronized from ERP.
+            {{ t('dashboard.erpOwnershipDesc') }}
           </p>
           <div class="dashboard-panel-actions">
             <UButton
@@ -144,7 +146,7 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
               variant="outline"
               icon="i-lucide-eye"
             >
-              View organization
+              {{ t('dashboard.viewOrganization') }}
             </UButton>
           </div>
         </section>
@@ -157,16 +159,16 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
       <UAlert
         v-if="error"
         color="error"
-        title="Your dashboard could not be refreshed"
-        description="Please try again. Any displayed results are from the last successful update."
-        :actions="[{ label: 'Refresh dashboard', onClick: () => refresh() }]"
+        :title="t('dashboard.refreshErrorTitle')"
+        :description="t('dashboard.refreshErrorDesc')"
+        :actions="[{ label: t('dashboard.refreshButton'), onClick: () => refresh() }]"
       />
       <p
         v-if="pending"
         class="dashboard-sync"
         role="status"
       >
-        {{ data ? 'Updating dashboard…' : 'Loading dashboard…' }}
+        {{ data ? t('dashboard.updating') : t('dashboard.loading') }}
       </p>
       <DashboardSummary
         :items="stats"
@@ -179,9 +181,9 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
           class="dashboard-panel"
           :aria-busy="pending"
         >
-          <h2>Your shifts</h2>
+          <h2>{{ t('dashboard.yourShifts') }}</h2>
           <p class="dashboard-description">
-            Your assigned shift and next scheduled workday
+            {{ t('dashboard.yourShiftsDesc') }}
           </p>
           <USkeleton
             v-if="pending && !data"
@@ -191,14 +193,14 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
             v-else-if="data"
             class="dashboard-details"
           >
-            <div><dt>Assigned shift</dt><dd>{{ data.employeeMetrics.currentShift?.name || 'Not assigned' }}</dd><small>{{ shiftTimeRange(data.employeeMetrics.currentShift) }}</small></div>
-            <div><dt>Upcoming shift</dt><dd>{{ data.employeeMetrics.upcomingShift?.name || 'No upcoming shift' }}</dd><small>{{ data.employeeMetrics.upcomingShift ? `${formatShiftDate(data.employeeMetrics.upcomingShift)} · ${shiftTimeRange(data.employeeMetrics.upcomingShift)}` : 'No upcoming assignment' }}</small></div>
+            <div><dt>{{ t('dashboard.assignedShift') }}</dt><dd>{{ data.employeeMetrics.currentShift?.name || t('dashboard.notAssigned') }}</dd><small>{{ shiftTimeRange(data.employeeMetrics.currentShift) }}</small></div>
+            <div><dt>{{ t('dashboard.upcomingShift') }}</dt><dd>{{ data.employeeMetrics.upcomingShift?.name || t('dashboard.noUpcomingShift') }}</dd><small>{{ data.employeeMetrics.upcomingShift ? `${formatShiftDate(data.employeeMetrics.upcomingShift)} · ${shiftTimeRange(data.employeeMetrics.upcomingShift)}` : t('dashboard.noUpcomingAssignment') }}</small></div>
           </dl>
           <p
             v-else
             class="dashboard-description"
           >
-            Shift information is unavailable.
+            {{ t('dashboard.shiftUnavailable') }}
           </p>
         </section>
         <section
@@ -208,12 +210,12 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
         >
           <div class="dashboard-section-heading">
             <div>
-              <h2>Today</h2><p class="dashboard-description">
-                Your ERP-synced attendance
+              <h2>{{ t('attendance.today') }}</h2><p class="dashboard-description">
+                {{ t('dashboard.erpAttendanceDesc') }}
               </p>
             </div><UBadge
               v-if="data"
-              :label="data.employeeMetrics.todayStatus || 'Not marked'"
+              :label="data.employeeMetrics.todayStatus ? t(`status.${data.employeeMetrics.todayStatus}`) : t('dashboard.notMarked')"
               color="neutral"
               variant="soft"
             />
@@ -226,13 +228,13 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
             v-else-if="data"
             class="dashboard-details"
           >
-            <div><dt>Punch in</dt><dd>{{ data.employeeMetrics.punchIn || '—' }}</dd></div><div><dt>Punch out</dt><dd>{{ data.employeeMetrics.punchOut || '—' }}</dd></div>
+            <div><dt>{{ t('dashboard.punchIn') }}</dt><dd>{{ data.employeeMetrics.punchIn || '—' }}</dd></div><div><dt>{{ t('dashboard.punchOut') }}</dt><dd>{{ data.employeeMetrics.punchOut || '—' }}</dd></div>
           </dl>
           <p
             v-else
             class="dashboard-description"
           >
-            Attendance information is unavailable.
+            {{ t('dashboard.attendanceUnavailable') }}
           </p>
           <div class="dashboard-panel-actions">
             <UButton
@@ -241,7 +243,7 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
               variant="outline"
               icon="i-lucide-calendar-days"
             >
-              View attendance
+              {{ t('dashboard.viewAttendance') }}
             </UButton>
           </div>
         </section>
@@ -252,8 +254,8 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
         >
           <div class="dashboard-section-heading">
             <div>
-              <h2>Pending approvals</h2><p class="dashboard-description">
-                Requests waiting for review
+              <h2>{{ t('dashboard.pendingApprovals') }}</h2><p class="dashboard-description">
+                {{ t('dashboard.pendingApprovalsDesc') }}
               </p>
             </div><UButton
               to="/approvals"
@@ -261,7 +263,7 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
               variant="ghost"
               trailing-icon="i-lucide-arrow-right"
             >
-              View all
+              {{ t('dashboard.viewAll') }}
             </UButton>
           </div>
           <USkeleton
@@ -277,20 +279,20 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
               :key="item.id"
               class="dashboard-approval-row"
             >
-              <div><p>{{ item.employeeName || 'Employee request' }}</p><small>{{ item.detail || item.type }}</small></div><time>{{ item.timeAgo }}</time>
+              <div><p>{{ item.employeeName || t('dashboard.employeeRequest') }}</p><small>{{ item.detail || item.type }}</small></div><time>{{ item.timeAgo }}</time>
             </div>
           </div>
           <div
             v-else-if="data"
             class="dashboard-empty"
           >
-            <p>All caught up</p><small>There are no requests waiting for you.</small>
+            <p>{{ t('dashboard.allCaughtUp') }}</p><small>{{ t('dashboard.noWaitingRequests') }}</small>
           </div>
           <p
             v-else
             class="dashboard-description"
           >
-            Approval information is unavailable.
+            {{ t('dashboard.approvalsUnavailable') }}
           </p>
         </section>
       </div>

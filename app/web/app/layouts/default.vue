@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { mobileTabPaths, WORKSPACES, type Workspace } from '~/composables/useWorkspace'
-import type { Organization } from '#shared/types/organization'
 /**
  * Application shell: sidebar navigation, top bar and content slot.
  *
@@ -50,7 +49,19 @@ const mobileGroup = ref('More')
 const globalSearchOpen = ref(false)
 const globalSearchQuery = ref('')
 const isTechnicalAdmin = computed(() => Boolean(auth.user.value?.is_superuser))
-const organizationName = ref('')
+const { branding: orgBranding, refreshBranding } = useOrgBranding()
+const organizationName = computed(() => orgBranding.value.name)
+const organizationLogo = computed(() => orgBranding.value.logoUrl)
+const companyInitials = computed(() => {
+  const words = organizationName.value.trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return ''
+  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase()
+  return `${words[0]![0] || ''}${words[1]![0] || ''}`.toUpperCase()
+})
+const companyLogoBroken = ref(false)
+watch(organizationLogo, () => {
+  companyLogoBroken.value = false
+})
 const assignedApprovalCount = ref(0)
 const navByWorkspace = computed<Record<string, NavItem[]>>(() => ({
   MY: [
@@ -179,9 +190,7 @@ watch(() => route.fullPath, () => {
   globalSearchOpen.value = false
 })
 onMounted(() => {
-  api.request<Organization>('org/organization')
-    .then((organization) => { organizationName.value = organization.name })
-    .catch(() => { organizationName.value = '' })
+  void refreshBranding()
   if (!isTechnicalAdmin.value && auth.user.value?.employee_id) {
     api.request<{ total: number }>('approval-flows/my-pending-counts')
       .then((counts) => { assignedApprovalCount.value = counts.total || 0 })
@@ -215,7 +224,7 @@ onMounted(() => {
     <a
       href="#platform-content"
       class="platform-skip-link"
-    >Skip to content</a>
+    >{{ t('shell.skipToContent') }}</a>
     <aside
       class="platform-sidebar"
       aria-label="Workspace sidebar"
@@ -224,13 +233,30 @@ onMounted(() => {
         <NuxtLink
           :to="workspace.link('/')"
           class="platform-brand-link"
-          :aria-label="organizationName ? `${organizationName} — Emploi dashboard` : 'Emploi — dashboard'"
+          :aria-label="organizationName ? `${organizationName} — workspace` : 'Company workspace'"
         >
-          <BrandMark />
+          <span class="platform-company-badge">
+            <img
+              v-if="organizationLogo && !companyLogoBroken"
+              :src="organizationLogo"
+              :alt="organizationName || 'Company logo'"
+              class="platform-company-logo"
+              @error="companyLogoBroken = true"
+            >
+            <span
+              v-else-if="companyInitials"
+              class="text-xs font-bold tracking-tight"
+            >{{ companyInitials }}</span>
+            <UIcon
+              v-else
+              name="i-lucide-building-2"
+              class="size-4"
+            />
+          </span>
           <span
-            v-if="!sidebarCollapsed && organizationName"
+            v-if="!sidebarCollapsed"
             class="platform-organization-name"
-          >{{ organizationName }}</span>
+          >{{ organizationName || t('nav.organization') }}</span>
         </NuxtLink>
       </div>
       <div
@@ -350,17 +376,42 @@ onMounted(() => {
             </UButton>
           </UTooltip>
         </div>
+        <div class="platform-powered-by">
+          <UTooltip :text="`${t('shell.poweredBy')} HR365° · datlabs.in`">
+            <a
+              href="https://datlabs.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="HR365° by Datlabs (datlabs.in)"
+              class="inline-flex items-center gap-1.5"
+            >
+              <span v-if="!sidebarCollapsed">{{ t('shell.poweredBy') }}</span>
+              <BrandMark />
+              <span
+                v-if="!sidebarCollapsed"
+                class="hr365-wordmark text-[11px]"
+              >
+                <span class="hr365-wordmark-hr">HR</span><span class="hr365-wordmark-num">365</span><span class="hr365-wordmark-deg">°</span>
+              </span>
+              <span v-if="!sidebarCollapsed">·</span>
+              <span
+                v-if="!sidebarCollapsed"
+                class="font-medium text-primary"
+              >datlabs.in</span>
+            </a>
+          </UTooltip>
+        </div>
       </div>
     </aside>
     <div class="platform-body">
       <header class="platform-header">
-        <UTooltip :text="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+        <UTooltip :text="sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')">
           <UButton
             :icon="sidebarCollapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'"
             color="neutral"
             variant="ghost"
             class="platform-icon-button platform-sidebar-toggle"
-            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+            :aria-label="sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')"
             :aria-expanded="!sidebarCollapsed"
             aria-controls="platform-primary-nav"
             @click="sidebarCollapsed = !sidebarCollapsed"
@@ -370,8 +421,27 @@ onMounted(() => {
         <NuxtLink
           :to="workspace.link('/')"
           class="platform-mobile-brand"
-          aria-label="Emploi — dashboard"
-        ><BrandMark /></NuxtLink>
+          :aria-label="organizationName || 'Company workspace'"
+        >
+          <span class="platform-company-badge">
+            <img
+              v-if="organizationLogo && !companyLogoBroken"
+              :src="organizationLogo"
+              :alt="organizationName || 'Company logo'"
+              class="platform-company-logo"
+              @error="companyLogoBroken = true"
+            >
+            <span
+              v-else-if="companyInitials"
+              class="text-[11px] font-bold"
+            >{{ companyInitials }}</span>
+            <UIcon
+              v-else
+              name="i-lucide-building-2"
+              class="size-4"
+            />
+          </span>
+        </NuxtLink>
         <div class="platform-header-actions">
           <UTooltip :text="`${t('shell.searchPages')} (Ctrl+K)`">
             <UButton
@@ -435,11 +505,12 @@ onMounted(() => {
           <NuxtLink
             to="/profile"
             class="platform-profile platform-header-profile"
-            :aria-label="`Profile: ${auth.displayName.value}`"
+            :aria-label="t('shell.profileAria', { name: auth.displayName.value })"
             :title="auth.displayName.value"
           >
-            <UAvatar
-              :text="auth.initials.value"
+            <EmployeeAvatar
+              :src="auth.user.value?.photo_url"
+              :name="auth.displayName.value"
               size="md"
             />
             <span class="platform-profile-copy">

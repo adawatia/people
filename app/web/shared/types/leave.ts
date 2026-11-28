@@ -34,6 +34,7 @@ export interface LeaveApplication {
   leave_type_code?: string | null
   employee_name?: string | null
   employee_code?: string | null
+  employee_photo_url?: string | null
   from_date: string
   to_date: string
   half_day: boolean

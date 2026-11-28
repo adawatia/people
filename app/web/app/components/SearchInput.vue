@@ -1,5 +1,6 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ placeholder?: string, clearLabel?: string }>(), { placeholder: 'Search records', clearLabel: 'Clear search' })
+const { t } = useI18n()
+withDefaults(defineProps<{ placeholder?: string, clearLabel?: string }>(), { placeholder: '', clearLabel: '' })
 const model = defineModel<string>({ default: '' })
 const input = useTemplateRef('input')
 function focus() {
@@ -19,7 +20,7 @@ async function clearSearch() {
     v-model="model"
     icon="i-lucide-search"
     type="search"
-    :placeholder="placeholder"
+    :placeholder="placeholder || t('common.searchRecords')"
     autocomplete="off"
     class="w-full"
     :ui="{ trailing: 'pe-0' }"
@@ -33,7 +34,7 @@ async function clearSearch() {
         icon="i-lucide-x"
         color="neutral"
         variant="ghost"
-        :aria-label="clearLabel"
+        :aria-label="clearLabel || t('common.clearSearch')"
         class="min-h-11 min-w-11 justify-center"
         @click="clearSearch"
       />

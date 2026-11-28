@@ -81,6 +81,7 @@ class LeaveAllocationRead(BaseModel):
     created_at: datetime
     employee_name: str | None = None
     employee_code: str | None = None
+    employee_photo_url: str | None = None
     leave_type_name: str | None = None
     leave_period_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
@@ -154,6 +155,7 @@ class LeaveApplicationRead(BaseModel):
     leave_type_code: str | None = None
     employee_name: str | None = None
     employee_code: str | None = None
+    employee_photo_url: str | None = None
     from_date: date
     to_date: date
     half_day: bool

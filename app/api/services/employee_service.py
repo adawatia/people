@@ -74,6 +74,7 @@ class EmployeeService:
             first_name=emp.first_name,
             last_name=emp.last_name,
             official_email=emp.official_email,
+            photo_url=emp.photo_url,
             designation=emp.designation,
             designation_id=emp.designation_id,
             date_of_joining=emp.date_of_joining,

@@ -203,6 +203,7 @@ class Organization(Base):
     email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     website: Mapped[str | None] = mapped_column(String(255), nullable=True)
     tax_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    logo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_ist)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_ist, onupdate=now_ist)
 
@@ -313,6 +314,7 @@ class Employee(Base):
     last_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     official_email: Mapped[str | None] = mapped_column(String(120), unique=True, nullable=True, index=True)
     personal_email: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     phone_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
     date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
     gender: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -642,6 +644,10 @@ class WorkArrangementRequest(Base):
     @property
     def employee_code(self) -> str | None:
         return self.employee.employee_code if self.employee is not None else None
+
+    @property
+    def employee_photo_url(self) -> str | None:
+        return self.employee.photo_url if self.employee is not None else None
 
 
 # -----------------------------------------------------------------------------

@@ -169,6 +169,18 @@ const shortcuts = computed(() => [
               <p class="mt-1 text-xs leading-5 text-muted">
                 {{ t('help.supportBody') }}
               </p>
+              <a
+                href="https://datlabs.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                datlabs.in
+                <UIcon
+                  name="i-lucide-external-link"
+                  class="size-3"
+                />
+              </a>
             </div>
           </div>
         </section>

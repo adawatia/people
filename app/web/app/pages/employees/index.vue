@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Employee, EmployeePage } from '#shared/types/employee'
+import type { EmployeePage } from '#shared/types/employee'
 
 const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.employees') })
@@ -9,7 +9,7 @@ const toast = useToast()
 function copyEmployeeCode(code: string) {
   if (import.meta.client) {
     navigator.clipboard?.writeText(code)
-    toast.add({ title: `Copied ${code}`, color: 'success' })
+    toast.add({ title: t('employees.copiedCode', { code }), color: 'success' })
   }
 }
 const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
@@ -23,8 +23,6 @@ const departmentId = computed({ get: () => Number(list.field('department_id').va
 } })
 const { data: rawData, pending, error, refresh } = useLazyAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
 const data = useRetainedData(rawData)
-
-const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase()
 // Employee records are provisioned and maintained in ERP; this page is read-only.
 </script>
 
@@ -38,17 +36,17 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Employees
+          {{ t('nav.employees') }}
         </h1><p class="mt-2 text-sm text-muted">
-          Find people and view their employment and reporting information.
+          {{ t('employees.subtitle') }}
         </p>
       </div><UAlert
         class="max-w-md"
         color="info"
         variant="soft"
         icon="i-lucide-database"
-        title="Employee records are managed by ERP"
-        description="Create or provision employees in ERP. Changes will sync here automatically."
+        :title="t('employees.erpManagedTitle')"
+        :description="t('employees.erpManagedDesc')"
       />
     </div>
     <ListControls
@@ -56,31 +54,31 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
       v-model:sort-by="list.sortBy.value"
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
-      :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search name, code or email"
+      :sorts="[{ label: t('reports.sorts.employeeCode'), value: 'employee_code' }, { label: t('reports.sorts.name'), value: 'name' }, { label: t('common.status'), value: 'status' }]"
+      :search-placeholder="t('employees.searchPlaceholder')"
       @clear="list.clear"
     >
-      <UFormField label="Unit">
+      <UFormField :label="t('workflows.fields.unit')">
         <RemoteSelect
           v-model="unitId"
           endpoint="org/units"
-          label="All units"
+          :label="t('workflows.fields.allUnits')"
           clearable
         />
       </UFormField>
-      <UFormField label="Department">
+      <UFormField :label="t('workflows.fields.department')">
         <RemoteSelect
           v-model="departmentId"
           endpoint="org/departments"
-          label="All departments"
+          :label="t('employees.allDepartments')"
           clearable
           :filters="{ unit_id: unitId || undefined }"
         />
       </UFormField>
-      <UFormField label="Status">
+      <UFormField :label="t('common.status')">
         <USelect
           v-model="status"
-          :items="[{ label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }, { label: 'All statuses', value: 'ALL' }]"
+          :items="[{ label: t('workflow.status.ACTIVE'), value: 'ACTIVE' }, { label: t('workflow.status.INACTIVE'), value: 'INACTIVE' }, { label: t('common.allStatuses'), value: 'ALL' }]"
           class="w-full"
         />
       </UFormField>
@@ -91,16 +89,16 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      title="Updates could not be loaded"
-      description="We couldn’t refresh employee details right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh people', onClick: () => refresh() }]"
+      :title="t('common.updatesLoadErrorTitle')"
+      :description="t('employees.loadErrorDesc')"
+      :actions="[{ label: t('employees.refreshPeople'), onClick: () => refresh() }]"
     />
     <section class="people-card mt-5 overflow-hidden">
       <div class="flex items-center justify-between border-b border-[var(--people-border)] px-5 py-4">
         <p class="text-sm text-muted">
-          <span class="font-semibold text-highlighted">{{ data?.total || 0 }}</span> employees
+          <span class="font-semibold text-highlighted">{{ data?.total || 0 }}</span> {{ t('reports.employeesLabel') }}
         </p><p class="text-xs text-muted">
-          Page {{ data?.page || 1 }} of {{ data?.total_pages || 1 }}
+          {{ t('common.pageOf', { page: data?.page || 1, pages: data?.total_pages || 1 }) }}
         </p>
       </div>
       <div
@@ -115,8 +113,8 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
       </div>
       <ListEmptyState
         v-else-if="!error && !data?.items.length"
-        title="No employees found"
-        description="Employee records appear here after they are provisioned in ERP."
+        :title="t('employees.emptyTitle')"
+        :description="t('employees.emptyDesc')"
         :filtered="list.active.value"
         icon="i-lucide-users-round"
         @reset="list.clear"
@@ -128,30 +126,33 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
             :key="item.id"
             :to="`/employees/${item.id}`"
             class="flex gap-3 p-4"
-          ><UAvatar :text="initials(item)" /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
+          ><EmployeeAvatar
+            :src="item.photo_url"
+            :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
+          /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
             :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
             variant="soft"
             size="sm"
-          >{{ item.status }}</UBadge></div><p class="mt-1 break-words text-sm text-muted">{{ item.designation_name || 'No designation' }} · {{ item.employee_code }}</p><p class="mt-1 break-words text-xs text-muted">{{ item.department_name || 'No department' }} · {{ item.unit_name || 'No unit' }}</p><p class="mt-2 text-xs text-muted">{{ item.official_email || 'No email' }} · {{ item.employment_type }}</p></div></NuxtLink>
+          >{{ t(`workflow.status.${item.status}`) }}</UBadge></div><p class="mt-1 break-words text-sm text-muted">{{ item.designation_name || t('employees.noDesignation') }} · {{ item.employee_code }}</p><p class="mt-1 break-words text-xs text-muted">{{ item.department_name || t('owner.noDepartment') }} · {{ item.unit_name || t('owner.noUnit') }}</p><p class="mt-2 text-xs text-muted">{{ item.official_email || t('employees.noEmail') }} · {{ item.employment_type }}</p></div></NuxtLink>
         </div>
         <div
           class="hidden overflow-x-auto md:block"
           tabindex="0"
-          aria-label="Scrollable comparison table"
+          :aria-label="t('leaves.tableAria')"
         >
           <table class="w-full min-w-[780px] text-left text-sm">
             <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th class="px-6 py-3">
-                  Employee
+                  {{ t('reports.columns.employee') }}
                 </th><th class="px-4 py-3">
-                  Role
+                  {{ t('profile.fields.role') }}
                 </th><th class="px-4 py-3">
-                  Organization
+                  {{ t('nav.organization') }}
                 </th><th class="px-4 py-3">
-                  Type
+                  {{ t('employees.typeCol') }}
                 </th><th class="px-6 py-3 text-right">
-                  Status
+                  {{ t('common.status') }}
                 </th>
               </tr>
             </thead><tbody class="divide-y divide-[var(--people-border)]">
@@ -164,7 +165,10 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
                   <NuxtLink
                     :to="`/employees/${item.id}`"
                     class="flex items-center gap-3"
-                  ><UAvatar :text="initials(item)" /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || 'No email' }}</span></span></NuxtLink>
+                  ><EmployeeAvatar
+                    :src="item.photo_url"
+                    :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
+                  /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || t('employees.noEmail') }}</span></span></NuxtLink>
                 </td><td class="px-4 py-4">
                   {{ item.designation_name || '—' }}
                 </td><td class="px-4 py-4">
@@ -177,7 +181,7 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
                     <UDropdownMenu
                       :items="[[
                         { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.id}`) },
-                        { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
+                        { label: t('employees.copyEmployeeCode'), icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
                       ]]"
                       :content="{ align: 'end' }"
                     >
@@ -210,7 +214,7 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
       :total="data?.total || 0"
       :total-pages="data?.total_pages"
       :loading="pending"
-      label="employees"
+      :label="t('reports.employeesLabel')"
     />
   </div>
 </template>

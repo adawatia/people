@@ -20,10 +20,10 @@ useHead({
 })
 
 useSeoMeta({
-  titleTemplate: title => title ? `${title} · Emploi` : 'Emploi · HRMS',
-  description: 'Emploi is the calm, modern workspace for attendance, leave and employee operations.',
-  ogTitle: 'Emploi — HR made calm',
-  ogDescription: 'Emploi is the calm, modern workspace for attendance, leave and employee operations.',
+  titleTemplate: title => title ? `${title} · HR365°` : 'HR365° · HRMS',
+  description: 'HR365° is the calm, modern workspace for attendance, leave and employee operations.',
+  ogTitle: 'HR365° — HR made calm',
+  ogDescription: 'HR365° is the calm, modern workspace for attendance, leave and employee operations.',
   ogImage: '/og-image.png',
   twitterCard: 'summary_large_image',
   twitterImage: '/og-image.png'

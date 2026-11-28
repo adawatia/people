@@ -38,7 +38,7 @@ async function clear() {
 <template>
   <section
     class="people-card my-5 overflow-hidden"
-    aria-label="List filters"
+    :aria-label="t('common.listFilters')"
   >
     <div
       v-if="label || active"

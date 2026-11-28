@@ -209,7 +209,7 @@ Notes that matter operationally:
 
 `validate_runtime_secrets()` runs at import-time startup of `main.py` and raises `RuntimeError` outside development if signing/database/bootstrap secrets are defaults, scoped `ERP_API_CLIENTS` credentials are absent or weak, Redis-backed throttling is unavailable, the MFA encryption key is the development key, or Super Admin MFA is not required. The development shortcut uses an explicit environment allow-list. `settings.security_warnings()` logs weaker development posture without exposing secrets.
 
-**Schema management:** Alembic (`app/api/alembic/versions/`, 8 migrations). `create_all` is a development convenience only. Production releases must run `alembic upgrade head` first.
+**Schema management:** Alembic (`app/api/alembic/versions/`, 20 migrations). `create_all` is a development convenience only. Production releases must run `alembic upgrade head` first.
 
 ### 2.4 Data model
 
@@ -223,10 +223,10 @@ Notes that matter operationally:
 | `audit_logs` | Append-only: actor, action, entity, `filters_json`, `request_id`, `ip_address` |
 
 **Org structure (ERP-owned)**
-`organizations` (single row enforced by unique `singleton_key`), `units`, `departments`, `designations`, `department_approvers` (`approver_type`: LEAVE / SHIFT / EXPENSE / WORK_ARRANGEMENT).
+`organizations` (single row enforced by unique `singleton_key`, plus HRMS-managed `logo_url` branding column), `units`, `departments`, `designations`, `department_approvers` (`approver_type`: LEAVE / SHIFT / EXPENSE / WORK_ARRANGEMENT).
 
 **Workforce**
-`employees` — the operational core. Authorization identity lives here: `business_role` (`NULL` = plain employee | `DEPARTMENT_MANAGER` | `HR_ADMIN` | `ORGANIZATION_OWNER`), `access_scope` (`SELF` | `DEPARTMENT` | `UNIT` | `ORGANIZATION`, default `SELF`) and `access_scope_id` (unit or department id, `NULL` for `SELF`/`ORGANIZATION`). `role` is kept as the compatibility mirror the ERP writes (`"EMPLOYEE"` = no elevation). Plus `user_id` (login), `unit_id`, `department_id`, `designation_id` + cached `designation` string, `reporting_manager_id` (self-FK), `shift_id` (ERP default shift), `status` (`ACTIVE`/…), `overtime_eligible`, `monthly_salary`, exit fields.
+`employees` — the operational core. Authorization identity lives here: `business_role` (`NULL` = plain employee | `DEPARTMENT_MANAGER` | `HR_ADMIN` | `ORGANIZATION_OWNER`), `access_scope` (`SELF` | `DEPARTMENT` | `UNIT` | `ORGANIZATION`, default `SELF`) and `access_scope_id` (unit or department id, `NULL` for `SELF`/`ORGANIZATION`). `role` is kept as the compatibility mirror the ERP writes (`"EMPLOYEE"` = no elevation). Plus `user_id` (login), `photo_url` (ERP-synced HTTPS URL or Base64 PNG/JPEG/WebP data URI), `unit_id`, `department_id`, `designation_id` + cached `designation` string, `reporting_manager_id` (self-FK), `shift_id` (ERP default shift), `status` (`ACTIVE`/…), `overtime_eligible`, `monthly_salary`, exit fields.
 `employee_work_histories` — transfers/promotions history.
 
 **Scheduling**
@@ -621,7 +621,7 @@ Every tag below is also an OpenAPI tag declared in `main.py`. Auth column: **E**
 | | `GET /dashboard/owner`, `/owner/exceptions` | perm(`dashboard.view_organization`) | organization-wide + audit row |
 | **employees** | `GET /employees/` | Any | organization scope = all · UNIT scope = that unit · DEPARTMENT scope = that department · SELF = own record only |
 | | `GET /employees/{id}`, `/work-history` | Any | `employee.view` + `allow_self` |
-| **designations / org / units / departments** | `GET` list + detail | Any | read-only mirrors |
+| **designations / org / units / departments** | `GET` list + detail; `PATCH /org/organization/branding` | Any (`GET`); Org HR (`system.configure`) / SA (`PATCH /branding`) | structure is read-only ERP mirror; only company `logo_url` branding is editable by Org-level HR/Super Admin |
 | **holidays** | `GET /holidays/lists`, `GET /holidays/lists/{id}` | Any | read-only |
 | **shifts** | `GET /shifts/`, `/assignments`, `/assignments/{id}`, `/employee/{id}/schedule`, `/{id}` | Any | a plain employee (no business role) is forced to self; elevated roles see the management views |
 | **attendance** | `GET /attendance/`, `/records/{id}`, `/employee/{id}/calendar`, `/employee/{id}/summary`, `/checkins`, `/corrections` | Any | read-permission scope + `allow_self` |
@@ -816,7 +816,7 @@ The workspace middleware keeps hidden routes out of the current workspace and re
 | `pages/approvals/index.vue` | Leave, work-arrangement, and overtime queues | queues and controls gated by matching permissions; rejection requires a reason; overtime approval defaults to calculated minutes | attendance corrections are ERP-confirmed, not approved here; overtime rows currently show employee IDs |
 | `pages/shifts/index.vue` | `shifts/`, `shifts/assignments`, `org/units`, `employees/` | read-only shift definitions and assignments synchronized from ERP | writes intentionally not offered; ERP owns the source data |
 | `pages/holidays/index.vue` | `holidays/lists`, `org/units` | read-only calendar viewer: unit filter, calendar rail/picker, compact summary and month-grouped holiday records | `canManage` hard-coded `false` (correct, ERP-owned) |
-| `pages/organization/index.vue` | `org/organization`, `org/units`, `org/departments`, `designations/` | read-only tabs for organization structure synchronized from ERP | writes intentionally not offered |
+| `pages/organization/index.vue` | `org/organization`, `org/organization/branding`, `org/units`, `org/departments`, `designations/` | read-only tabs for ERP-synchronized organization structure, plus Company Logo upload/URL management (`logo_url`) for Org HR Admin & Super Admin | structure writes remain ERP-owned; logo updates sidebar branding live |
 | `pages/overtime/index.vue` | My: `overtime/`, `overtime/employee/{id}/summary`; Team/HR: `overtime/` | My monthly summary and records; Team/HR scoped records | management collection has no employee name or date filters yet |
 | `pages/reports/index.vue` | `reports/attendance-matrix`, `reports/leave-summary` | month picker, attendance matrix, leave summary; tabs gated by permission | — |
 | `pages/notifications.vue` | `notifications`, `notifications/{id}/read`, `notifications/mark-all-read` | list, read, mark-all | — |

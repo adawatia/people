@@ -60,6 +60,7 @@ class OvertimeService:
             return OvertimeRecordRead.model_validate(record).model_copy(update={
                 "employee_name": " ".join(filter(None, [record.employee.first_name, record.employee.last_name])),
                 "employee_code": record.employee.employee_code,
+                "employee_photo_url": record.employee.photo_url,
                 "attendance_date": record.attendance_record.attendance_date,
                 "approval_summary": summaries.get(record.id),
             })
@@ -76,7 +77,12 @@ class OvertimeService:
             await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
         )
         summaries = await self.flow_service.serialize_instances_map("OVERTIME", [(ot.id, emp)], caller_emp)
-        return OvertimeRecordRead.model_validate(ot).model_copy(update={"approval_summary": summaries.get(ot.id)})
+        return OvertimeRecordRead.model_validate(ot).model_copy(update={
+            "employee_name": " ".join(filter(None, [emp.first_name, emp.last_name])) if emp else None,
+            "employee_code": emp.employee_code if emp else None,
+            "employee_photo_url": emp.photo_url if emp else None,
+            "approval_summary": summaries.get(ot.id),
+        })
 
     async def approve_overtime(
         self,

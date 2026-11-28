@@ -13,7 +13,7 @@ const toast = useToast()
 function copyOvertimeId(id: number) {
   if (import.meta.client) {
     navigator.clipboard?.writeText(String(id))
-    toast.add({ title: `Copied reference #${id}`, color: 'success' })
+    toast.add({ title: t('common.copiedReference', { id }), color: 'success' })
   }
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
@@ -44,17 +44,19 @@ const { data: rawData, pending, error, refresh } = useLazyAsyncData('my-overtime
 }, { watch: [employeeId, selectedMonth, selfService, statusFilter, list.query] })
 const data = useRetainedData(rawData)
 const filtered = computed(() => data.value?.records.items || [])
-const hours = (minutes?: number | null) => typeof minutes === 'number' && !Number.isNaN(minutes) ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : '0h 0m'
+const hours = (minutes?: number | null) => typeof minutes === 'number' && !Number.isNaN(minutes)
+  ? `${Math.floor(minutes / 60)}${t('dashboard.hoursShort')} ${minutes % 60}${t('overtime.minutesShort')}`
+  : `0${t('dashboard.hoursShort')} 0${t('overtime.minutesShort')}`
 const overtimeChartOption = computed<ECOption>(() => ({
   backgroundColor: 'transparent',
   animation: false,
   textStyle: { color: chartTheme.value ? '#afc0b3' : '#617168' },
-  tooltip: { confine: true, trigger: 'axis', valueFormatter: value => `${value} hours` },
+  tooltip: { confine: true, trigger: 'axis', valueFormatter: value => `${value} ${t('overtime.hoursUnit')}` },
   grid: { top: 20, right: 16, bottom: 28, left: 42 },
-  xAxis: { type: 'category', data: ['Calculated', 'Approved'] },
-  yAxis: { type: 'value', name: 'Hours' },
+  xAxis: { type: 'category', data: [t('overtime.calculated'), t('workflow.status.APPROVED')] },
+  yAxis: { type: 'value', name: t('overtime.hoursAxis') },
   series: [{
-    name: 'Overtime',
+    name: t('nav.overtime'),
     type: 'bar',
     barMaxWidth: 64,
     data: [
@@ -75,19 +77,19 @@ const overtimeChartOption = computed<ECOption>(() => ({
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {{ selfService ? 'My overtime' : 'Overtime records' }}
+          {{ selfService ? t('overtime.myTitle') : t('overtime.recordsTitle') }}
         </h1><p class="mt-2 text-sm text-muted">
-          {{ selfService ? 'Review your calculated hours and approval status.' : 'Review overtime records within your authorized scope.' }}
+          {{ selfService ? t('overtime.selfSubtitle') : t('overtime.scopedSubtitle') }}
         </p>
       </div>
       <div class="flex flex-wrap items-end gap-2">
-        <UFormField label="Month">
+        <UFormField :label="t('reports.fields.month')">
           <UInput
             v-model="selectedMonth"
             type="month"
             min="2000-01"
             max="2100-12"
-            aria-label="Overtime month"
+            :aria-label="t('reports.fields.month')"
             icon="i-lucide-calendar-range"
             class="w-full sm:w-48"
           />
@@ -99,7 +101,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
           icon="i-lucide-rotate-ccw"
           @click="list.clear"
         >
-          Reset filters
+          {{ t('common.resetFilters') }}
         </UButton>
       </div>
     </div>
@@ -109,7 +111,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
       color="warning"
       variant="soft"
       icon="i-lucide-user-round-x"
-      title="No employee profile is linked"
+      :title="t('common.noLinkedEmployeeTitle')"
     />
     <UAlert
       v-else-if="error"
@@ -117,22 +119,22 @@ const overtimeChartOption = computed<ECOption>(() => ({
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      title="Updates could not be loaded"
-      description="We couldn’t refresh your overtime details right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh overtime', onClick: () => refresh() }]"
+      :title="t('common.updatesLoadErrorTitle')"
+      :description="t('overtime.loadErrorDesc')"
+      :actions="[{ label: t('overtime.refreshOvertime'), onClick: () => refresh() }]"
     />
     <template v-if="(selfService ? employeeId : true) && (data || pending)">
       <DashboardSummary
         v-if="selfService"
-        label="Overtime summary"
+        :label="t('overtime.summaryAria')"
         class="mt-6"
         variant="compact"
         :pending="pending"
         :unavailable="!data?.summary"
         :items="[
-          { label: 'Calculated', value: hours(data?.summary?.total_calculated_minutes || 0), icon: 'i-lucide-timer' },
-          { label: 'Approved', value: hours(data?.summary?.total_approved_minutes || 0), icon: 'i-lucide-circle-check' },
-          { label: 'Pending reviews', value: data?.summary?.pending_count || 0, icon: 'i-lucide-hourglass' }
+          { label: t('overtime.calculated'), value: hours(data?.summary?.total_calculated_minutes || 0), icon: 'i-lucide-timer' },
+          { label: t('workflow.status.APPROVED'), value: hours(data?.summary?.total_approved_minutes || 0), icon: 'i-lucide-circle-check' },
+          { label: t('overtime.pendingReviews'), value: data?.summary?.pending_count || 0, icon: 'i-lucide-hourglass' }
         ]"
       />
       <section
@@ -140,10 +142,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
         class="people-card mt-7 p-5 sm:px-6"
       >
         <h3 class="font-semibold">
-          Overtime hours
+          {{ t('overtime.hoursHeading') }}
         </h3>
         <p class="mt-1 text-sm text-muted">
-          Calculated hours compared with approved hours for the selected month.
+          {{ t('overtime.hoursSubtitle') }}
         </p>
         <ClientOnly>
           <VChart
@@ -151,7 +153,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
             class="mt-4 h-56 w-full"
             :option="overtimeChartOption"
             autoresize
-            aria-label="Calculated and approved overtime hours comparison"
+            :aria-label="t('overtime.chartAria')"
           />
           <template #fallback>
             <USkeleton class="mt-4 h-56 w-full" />
@@ -162,9 +164,9 @@ const overtimeChartOption = computed<ECOption>(() => ({
         <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
-              Overtime records
+              {{ t('overtime.recordsTitle') }}
             </h3><p class="mt-1 text-sm text-muted">
-              Calculated from processed attendance
+              {{ t('overtime.recordsSubtitle') }}
             </p>
           </div>
         </div>
@@ -173,8 +175,8 @@ const overtimeChartOption = computed<ECOption>(() => ({
           v-model:sort-by="list.sortBy.value"
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
-          :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
-          :search-placeholder="selfService ? 'Search overtime records' : 'Search employee name or code'"
+          :sorts="[{ label: t('overtime.attendanceDate'), value: 'attendance_date' }, { label: t('common.status'), value: 'status' }]"
+          :search-placeholder="selfService ? t('overtime.searchPlaceholder') : t('reports.searchPlaceholder')"
           @clear="list.clear"
         >
           <template #quick>
@@ -187,7 +189,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
               :aria-pressed="statusFilter === option"
               @click="statusFilter = option"
             >
-              {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
+              {{ option === 'ALL' ? t('common.allStatuses') : t(`workflow.status.${option}`) }}
             </UButton>
           </template>
         </ListControls>
@@ -203,8 +205,8 @@ const overtimeChartOption = computed<ECOption>(() => ({
         </div>
         <ListEmptyState
           v-else-if="!error && !filtered.length"
-          title="No overtime records"
-          description="Processed overtime records appear here when they are available."
+          :title="t('overtime.emptyTitle')"
+          :description="t('overtime.emptyDesc')"
           :filtered="list.active.value"
           icon="i-lucide-timer-off"
           @reset="list.clear"
@@ -220,20 +222,20 @@ const overtimeChartOption = computed<ECOption>(() => ({
           >
             <div>
               <p class="font-medium">
-                {{ selfService ? item.attendance_date || `Attendance record #${item.attendance_record_id}` : item.employee_name || `Employee #${item.employee_id}` }}
+                {{ selfService ? item.attendance_date || t('overtime.attendanceRecordFallback', { id: item.attendance_record_id }) : item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
               </p><p class="mt-1 text-xs text-muted">
-                {{ item.employee_code }} · {{ item.attendance_date }} · Reference #{{ item.id }}
+                {{ item.employee_code }} · {{ item.attendance_date }} · {{ t('overtime.referenceLabel', { id: item.id }) }}
               </p>
             </div><div class="grid grid-cols-2 gap-5 text-sm sm:text-right">
               <div>
                 <p class="text-xs text-muted">
-                  Calculated
+                  {{ t('overtime.calculated') }}
                 </p><p class="mt-1 font-semibold tabular-nums">
                   {{ hours(item.calculated_minutes) }}
                 </p>
               </div><div>
                 <p class="text-xs text-muted">
-                  Approved
+                  {{ t('workflow.status.APPROVED') }}
                 </p><p class="mt-1 font-semibold tabular-nums">
                   {{ hours(item.approved_minutes) }}
                 </p>
@@ -244,7 +246,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
               <UDropdownMenu
                 :items="[[
                   ...(!selfService ? [{ label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }] : []),
-                  { label: `Copy reference #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
+                  { label: t('common.copyReference', { id: item.id }), icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
                 ]]"
                 :content="{ align: 'end' }"
               >
@@ -271,7 +273,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
           class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--people-border)] p-5"
         >
           <p class="text-sm text-muted">
-            {{ data.records.total }} records · Page {{ data.records.page }} of {{ data.records.total_pages }}
+            {{ t('overtime.recordsSummary', { total: data.records.total, page: data.records.page, pages: data.records.total_pages }) }}
           </p>
           <div class="flex gap-2">
             <UButton
@@ -280,7 +282,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
               :disabled="pending || !data.records.has_prev"
               @click="page -= 1"
             >
-              Previous
+              {{ t('common.previous') }}
             </UButton>
             <UButton
               color="neutral"
@@ -288,7 +290,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
               :disabled="pending || !data.records.has_next"
               @click="page += 1"
             >
-              Next
+              {{ t('common.next') }}
             </UButton>
           </div>
         </div>

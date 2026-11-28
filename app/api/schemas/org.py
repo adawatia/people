@@ -1,6 +1,8 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from utils.image_validation import validate_image_source
 
 
 class OrganizationBase(BaseModel):
@@ -39,9 +41,19 @@ class OrganizationUpdate(BaseModel):
     tax_id: str | None = None
 
 
+class OrganizationBrandingUpdate(BaseModel):
+    logo_url: str | None = None
+
+    @field_validator("logo_url")
+    @classmethod
+    def validate_logo(cls, value: str | None) -> str | None:
+        return validate_image_source(value, field_name="logo_url")
+
+
 class OrganizationRead(OrganizationBase):
     id: int
     erp_id: str | None = None
+    logo_url: str | None = None
     created_at: datetime
     updated_at: datetime
     model_config = ConfigDict(from_attributes=True)

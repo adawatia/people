@@ -3,7 +3,8 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { HrmsNotification } from '#shared/types/notification'
 
-useSeoMeta({ title: 'Notifications' })
+const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('nav.notifications') })
 const api = useHrmsApi()
 const toast = useToast()
 const list = useListState({ filter: 'all' })
@@ -17,7 +18,7 @@ const counts = useRetainedData(rawCounts)
 const visible = computed(() => notifications.value?.items || [])
 const unread = computed(() => counts.value?.unread_count || 0)
 const iconFor = (type: string) => type.includes('leave') ? 'i-lucide-calendar-days' : type.includes('attendance') ? 'i-lucide-calendar-check-2' : type.includes('overtime') ? 'i-lucide-timer' : 'i-lucide-bell'
-const timeAgo = (value: string) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - new Date(value).getTime()) / 3600000)), 'hour')
+const timeAgo = (value: string) => new Intl.RelativeTimeFormat(locale.value === 'hi' ? 'hi' : 'en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - new Date(value).getTime()) / 3600000)), 'hour')
 async function markRead(item: HrmsNotification) {
   if (item.is_read || markingAll.value || workingId.value !== null) return
   workingId.value = item.notification_id
@@ -25,7 +26,7 @@ async function markRead(item: HrmsNotification) {
     await api.request(`notifications/${item.notification_id}/read`, { method: 'PATCH' })
     await Promise.all([refresh(), refreshCounts()])
   } catch {
-    toast.add({ title: 'Could not update notification', description: 'Please try again.', color: 'error' })
+    toast.add({ title: t('notifications.updateError'), description: t('common.tryAgainMoment'), color: 'error' })
   } finally {
     workingId.value = null
   }
@@ -43,7 +44,7 @@ async function openNotification(item: HrmsNotification) {
     const target = safeInternalPath(item.link, '')
     if (target) await navigateTo(target)
   } catch {
-    toast.add({ title: 'Could not update notification', description: 'Please try again.', color: 'error' })
+    toast.add({ title: t('notifications.updateError'), description: t('common.tryAgainMoment'), color: 'error' })
   } finally {
     workingId.value = null
   }
@@ -54,9 +55,9 @@ async function markAll() {
   try {
     await api.request('notifications/mark-all-read', { method: 'POST' })
     await Promise.all([refresh(), refreshCounts()])
-    toast.add({ title: 'All caught up', color: 'success', icon: 'i-lucide-check-check' })
+    toast.add({ title: t('notifications.allCaughtUp'), color: 'success', icon: 'i-lucide-check-check' })
   } catch {
-    toast.add({ title: 'Could not mark notifications read', description: 'Please try again.', color: 'error' })
+    toast.add({ title: t('notifications.markAllError'), description: t('common.tryAgainMoment'), color: 'error' })
   } finally {
     markingAll.value = false
   }
@@ -73,9 +74,9 @@ async function markAll() {
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          Notifications
+          {{ t('nav.notifications') }}
         </h1><p class="mt-2 text-sm text-muted">
-          Approvals, attendance alerts, and account updates in one place.
+          {{ t('notifications.subtitle') }}
         </p>
       </div><UButton
         v-if="unread"
@@ -86,18 +87,18 @@ async function markAll() {
         :disabled="markingAll || workingId !== null"
         @click="markAll"
       >
-        Mark all read
+        {{ t('notifications.markAllRead') }}
       </UButton>
     </div>
     <ListControls
       v-model:search="list.search.value"
       :active="list.active.value"
-      search-placeholder="Search notification titles"
+      :search-placeholder="t('notifications.searchPlaceholder')"
       @clear="list.clear"
     >
       <template #quick>
         <UButton
-          v-for="option in [{ key: 'all', label: 'All' }, { key: 'unread', label: `Unread (${unread})` }]"
+          v-for="option in [{ key: 'all', label: t('notifications.all') }, { key: 'unread', label: t('notifications.unreadCount', { count: unread }) }]"
           :key="option.key"
           size="sm"
           :variant="filter === option.key ? 'soft' : 'ghost'"
@@ -115,9 +116,9 @@ async function markAll() {
       color="warning"
       variant="soft"
       icon="i-lucide-bell-off"
-      title="Updates could not be loaded"
-      description="We couldn’t check for new updates right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh notifications', onClick: () => refresh() }]"
+      :title="t('notifications.loadErrorTitle')"
+      :description="t('notifications.loadErrorDescription')"
+      :actions="[{ label: t('notifications.refresh'), onClick: () => refresh() }]"
     />
     <section
       v-else
@@ -135,8 +136,8 @@ async function markAll() {
       </div>
       <ListEmptyState
         v-else-if="!error && !visible.length"
-        :title="list.active.value ? 'No matching notifications' : 'You’re all caught up'"
-        description="New notifications will appear here when they are available."
+        :title="list.active.value ? t('notifications.noMatching') : t('notifications.allCaughtUp')"
+        :description="t('notifications.emptyDescription')"
         :filtered="list.active.value"
         icon="i-lucide-bell"
         @reset="list.clear"
@@ -172,24 +173,24 @@ async function markAll() {
           <div class="flex shrink-0 items-center gap-1.5">
             <UTooltip
               v-if="!item.is_read"
-              text="Unread"
+              :text="t('notifications.unread')"
             >
               <span class="size-2 rounded-full bg-primary" />
             </UTooltip>
             <UDropdownMenu
               :items="[[
-                ...(!item.is_read ? [{ label: 'Mark as read', icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
-                ...(item.link ? [{ label: 'Open related page', icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
+                ...(!item.is_read ? [{ label: t('notifications.markAsRead'), icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
+                ...(item.link ? [{ label: t('notifications.openRelatedPage'), icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
               ]]"
               :content="{ align: 'end' }"
             >
-              <UTooltip text="More options">
+              <UTooltip :text="t('workflow.actions.moreOptions')">
                 <UButton
                   icon="i-lucide-ellipsis-vertical"
                   color="neutral"
                   variant="ghost"
                   size="xs"
-                  aria-label="More options"
+                  :aria-label="t('workflow.actions.moreOptions')"
                 />
               </UTooltip>
             </UDropdownMenu>

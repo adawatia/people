@@ -16,6 +16,7 @@ const props = defineProps<{
   /** Setup key, shown for manual entry and grouped for readability. */
   secret: string
 }>()
+const { t } = useI18n()
 
 const dataUrl = ref('')
 const failure = ref('')
@@ -35,7 +36,7 @@ async function render() {
     })
   } catch {
     // A failed render must not hide the setup key: manual entry still works.
-    failure.value = 'The QR code could not be drawn. Use the setup key below.'
+    failure.value = t('auth.mfa.qrRenderError')
   }
 }
 
@@ -51,7 +52,7 @@ watch(() => props.uri, render)
       <img
         v-if="dataUrl"
         :src="dataUrl"
-        alt="QR code containing your authenticator setup key"
+        :alt="t('auth.mfa.qrCodeAlt')"
         class="size-52"
         width="208"
         height="208"
@@ -61,7 +62,7 @@ watch(() => props.uri, render)
         class="grid size-52 place-items-center text-center text-xs text-muted"
       >
         <span v-if="failure">{{ failure }}</span>
-        <span v-else>Preparing your QR code…</span>
+        <span v-else>{{ t('auth.mfa.preparingQrCode') }}</span>
       </div>
     </div>
 
@@ -71,20 +72,20 @@ watch(() => props.uri, render)
         class="text-xs font-medium text-primary underline-offset-4 hover:underline"
         @click="revealed = !revealed"
       >
-        {{ revealed ? 'Hide setup key' : 'Can’t scan? Enter the key manually' }}
+        {{ revealed ? t('auth.mfa.hideSetupKey') : t('auth.mfa.enterKeyManually') }}
       </button>
       <div
         v-if="revealed"
         class="mt-2 rounded-lg border border-[var(--people-border)] p-3"
       >
         <p class="text-xs font-medium uppercase tracking-wide text-muted">
-          Setup key
+          {{ t('auth.mfa.setupKey') }}
         </p>
         <p class="mt-1 font-mono text-sm break-all">
           {{ groupedSecret }}
         </p>
         <p class="mt-2 text-xs text-muted">
-          In your authenticator app choose “Enter a setup key” and pick Time-based.
+          {{ t('auth.mfa.setupKeyInstructions') }}
         </p>
       </div>
     </div>

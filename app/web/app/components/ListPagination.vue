@@ -16,7 +16,7 @@ watch([() => props.total, () => props.loading], () => {
 
 <template>
   <nav
-    aria-label="Results pagination"
+    :aria-label="t('common.resultsPagination')"
     class="my-4 flex flex-wrap items-center justify-between gap-4 border-t border-default pt-4"
   >
     <p

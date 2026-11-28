@@ -5,6 +5,7 @@ export interface OvertimeRecord {
   employee_id: number
   employee_name?: string | null
   employee_code?: string | null
+  employee_photo_url?: string | null
   attendance_date?: string | null
   attendance_record_id: number
   calculated_minutes: number

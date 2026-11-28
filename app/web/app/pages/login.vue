@@ -3,13 +3,15 @@ import type { FormError, FormErrorEvent } from '@nuxt/ui'
 import type { MfaChallenge } from '#shared/types/auth'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Sign in · Emploi' })
+const { t } = useI18n()
+useSeoMeta({ title: () => `${t('auth.signInTitle')} · HR365°` })
 const route = useRoute()
 const auth = useAuth()
 const form = reactive({ identity: '', password: '' })
 const formRef = useTemplateRef('formRef')
 const errorMessage = ref('')
 const errorTitle = ref('')
+const errorKind = ref<'rate' | 'technical' | 'credentials' | ''>('')
 const challenge = ref<MfaChallenge | null>(null)
 const rememberMe = ref(false)
 const countdown = ref(0)
@@ -39,9 +41,10 @@ function startCountdown(seconds: number) {
         clearInterval(countdownTimer)
         countdownTimer = null
       }
-      if (errorTitle.value === 'Too many attempts') {
+      if (errorKind.value === 'rate') {
         errorMessage.value = ''
         errorTitle.value = ''
+        errorKind.value = ''
       }
     }
   }, 1000)
@@ -50,7 +53,7 @@ function startCountdown(seconds: number) {
 onMounted(() => {
   if (import.meta.client) {
     try {
-      const saved = localStorage.getItem('emploi_remembered_identity')
+      const saved = localStorage.getItem('hr365_remembered_identity') || localStorage.getItem('emploi_remembered_identity')
       if (saved) {
         form.identity = saved
         rememberMe.value = true
@@ -72,19 +75,19 @@ function validate(state: { identity?: string, password?: string }): FormError[] 
   const errors: FormError[] = []
   const id = state.identity?.trim() || ''
   if (!id) {
-    errors.push({ name: 'identity', message: 'Mobile number or username is required.' })
+    errors.push({ name: 'identity', message: t('auth.identityRequired') })
   } else if (id.includes('@')) {
-    errors.push({ name: 'identity', message: 'Sign in with your mobile number or username, not your email address.' })
+    errors.push({ name: 'identity', message: t('auth.noEmailIdentity') })
   }
   if (!state.password) {
-    errors.push({ name: 'password', message: 'Password is required.' })
+    errors.push({ name: 'password', message: t('auth.passwordRequired') })
   }
   return errors
 }
 
 function onError(event: FormErrorEvent) {
   if (!form.identity.trim() || !form.password) {
-    errorMessage.value = 'Enter your mobile number or username and your password.'
+    errorMessage.value = t('auth.enterIdentityAndPassword')
   } else if (event.errors?.[0]?.message) {
     errorMessage.value = event.errors[0].message
   }
@@ -94,6 +97,7 @@ watch(() => form.identity, () => {
   if (errorMessage.value && countdown.value === 0) {
     errorMessage.value = ''
     errorTitle.value = ''
+    errorKind.value = ''
   }
   formRef.value?.clear()
 })
@@ -101,6 +105,7 @@ watch(() => form.password, () => {
   if (errorMessage.value && countdown.value === 0) {
     errorMessage.value = ''
     errorTitle.value = ''
+    errorKind.value = ''
   }
   formRef.value?.clear()
 })
@@ -109,6 +114,7 @@ async function submit() {
   if (auth.loading.value || countdown.value > 0) return
   errorMessage.value = ''
   errorTitle.value = ''
+  errorKind.value = ''
 
   try {
     const result = await auth.login({ ...form, accountType: 'employee' })
@@ -116,8 +122,10 @@ async function submit() {
     if (import.meta.client) {
       try {
         if (rememberMe.value && form.identity.trim()) {
-          localStorage.setItem('emploi_remembered_identity', form.identity.trim())
+          localStorage.setItem('hr365_remembered_identity', form.identity.trim())
+          localStorage.removeItem('emploi_remembered_identity')
         } else {
+          localStorage.removeItem('hr365_remembered_identity')
           localStorage.removeItem('emploi_remembered_identity')
         }
       } catch {
@@ -138,15 +146,18 @@ async function submit() {
     const rawMsg = candidate.data?.detail || candidate.data?.statusMessage || candidate.data?.message || candidate.statusMessage || ''
 
     if (status === 429) {
-      errorTitle.value = 'Too many attempts'
-      errorMessage.value = rawMsg || 'Too many failed login attempts.'
+      errorKind.value = 'rate'
+      errorTitle.value = t('auth.tooManyAttemptsTitle')
+      errorMessage.value = rawMsg || t('auth.tooManyAttemptsBody')
       startCountdown(30)
     } else if (status === 403 && typeof rawMsg === 'string' && rawMsg.toLowerCase().includes('technical')) {
-      errorTitle.value = 'Technical account'
-      errorMessage.value = rawMsg || 'This account is a technical administrator account. Please sign in through the technical administration door.'
+      errorKind.value = 'technical'
+      errorTitle.value = t('auth.technicalAccountTitle')
+      errorMessage.value = rawMsg || t('auth.technicalAccountBody')
     } else {
-      errorTitle.value = 'Invalid credentials'
-      errorMessage.value = rawMsg || 'The username or password you entered is incorrect. Please try again.'
+      errorKind.value = 'credentials'
+      errorTitle.value = t('auth.invalidCredentialsTitle')
+      errorMessage.value = rawMsg || t('auth.invalidCredentialsBody')
     }
   }
 }
@@ -167,7 +178,7 @@ async function afterMfa() {
       @cancelled="challenge = null"
     />
     <template v-else>
-      <h1>Sign in to Emploi</h1>
+      <h1>{{ t('auth.signInHeading') }}</h1>
       <UForm
         ref="formRef"
         :state="form"
@@ -178,7 +189,7 @@ async function afterMfa() {
         @error="onError"
       >
         <UFormField
-          label="Mobile number or username"
+          :label="t('auth.identityLabel')"
           name="identity"
           required
         >
@@ -187,13 +198,13 @@ async function afterMfa() {
             class="w-full"
             size="xl"
             autocomplete="username"
-            placeholder="Enter mobile number or username"
+            :placeholder="t('auth.identityPlaceholder')"
             :autocapitalize="'none'"
             :spellcheck="false"
           />
         </UFormField>
         <UFormField
-          label="Password"
+          :label="t('auth.passwordLabel')"
           name="password"
           required
         >
@@ -203,7 +214,7 @@ async function afterMfa() {
         <div class="flex items-center justify-between min-h-[44px]">
           <UCheckbox
             v-model="rememberMe"
-            label="Remember me"
+            :label="t('auth.rememberMe')"
             name="remember"
             size="md"
             :ui="{
@@ -215,7 +226,7 @@ async function afterMfa() {
           <NuxtLink
             to="/forgot-password"
             class="auth-link text-sm"
-          >Forgot your password?</NuxtLink>
+          >{{ t('auth.forgotPasswordLink') }}</NuxtLink>
         </div>
 
         <div
@@ -226,7 +237,7 @@ async function afterMfa() {
             color="success"
             variant="soft"
             icon="i-lucide-shield-check"
-            description="Your password was changed and every device was signed out. Sign in with your new password."
+            :description="t('auth.passwordChangedNotice')"
           />
         </div>
 
@@ -239,8 +250,8 @@ async function afterMfa() {
             variant="soft"
             icon="i-lucide-circle-alert"
             :title="errorTitle || undefined"
-            :description="countdown > 0 ? `Too many failed login attempts. You can try again in ${countdown}s.` : errorMessage"
-            :actions="errorTitle === 'Technical account' ? [{ label: 'Go to technical sign-in', to: '/admin/login' }] : undefined"
+            :description="countdown > 0 ? t('auth.tooManyCountdown', { seconds: countdown }) : errorMessage"
+            :actions="errorKind === 'technical' ? [{ label: t('auth.goToTechnicalSignIn'), to: '/admin/login' }] : undefined"
           />
         </div>
 
@@ -252,14 +263,14 @@ async function afterMfa() {
           :disabled="auth.loading.value || countdown > 0"
           trailing-icon="i-lucide-arrow-right"
         >
-          {{ countdown > 0 ? `Try again in ${countdown}s` : 'Sign in' }}
+          {{ countdown > 0 ? t('auth.tryAgainIn', { seconds: countdown }) : t('auth.signInButton') }}
         </UButton>
       </UForm>
       <div class="auth-secondary-links">
         <NuxtLink
           to="/admin/login"
           class="auth-link"
-        >Technical administrator sign-in <UIcon
+        >{{ t('auth.technicalSignInLink') }} <UIcon
           name="i-lucide-arrow-up-right"
           class="ml-1 size-4"
         /></NuxtLink>
