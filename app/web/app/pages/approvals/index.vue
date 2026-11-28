@@ -8,9 +8,8 @@ import type { PendingApprovalCounts } from '#shared/types/approval-flow'
 
 type ApprovalTab = 'leave' | 'work' | 'overtime'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.approvals') })
-const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const api = useHrmsApi()
 const auth = useAuth()
 const toast = useToast()
@@ -74,14 +73,14 @@ function leaveCardMenu(item: LeaveApplication) {
     ],
     [
       {
-        label: item.status === 'CANCELLATION_PENDING' ? t('approvals.approveEarlyReturn') : t('approvals.approveLeave'),
+        label: item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave',
         icon: 'i-lucide-check',
         disabled: !actable || actionKey.value === `leave-${item.id}`,
         onSelect: () => approveLeave(item)
       },
       ...(canRejectLeave.value
         ? [{
-            label: t('approvals.reject'),
+            label: 'Reject',
             icon: 'i-lucide-x',
             disabled: !actable,
             onSelect: () => startReject(item, 'leave')
@@ -98,8 +97,8 @@ function workCardMenu(item: WorkArrangement) {
       { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
     ],
     [
-      { label: t('approvals.approveArrangement'), icon: 'i-lucide-check', disabled: !actable || actionKey.value === `work-${item.id}`, onSelect: () => approveWork(item) },
-      { label: t('approvals.reject'), icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'work') }
+      { label: 'Approve arrangement', icon: 'i-lucide-check', disabled: !actable || actionKey.value === `work-${item.id}`, onSelect: () => approveWork(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'work') }
     ]
   ]
 }
@@ -111,8 +110,8 @@ function overtimeCardMenu(item: OvertimeRecord) {
       { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
     ],
     [
-      { label: t('approvals.approveOvertime'), icon: 'i-lucide-check', disabled: !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
-      { label: t('approvals.reject'), icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'overtime') }
+      { label: 'Approve overtime', icon: 'i-lucide-check', disabled: !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'overtime') }
     ]
   ]
 }
@@ -124,10 +123,10 @@ const activePending = computed(() => activeTab.value === 'leave' ? leaveQueue.pe
 const activeError = computed(() => activeTab.value === 'leave' ? leaveQueue.error.value : activeTab.value === 'work' ? workQueue.error.value : overtimeQueue.error.value)
 
 function formatDate(value?: string | null) {
-  if (!value) return t('approvals.unknownDate')
+  if (!value) return 'Unknown date'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return t('approvals.unknownDate')
-  return new Intl.DateTimeFormat(intlLocale.value, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  if (Number.isNaN(date.getTime())) return 'Unknown date'
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
 }
 function dateRange(item: LeaveApplication) {
   const start = formatDate(item.from_date)
@@ -143,16 +142,16 @@ async function approveLeave(item: LeaveApplication) {
     const isCancellation = item.status === 'CANCELLATION_PENDING'
     await api.request(`leaves/${item.id}${isCancellation ? '/cancellation/approve' : '/approve'}`, { method: 'PATCH' })
     toast.add({
-      title: isCancellation ? t('approvals.toasts.earlyReturnApproved') : t('approvals.toasts.leaveApproved'),
+      title: isCancellation ? 'Early return approved' : 'Leave approved',
       description: isCancellation
-        ? t('approvals.toasts.unusedLeaveRestored', { date: formatDate(item.cancellation_effective_date) })
-        : t('approvals.toasts.employeeNotified', { name: item.employee_name || t('approvals.theEmployee') }),
+        ? `Only unused leave from ${formatDate(item.cancellation_effective_date)} has been restored.`
+        : `${item.employee_name || 'The employee'} has been notified.`,
       color: 'success',
       icon: 'i-lucide-circle-check'
     })
     await leaveQueue.refresh()
   } catch (error) {
-    toast.add({ title: t('approvals.toasts.approvalFailed'), description: requestError(error, t('common.tryAgainMoment')), color: 'error' })
+    toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
     actionKey.value = ''
   }
@@ -162,10 +161,10 @@ async function approveWork(item: WorkArrangement) {
   actionKey.value = `work-${item.id}`
   try {
     await api.request(`work-arrangements/${item.id}/approve`, { method: 'PATCH' })
-    toast.add({ title: t('approvals.toasts.workApproved'), color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: 'Work arrangement approved', color: 'success', icon: 'i-lucide-circle-check' })
     await workQueue.refresh()
   } catch (error) {
-    toast.add({ title: t('approvals.toasts.approvalFailed'), description: requestError(error, t('common.tryAgainMoment')), color: 'error' })
+    toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
     actionKey.value = ''
   }
@@ -175,10 +174,10 @@ async function approveOvertime(item: OvertimeRecord) {
   actionKey.value = `overtime-${item.id}`
   try {
     await api.request(`overtime/${item.id}/approve`, { method: 'PATCH', body: { approved_minutes: item.calculated_minutes } })
-    toast.add({ title: t('approvals.toasts.overtimeApproved'), description: t('approvals.toasts.minutesApproved', { minutes: item.calculated_minutes }), color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: 'Overtime approved', description: `${item.calculated_minutes} minutes approved.`, color: 'success', icon: 'i-lucide-circle-check' })
     await overtimeQueue.refresh()
   } catch (error) {
-    toast.add({ title: t('approvals.toasts.approvalFailed'), description: requestError(error, t('common.tryAgainMoment')), color: 'error' })
+    toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
     actionKey.value = ''
   }
@@ -213,11 +212,11 @@ async function rejectRequest() {
       ? { remarks: rejectionReason.value.trim() }
       : { rejection_reason: rejectionReason.value.trim() }
     await api.request(path, { method: 'PATCH', body })
-    toast.add({ title: type === 'leave' ? t('approvals.toasts.leaveRejected') : type === 'work' ? t('approvals.toasts.workRejected') : t('approvals.toasts.overtimeRejected'), color: 'neutral', icon: 'i-lucide-circle-x' })
+    toast.add({ title: type === 'leave' ? 'Leave rejected' : type === 'work' ? 'Work arrangement rejected' : 'Overtime rejected', color: 'neutral', icon: 'i-lucide-circle-x' })
     closeReject()
     await (type === 'leave' ? leaveQueue.refresh() : type === 'work' ? workQueue.refresh() : overtimeQueue.refresh())
   } catch (error) {
-    toast.add({ title: t('approvals.toasts.rejectionFailed'), description: requestError(error, t('common.tryAgainMoment')), color: 'error' })
+    toast.add({ title: 'Rejection failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
     actionKey.value = ''
   }
@@ -234,16 +233,16 @@ async function rejectRequest() {
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {{ t('nav.approvals') }}
+          Approvals
         </h1><p class="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          {{ t('approvals.subtitle') }}
+          Review team requests with the context needed to make a confident decision.
         </p>
       </div>
       <UBadge
         color="warning"
         variant="soft"
         size="lg"
-        :label="t('approvals.waitingBadge', { count: totalWaiting })"
+        :label="`${totalWaiting} waiting`"
       />
     </div>
 
@@ -259,7 +258,7 @@ async function rejectRequest() {
         :aria-pressed="activeTab === 'leave'"
         @click="activeTab = 'leave'"
       >
-        <UIcon name="i-lucide-calendar-days" />{{ t('nav.leave') }}<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ leaveQueueData?.total || 0 }}</span>
+        <UIcon name="i-lucide-calendar-days" />Leave<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ leaveQueueData?.total || 0 }}</span>
       </button>
       <button
         v-if="canWork"
@@ -269,7 +268,7 @@ async function rejectRequest() {
         :aria-pressed="activeTab === 'work'"
         @click="activeTab = 'work'"
       >
-        <UIcon name="i-lucide-briefcase-business" />{{ t('nav.workArrangements') }}<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ workQueueData?.total || 0 }}</span>
+        <UIcon name="i-lucide-briefcase-business" />Work arrangements<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ workQueueData?.total || 0 }}</span>
       </button>
       <button
         v-if="canOvertime"
@@ -279,7 +278,7 @@ async function rejectRequest() {
         :aria-pressed="activeTab === 'overtime'"
         @click="activeTab = 'overtime'"
       >
-        <UIcon name="i-lucide-timer" />{{ t('nav.overtime') }}<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ overtimeQueueData?.total || 0 }}</span>
+        <UIcon name="i-lucide-timer" />Overtime<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ overtimeQueueData?.total || 0 }}</span>
       </button>
     </div>
 
@@ -289,9 +288,9 @@ async function rejectRequest() {
       v-model:sort-by="leaveList.sortBy.value"
       v-model:sort-order="leaveList.sortOrder.value"
       :active="leaveList.active.value"
-      :sorts="[{ label: t('common.submitted'), value: 'applied_at' }, { label: t('common.status'), value: 'status' }]"
-      :label="t('approvals.filterLeaveAria')"
-      :search-placeholder="t('reports.searchPlaceholder')"
+      :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+      label="Filter leave approvals"
+      search-placeholder="Search employee name or code"
       @clear="leaveList.clear"
     />
     <ListControls
@@ -300,9 +299,9 @@ async function rejectRequest() {
       v-model:sort-by="workList.sortBy.value"
       v-model:sort-order="workList.sortOrder.value"
       :active="workList.active.value"
-      :sorts="[{ label: t('common.submitted'), value: 'created_at' }, { label: t('common.status'), value: 'status' }]"
-      :label="t('approvals.filterWorkAria')"
-      :search-placeholder="t('reports.searchPlaceholder')"
+      :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
+      label="Filter work arrangement approvals"
+      search-placeholder="Search employee name or code"
       @clear="workList.clear"
     />
     <ListControls
@@ -311,9 +310,9 @@ async function rejectRequest() {
       v-model:sort-by="overtimeList.sortBy.value"
       v-model:sort-order="overtimeList.sortOrder.value"
       :active="overtimeList.active.value"
-      :sorts="[{ label: t('overtime.attendanceDate'), value: 'attendance_date' }, { label: t('common.status'), value: 'status' }]"
-      :label="t('approvals.filterOvertimeAria')"
-      :search-placeholder="t('reports.searchPlaceholder')"
+      :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
+      label="Filter overtime approvals"
+      search-placeholder="Search employee name or code"
       @clear="overtimeList.clear"
     />
 
@@ -323,8 +322,8 @@ async function rejectRequest() {
       color="warning"
       variant="soft"
       icon="i-lucide-shield-alert"
-      :title="t('approvals.noAccessTitle')"
-      :description="t('approvals.noAccessDesc')"
+      title="Approval access is not assigned"
+      description="Ask an administrator to assign an approval permission and scope."
     />
     <UAlert
       v-else-if="activeError"
@@ -332,9 +331,9 @@ async function rejectRequest() {
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('approvals.loadErrorDesc')"
-      :actions="[{ label: t('approvals.refreshApprovals'), onClick: () => activeTab === 'leave' ? leaveQueue.refresh() : activeTab === 'work' ? workQueue.refresh() : overtimeQueue.refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh pending requests right now. Please try again in a moment."
+      :actions="[{ label: 'Refresh approvals', onClick: () => activeTab === 'leave' ? leaveQueue.refresh() : activeTab === 'work' ? workQueue.refresh() : overtimeQueue.refresh() }]"
     />
 
     <div
@@ -362,13 +361,13 @@ async function rejectRequest() {
         <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
           <EmployeeAvatar
             :src="item.employee_photo_url"
-            :name="item.employee_name || t('common.employeeFallback', { id: item.employee_id })"
+            :name="item.employee_name || `Employee #${item.employee_id}`"
             size="lg"
           /><div class="min-w-0 flex-1">
             <h3 class="break-words font-semibold">
-              {{ item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
+              {{ item.employee_name || `Employee #${item.employee_id}` }}
             </h3><p class="mt-1 text-sm text-muted">
-              {{ item.employee_code || t('common.employeeIdFallback', { id: item.employee_id }) }}
+              {{ item.employee_code || `Employee ID ${item.employee_id}` }}
             </p>
             <div
               v-if="item.approval_summary"
@@ -399,34 +398,34 @@ async function rejectRequest() {
           <div class="grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 sm:grid-cols-3">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('reports.columns.leaveType') }}
+                Leave type
               </p><p class="mt-2 text-sm font-semibold">
-                {{ item.leave_type_name || t('leaves.leaveFallback', { id: item.leave_type_id }) }}
+                {{ item.leave_type_name || `Leave #${item.leave_type_id}` }}
               </p>
             </div><div>
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('common.dates') }}
+                Dates
               </p><p class="mt-2 text-sm font-semibold">
                 {{ dateRange(item) }}
               </p>
             </div><div>
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('approvals.duration') }}
+                Duration
               </p><p class="mt-2 text-sm font-semibold">
-                {{ item.days_count }} {{ t('reports.daysUnit') }}
+                {{ item.days_count }} day{{ item.days_count === 1 ? '' : 's' }}
               </p>
             </div>
           </div><div class="mt-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              {{ item.status === 'CANCELLATION_PENDING' ? t('leaves.earlyReturnReasonLabel') : t('approvals.employeeReason') }}
+              {{ item.status === 'CANCELLATION_PENDING' ? 'Early-return reason' : 'Employee’s reason' }}
             </p><p class="mt-2 text-sm leading-6">
-              {{ item.status === 'CANCELLATION_PENDING' ? item.cancellation_reason : (item.reason || t('approvals.noReasonProvided')) }}
+              {{ item.status === 'CANCELLATION_PENDING' ? item.cancellation_reason : (item.reason || 'No reason provided.') }}
             </p>
             <p
               v-if="item.status === 'CANCELLATION_PENDING'"
               class="mt-2 text-sm text-muted"
             >
-              {{ t('approvals.earlyReturnNote', { date: formatDate(item.cancellation_effective_date) }) }}
+              Requested early return from {{ formatDate(item.cancellation_effective_date) }}. Leave already taken remains recorded.
             </p>
           </div><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
             <UTooltip
@@ -440,7 +439,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item)"
                 @click="startReject(item, 'leave')"
               >
-                {{ t('approvals.reject') }}
+                Reject
               </UButton>
             </UTooltip>
             <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
@@ -450,7 +449,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item) || actionKey === `leave-${item.id}`"
                 @click="approveLeave(item)"
               >
-                {{ item.status === 'CANCELLATION_PENDING' ? t('approvals.approveEarlyReturn') : t('approvals.approveLeave') }}
+                {{ item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave' }}
               </UButton>
             </UTooltip>
           </div>
@@ -470,14 +469,14 @@ async function rejectRequest() {
         <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
           <EmployeeAvatar
             :src="item.employee_photo_url"
-            :name="item.employee_name || t('common.employeeFallback', { id: item.employee_id })"
+            :name="item.employee_name || `Employee #${item.employee_id}`"
             size="lg"
           />
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold">
-              {{ item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
-            </h3><p class="mt-1 text-sm text-muted">
-              {{ t(`workArrangements.types.${item.arrangement_type}.label`) }}
+              {{ item.employee_name || `Employee #${item.employee_id}` }}
+            </h3><p class="mt-1 text-sm capitalize text-muted">
+              {{ item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
             </p>
             <div
               v-if="item.approval_summary"
@@ -508,13 +507,13 @@ async function rejectRequest() {
           <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('common.dates') }}
+                Dates
               </p><p class="mt-2 text-sm font-semibold">
                 {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
               </p>
             </div><div v-if="item.destination_location">
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('approvals.destination') }}
+                Destination
               </p><p class="mt-2 text-sm font-semibold">
                 {{ item.destination_location }}
               </p>
@@ -522,7 +521,7 @@ async function rejectRequest() {
           </div>
           <div class="mt-4">
             <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              {{ t('approvals.employeeReason') }}
+              Employee’s reason
             </p><p class="mt-2 text-sm leading-6">
               {{ item.reason }}
             </p>
@@ -536,7 +535,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item)"
                 @click="startReject(item, 'work')"
               >
-                {{ t('approvals.reject') }}
+                Reject
               </UButton>
             </UTooltip>
             <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
@@ -546,7 +545,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item) || actionKey === `work-${item.id}`"
                 @click="approveWork(item)"
               >
-                {{ t('approvals.approveArrangement') }}
+                Approve arrangement
               </UButton>
             </UTooltip>
           </div>
@@ -566,12 +565,12 @@ async function rejectRequest() {
         <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
           <EmployeeAvatar
             :src="item.employee_photo_url"
-            :name="item.employee_name || t('common.employeeFallback', { id: item.employee_id })"
+            :name="item.employee_name || `Employee #${item.employee_id}`"
             size="lg"
           />
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold">
-              {{ item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
+              {{ item.employee_name || `Employee #${item.employee_id}` }}
             </h3>
             <p class="mt-1 text-sm text-muted">
               {{ item.employee_code }} · {{ item.attendance_date }}
@@ -605,15 +604,15 @@ async function rejectRequest() {
           <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
             <div>
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('approvals.calculatedOvertime') }}
+                Calculated overtime
               </p>
               <p class="mt-2 text-sm font-semibold">
-                {{ t('approvals.minutesCount', { count: item.calculated_minutes }) }}
+                {{ item.calculated_minutes }} minutes
               </p>
             </div>
             <div v-if="item.overtime_start || item.overtime_end">
               <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                {{ t('approvals.timeWindow') }}
+                Time window
               </p>
               <p class="mt-2 text-sm font-semibold">
                 {{ item.overtime_start || '—' }} – {{ item.overtime_end || '—' }}
@@ -629,7 +628,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item)"
                 @click="startReject(item, 'overtime')"
               >
-                {{ t('approvals.reject') }}
+                Reject
               </UButton>
             </UTooltip>
             <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
@@ -639,7 +638,7 @@ async function rejectRequest() {
                 :disabled="!canActOnItem(item) || item.calculated_minutes <= 0"
                 @click="approveOvertime(item)"
               >
-                {{ item.calculated_minutes > 0 ? t('approvals.approveMinutes', { count: item.calculated_minutes }) : t('approvals.noMinutesToApprove') }}
+                {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
               </UButton>
             </UTooltip>
           </div>
@@ -655,16 +654,16 @@ async function rejectRequest() {
         name="i-lucide-circle-check-big"
         class="size-7"
       /></span><h3 class="mt-5 text-lg font-semibold">
-        {{ t('approvals.allReviewedTitle') }}
+        Everything is reviewed
       </h3><p class="mt-2 max-w-sm text-sm leading-6 text-muted">
-        {{ t('approvals.allReviewedDesc', { tab: t(`approvals.tabTargets.${activeTab}`) }) }}
+        There are no {{ activeTab }} requests waiting for your action.
       </p>
     </div>
 
     <UModal
       :open="!!(leaveReject || workReject || overtimeReject)"
-      :title="t('approvals.rejectModal.title')"
-      :description="t('approvals.rejectModal.description')"
+      title="Reject request"
+      description="Give a clear reason for rejecting this request."
       @update:open="value => { if (!value) closeReject() }"
     >
       <template #body>
@@ -672,30 +671,30 @@ async function rejectRequest() {
           <div class="flex items-start justify-between gap-4">
             <div>
               <p class="text-sm font-semibold text-rose-600">
-                {{ leaveReject ? t('approvals.rejectModal.leaveLabel') : workReject ? t('approvals.rejectModal.workLabel') : t('approvals.rejectModal.overtimeLabel') }}
+                Reject {{ leaveReject ? 'leave request' : workReject ? 'work arrangement' : 'overtime request' }}
               </p><h3 class="mt-1 text-xl font-semibold">
-                {{ t('approvals.rejectModal.addReasonTitle') }}
+                Add a clear reason
               </h3>
             </div><UButton
               icon="i-lucide-x"
               color="neutral"
               variant="ghost"
-              :aria-label="t('common.close')"
+              aria-label="Close"
               @click="closeReject"
             />
           </div><p class="mt-4 text-sm leading-6 text-muted">
-            {{ t('approvals.rejectModal.employeeSeesNote') }}
+            The employee will see this explanation with the rejected request.
           </p><UFormField
             class="mt-5"
-            :label="t('approvals.rejectModal.reasonLabel')"
-            :error="rejectionReason && rejectionReason.trim().length < 3 ? t('leaves.minReasonChars') : undefined"
+            label="Rejection reason"
+            :error="rejectionReason && rejectionReason.trim().length < 3 ? 'Enter at least 3 characters.' : undefined"
             required
           >
             <UTextarea
               v-model="rejectionReason"
               class="w-full"
               :rows="4"
-              :placeholder="t('approvals.rejectModal.placeholder')"
+              placeholder="Explain why this request cannot be approved."
               autofocus
             />
           </UFormField><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -704,7 +703,7 @@ async function rejectRequest() {
               variant="soft"
               @click="closeReject"
             >
-              {{ t('common.cancel') }}
+              Cancel
             </UButton><UButton
               color="error"
               icon="i-lucide-circle-x"
@@ -712,7 +711,7 @@ async function rejectRequest() {
               :disabled="Boolean(actionKey) || rejectionReason.trim().length < 3"
               @click="rejectRequest"
             >
-              {{ t('approvals.rejectModal.submitButton') }}
+              Reject request
             </UButton>
           </div>
         </section>

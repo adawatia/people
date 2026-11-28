@@ -9,7 +9,7 @@ const toast = useToast()
 function copyEmployeeCode(code: string) {
   if (import.meta.client) {
     navigator.clipboard?.writeText(code)
-    toast.add({ title: t('employees.copiedCode', { code }), color: 'success' })
+    toast.add({ title: `Copied ${code}`, color: 'success' })
   }
 }
 const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
@@ -36,17 +36,17 @@ const data = useRetainedData(rawData)
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {{ t('nav.employees') }}
+          Employees
         </h1><p class="mt-2 text-sm text-muted">
-          {{ t('employees.subtitle') }}
+          Find people and view their employment and reporting information.
         </p>
       </div><UAlert
         class="max-w-md"
         color="info"
         variant="soft"
         icon="i-lucide-database"
-        :title="t('employees.erpManagedTitle')"
-        :description="t('employees.erpManagedDesc')"
+        title="Employee records are managed by ERP"
+        description="Create or provision employees in ERP. Changes will sync here automatically."
       />
     </div>
     <ListControls
@@ -54,31 +54,31 @@ const data = useRetainedData(rawData)
       v-model:sort-by="list.sortBy.value"
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
-      :sorts="[{ label: t('reports.sorts.employeeCode'), value: 'employee_code' }, { label: t('reports.sorts.name'), value: 'name' }, { label: t('common.status'), value: 'status' }]"
-      :search-placeholder="t('employees.searchPlaceholder')"
+      :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }, { label: 'Status', value: 'status' }]"
+      search-placeholder="Search name, code or email"
       @clear="list.clear"
     >
-      <UFormField :label="t('workflows.fields.unit')">
+      <UFormField label="Unit">
         <RemoteSelect
           v-model="unitId"
           endpoint="org/units"
-          :label="t('workflows.fields.allUnits')"
+          label="All units"
           clearable
         />
       </UFormField>
-      <UFormField :label="t('workflows.fields.department')">
+      <UFormField label="Department">
         <RemoteSelect
           v-model="departmentId"
           endpoint="org/departments"
-          :label="t('employees.allDepartments')"
+          label="All departments"
           clearable
           :filters="{ unit_id: unitId || undefined }"
         />
       </UFormField>
-      <UFormField :label="t('common.status')">
+      <UFormField label="Status">
         <USelect
           v-model="status"
-          :items="[{ label: t('workflow.status.ACTIVE'), value: 'ACTIVE' }, { label: t('workflow.status.INACTIVE'), value: 'INACTIVE' }, { label: t('common.allStatuses'), value: 'ALL' }]"
+          :items="[{ label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }, { label: 'All statuses', value: 'ALL' }]"
           class="w-full"
         />
       </UFormField>
@@ -89,16 +89,16 @@ const data = useRetainedData(rawData)
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('employees.loadErrorDesc')"
-      :actions="[{ label: t('employees.refreshPeople'), onClick: () => refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh employee details right now. Please try again in a moment."
+      :actions="[{ label: 'Refresh people', onClick: () => refresh() }]"
     />
     <section class="people-card mt-5 overflow-hidden">
       <div class="flex items-center justify-between border-b border-[var(--people-border)] px-5 py-4">
         <p class="text-sm text-muted">
-          <span class="font-semibold text-highlighted">{{ data?.total || 0 }}</span> {{ t('reports.employeesLabel') }}
+          <span class="font-semibold text-highlighted">{{ data?.total || 0 }}</span> employees
         </p><p class="text-xs text-muted">
-          {{ t('common.pageOf', { page: data?.page || 1, pages: data?.total_pages || 1 }) }}
+          Page {{ data?.page || 1 }} of {{ data?.total_pages || 1 }}
         </p>
       </div>
       <div
@@ -113,8 +113,8 @@ const data = useRetainedData(rawData)
       </div>
       <ListEmptyState
         v-else-if="!error && !data?.items.length"
-        :title="t('employees.emptyTitle')"
-        :description="t('employees.emptyDesc')"
+        title="No employees found"
+        description="Employee records appear here after they are provisioned in ERP."
         :filtered="list.active.value"
         icon="i-lucide-users-round"
         @reset="list.clear"
@@ -133,26 +133,26 @@ const data = useRetainedData(rawData)
             :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
             variant="soft"
             size="sm"
-          >{{ t(`workflow.status.${item.status}`) }}</UBadge></div><p class="mt-1 break-words text-sm text-muted">{{ item.designation_name || t('employees.noDesignation') }} · {{ item.employee_code }}</p><p class="mt-1 break-words text-xs text-muted">{{ item.department_name || t('owner.noDepartment') }} · {{ item.unit_name || t('owner.noUnit') }}</p><p class="mt-2 text-xs text-muted">{{ item.official_email || t('employees.noEmail') }} · {{ item.employment_type }}</p></div></NuxtLink>
+          >{{ item.status }}</UBadge></div><p class="mt-1 break-words text-sm text-muted">{{ item.designation_name || 'No designation' }} · {{ item.employee_code }}</p><p class="mt-1 break-words text-xs text-muted">{{ item.department_name || 'No department' }} · {{ item.unit_name || 'No unit' }}</p><p class="mt-2 text-xs text-muted">{{ item.official_email || 'No email' }} · {{ item.employment_type }}</p></div></NuxtLink>
         </div>
         <div
           class="hidden overflow-x-auto md:block"
           tabindex="0"
-          :aria-label="t('leaves.tableAria')"
+          aria-label="Scrollable comparison table"
         >
           <table class="w-full min-w-[780px] text-left text-sm">
             <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th class="px-6 py-3">
-                  {{ t('reports.columns.employee') }}
+                  Employee
                 </th><th class="px-4 py-3">
-                  {{ t('profile.fields.role') }}
+                  Role
                 </th><th class="px-4 py-3">
-                  {{ t('nav.organization') }}
+                  Organization
                 </th><th class="px-4 py-3">
-                  {{ t('employees.typeCol') }}
+                  Type
                 </th><th class="px-6 py-3 text-right">
-                  {{ t('common.status') }}
+                  Status
                 </th>
               </tr>
             </thead><tbody class="divide-y divide-[var(--people-border)]">
@@ -168,7 +168,7 @@ const data = useRetainedData(rawData)
                   ><EmployeeAvatar
                     :src="item.photo_url"
                     :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
-                  /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || t('employees.noEmail') }}</span></span></NuxtLink>
+                  /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || 'No email' }}</span></span></NuxtLink>
                 </td><td class="px-4 py-4">
                   {{ item.designation_name || '—' }}
                 </td><td class="px-4 py-4">
@@ -181,7 +181,7 @@ const data = useRetainedData(rawData)
                     <UDropdownMenu
                       :items="[[
                         { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.id}`) },
-                        { label: t('employees.copyEmployeeCode'), icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
+                        { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
                       ]]"
                       :content="{ align: 'end' }"
                     >
@@ -214,7 +214,7 @@ const data = useRetainedData(rawData)
       :total="data?.total || 0"
       :total-pages="data?.total_pages"
       :loading="pending"
-      :label="t('reports.employeesLabel')"
+      label="employees"
     />
   </div>
 </template>
