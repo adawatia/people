@@ -1,6 +1,13 @@
 <script setup lang="ts">
+import { en, hi } from '@nuxt/ui/locale'
+
+const { locale } = useI18n()
+const nuxtUiLocale = computed(() => locale.value === 'hi' ? hi : en)
+
 useHead({
-  htmlAttrs: { lang: 'en' },
+  htmlAttrs: {
+    lang: () => locale.value || 'en'
+  },
   meta: [
     { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
     { name: 'theme-color', content: '#1d613a' }
@@ -24,7 +31,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="nuxtUiLocale">
     <NuxtLoadingIndicator />
     <NuxtLayout>
       <NuxtPage />

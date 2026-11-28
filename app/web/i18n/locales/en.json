@@ -1,0 +1,389 @@
+{
+  "shell": {
+    "workspace": "Workspace",
+    "home": "Home",
+    "more": "More",
+    "signOut": "Sign out",
+    "searchPages": "Search pages",
+    "searchTitle": "Search Emploi",
+    "searchDescription": "Open a page available in your current workspace.",
+    "searchingWorkspace": "Searching {workspace} · Press Enter to open the first result",
+    "noMatchingPages": "No matching pages",
+    "tryAnotherPage": "Try another page name.",
+    "noPagesAvailable": "No pages are available in this section.",
+    "switchLanguage": "Switch language",
+    "toggleColorMode": "Toggle light or dark mode"
+  },
+  "workspaces": {
+    "MY": { "label": "My Workspace" },
+    "TEAM": { "label": "Team Workspace" },
+    "HR": { "label": "HR Workspace" },
+    "EXECUTIVE": { "label": "Executive Workspace" },
+    "TECHNICAL": { "label": "Technical Administration" }
+  },
+  "navGroups": {
+    "myWork": "My work",
+    "overview": "Overview",
+    "team": "Team",
+    "workforce": "Workforce",
+    "requestsApprovals": "Requests & approvals",
+    "timeCompensation": "Time & compensation",
+    "organization": "Organization",
+    "insights": "Insights",
+    "administration": "Administration",
+    "support": "Support"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "attendance": "Attendance",
+    "leave": "Leave",
+    "leaveApprovals": "Leave approvals",
+    "leaveManagement": "Leave management",
+    "workArrangements": "Work arrangements",
+    "overtime": "Overtime",
+    "approvals": "Approvals",
+    "shifts": "Shifts",
+    "holidays": "Holidays",
+    "employees": "Employees",
+    "organization": "Organization",
+    "workflows": "Approval flows",
+    "reports": "Reports",
+    "profile": "Profile",
+    "settings": "Settings",
+    "notifications": "Notifications",
+    "help": "Help",
+    "systemAdministration": "System administration"
+  },
+  "settings": {
+    "title": "Security settings",
+    "language": {
+      "title": "Language",
+      "description": "Choose your preferred interface language. Your selection is saved automatically."
+    }
+  },
+  "attendance": {
+    "title": "Attendance",
+    "monthlyCalendar": "Monthly calendar",
+    "processedFor": "Your processed attendance for {month}",
+    "today": "Today",
+    "requestCorrection": "Request correction",
+    "correctionPending": "Correction pending",
+    "noRecordForDay": "No processed attendance record for this date.",
+    "late": "late",
+    "earlyExit": "early exit",
+    "noRecordsTitle": "No attendance records",
+    "noRecordsDescription": "There are no processed records for this month yet.",
+    "legend": {
+      "present": "Present",
+      "absent": "Absent",
+      "leave": "Leave",
+      "attention": "Attention"
+    },
+    "weekdays": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    }
+  },
+  "status": {
+    "PRESENT": "Present",
+    "ABSENT": "Absent",
+    "HALF_DAY": "Half day",
+    "ON_LEAVE": "On leave",
+    "HOLIDAY": "Holiday",
+    "WEEKLY_OFF": "Weekly off",
+    "MISSED_PUNCH": "Missed punch",
+    "WORK_FROM_HOME": "Remote"
+  },
+  "common": {
+    "activeFilters": "{count} active",
+    "resetFilters": "Reset filters",
+    "search": "Search",
+    "searchRecords": "Search records",
+    "hide": "Hide",
+    "filters": "Filters",
+    "quickFilters": "Quick filters",
+    "sortBy": "Sort by",
+    "defaultOrder": "Default order",
+    "order": "Order",
+    "sortOrder": "Sort order",
+    "descending": "Descending",
+    "ascending": "Ascending",
+    "showingRange": "Showing {start}–{end} of {total} {label}",
+    "results": "results",
+    "pageOf": "Page {page} of {pages}",
+    "previous": "Previous",
+    "next": "Next",
+    "rowsPerPage": "Rows per page",
+    "updatingResults": "Updating results… Previous results remain visible.",
+    "loadingResults": "Loading results…",
+    "staleResults": "Showing results from the last successful update. Retry to get the latest information.",
+    "cancel": "Cancel"
+  },
+  "workflow": {
+    "stepProgress": "Step {current}/{total}",
+    "viewTrailTooltip": "View approval chain & history",
+    "currentStep": "Current step",
+    "trailTitle": "Approval trail",
+    "waitingOtherStep": "Awaiting step: {step}",
+    "actions": {
+      "moreOptions": "More options",
+      "viewEmployee": "View employee profile"
+    },
+    "status": {
+      "PENDING": "Pending",
+      "WAITING": "Upcoming",
+      "CANCELLATION_PENDING": "Early return pending",
+      "PENDING_ERP_RECONCILIATION": "Pending ERP sync",
+      "APPROVED": "Approved",
+      "ERP_CONFIRMED": "ERP confirmed",
+      "ACTIVE": "Active",
+      "INACTIVE": "Inactive",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "SKIPPED": "Skipped",
+      "WILL_RUN": "Will run",
+      "AUTO_SKIP": "Auto-skip",
+      "FALLBACK_HR": "HR fallback"
+    },
+    "approverTypes": {
+      "REPORTING_MANAGER": "Reporting Manager",
+      "SKIP_LEVEL_MANAGER": "Skip-Level Manager",
+      "SPECIFIC_EMPLOYEE": "Specific Employee",
+      "DEPARTMENT_MANAGER": "Department Manager",
+      "UNIT_HR": "Unit HR",
+      "ORG_HR": "Organization HR"
+    }
+  },
+  "workflows": {
+    "title": "Approval Flow Creator",
+    "subtitle": "Configure multi-step approval chains between employees, managers, department heads, and HR without changing code.",
+    "newFlow": "New flow",
+    "noAccessTitle": "Workflow configuration requires HR permissions",
+    "noAccessDescription": "Ask your organization HR administrator to assign approval flow management access.",
+    "createHeading": "Create approval flow",
+    "editHeading": "Edit approval flow",
+    "builderHint": "Steps execute sequentially. Requests in flight finish on the snapshot they started with.",
+    "applyPresetTooltip": "Load this role chain template",
+    "stepsHeading": "Approval chain",
+    "step": "Step",
+    "addStep": "Add step",
+    "saveFlow": "Save flow",
+    "updateFlow": "Update flow",
+    "activeFlowsHeading": "Configured flows",
+    "activeFlowsSubtitle": "Department + Role rules override Unit rules and Organization defaults. ERP-synced employees inherit automatically.",
+    "loadError": "Could not load approval flows.",
+    "noFlowsTitle": "Using built-in default approval",
+    "noFlowsDescription": "No custom rule is configured for this workflow yet. Requests route to scoped managers/HR.",
+    "simulatorHeading": "Live Flow Simulator",
+    "simulatorSubtitle": "Select an employee to preview which rule matches and how each step resolves.",
+    "tabs": {
+      "rules": "Approval Rules",
+      "builder": "Flow Builder & Simulator"
+    },
+    "erpBannerTitle": "Zero per-employee setup for ERP sync",
+    "erpBannerDescription": "Assign a reusable flow to any set of departments, units, and employee roles. Employees created or transferred in ERP inherit the matching flow automatically.",
+    "assignFlow": "Assign flow",
+    "assignHeading": "Assign flow to departments & roles",
+    "assignSubtitle": "Attach a reusable approval template across one or more units/departments and requester roles.",
+    "applyAssignment": "Apply assignment",
+    "rulesHeading": "Active Approval Matrix",
+    "rulesSubtitle": "Specific rules (Department + Role) take precedence over broader Unit or Organization defaults.",
+    "noRulesTitle": "No custom rules assigned",
+    "noRulesDescription": "Use Assign Flow to bind a template to departments, units, or roles, or create one in Flow Builder.",
+    "ruleCount": "{count} rules",
+    "insertStepHere": "Insert step here",
+    "dragHint": "Drag steps or use arrows to reorder, or click + between nodes to insert a step.",
+    "matchedRuleLabel": "Matched rule",
+    "saveAsTemplateOnly": "Save as reusable template only (assign later in Approval Rules)",
+    "templatesHeading": "Reusable Flow Templates",
+    "editTemplateHint": "Updating a template automatically updates all rules pointing to it.",
+    "roles": {
+      "ANY": "All Roles",
+      "EMPLOYEE": "Employee",
+      "DEPARTMENT_MANAGER": "Department Manager",
+      "HR_ADMIN": "HR Admin"
+    },
+    "types": {
+      "LEAVE": "Leave",
+      "LEAVE_CANCELLATION": "Leave cancellation",
+      "WORK_ARRANGEMENT": "Work arrangements",
+      "OVERTIME": "Overtime"
+    },
+    "scopes": {
+      "ORGANIZATION": "Organization Default",
+      "UNIT": "Unit Override",
+      "DEPARTMENT": "Department Override"
+    },
+    "presets": {
+      "empDeptHr": "Manager → Dept → HR",
+      "directHr": "Direct to HR",
+      "managerOnly": "Manager Only",
+      "deptOrgHr": "Dept → Org HR"
+    },
+    "fields": {
+      "name": "Flow name",
+      "namePlaceholder": "e.g. Standard Engineering Leave Chain",
+      "scope": "Scope",
+      "unit": "Unit",
+      "selectUnit": "Select unit",
+      "allUnits": "All units",
+      "department": "Department",
+      "departments": "Departments",
+      "selectDepartment": "Select department",
+      "selectDepartments": "Select one or more departments",
+      "units": "Units",
+      "selectUnits": "Select one or more units",
+      "requesterRole": "Applies to role",
+      "flowTemplate": "Flow template",
+      "selectTemplate": "Choose a flow template",
+      "description": "Description",
+      "descriptionPlaceholder": "Optional note about when this flow applies",
+      "approverRole": "Approver role",
+      "stepLabel": "Step label",
+      "specificEmployee": "Assigned employee",
+      "selectEmployee": "Search employee...",
+      "testEmployee": "Test with employee"
+    },
+    "actions": {
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "duplicate": "Duplicate step",
+      "removeStep": "Remove step",
+      "editFlow": "Edit template",
+      "deleteFlow": "Delete template",
+      "removeRule": "Remove rule",
+      "createInBuilder": "Open in builder"
+    },
+    "validation": {
+      "nameRequired": "Enter a flow name (at least 2 characters).",
+      "scopeRequired": "Select a unit or department for this scope.",
+      "employeeRequired": "Choose an employee for every Specific Employee step.",
+      "templateRequired": "Choose a flow template to assign.",
+      "targetsRequired": "Select at least one unit or department."
+    },
+    "toasts": {
+      "created": "Approval flow created",
+      "updated": "Approval flow updated",
+      "deleted": "Approval flow deleted",
+      "assigned": "Approval rule assigned across {count} scope(s)",
+      "ruleRemoved": "Approval rule removed",
+      "saveError": "Could not save approval flow",
+      "deleteError": "Could not delete approval flow",
+      "assignError": "Could not assign approval flow"
+    }
+  },
+  "help": {
+    "title": "Help & Documentation",
+    "subtitle": "Quick-start guides, answers to common questions, and keyboard shortcuts for Emploi.",
+    "searchPlaceholder": "Search help topics...",
+    "openPage": "Open page",
+    "faqHeading": "Frequently asked questions",
+    "faqSubtitle": "Common workflows across attendance, leave, approvals, and account security.",
+    "noFaqResults": "No matching help topics found. Try a different keyword.",
+    "shortcutsHeading": "Keyboard shortcuts",
+    "supportHeading": "Need further assistance?",
+    "supportBody": "Contact your organization HR administrator for attendance, shift, or leave policy questions, or your IT administrator for sign-in and MFA resets.",
+    "guides": {
+      "attendance": {
+        "title": "Attendance & Corrections",
+        "description": "View your monthly calendar, punch times, and submit correction requests for missed punches."
+      },
+      "leave": {
+        "title": "Leave Management",
+        "description": "Check leave balances, apply for time off, and track approval status."
+      },
+      "approvals": {
+        "title": "Manager Approvals",
+        "description": "Review and act on pending leave, overtime, and work arrangement requests."
+      },
+      "security": {
+        "title": "Security & Preferences",
+        "description": "Manage your password, multi-factor authentication, and language preferences."
+      }
+    },
+    "faqs": {
+      "q1": {
+        "q": "How do I request an attendance correction?",
+        "a": "Open Attendance, locate the day with a missed punch or absence on the calendar, and select 'Request correction'. Enter the corrected punch-in/out times and a brief reason."
+      },
+      "q2": {
+        "q": "Why can I switch between multiple workspaces?",
+        "a": "Depending on your role and permissions, you may have access to My Workspace, Team Workspace, HR Workspace, or Executive Workspace. Use the Workspace selector in the sidebar to switch views."
+      },
+      "q3": {
+        "q": "How do I change the interface language or light/dark mode?",
+        "a": "Use the language or theme mode buttons in the top header bar, or visit Settings → Language. Your selection is saved across sessions."
+      },
+      "q4": {
+        "q": "Why are employee master details read-only?",
+        "a": "Employee master records, holidays, and payroll syncs are owned by your organization's ERP system. Emploi synchronizes these records automatically."
+      },
+      "q5": {
+        "q": "How do I enable multi-factor authentication (MFA)?",
+        "a": "Open Settings from a desktop browser, enter your current password under MFA settings, and scan the QR code with your authenticator app."
+      }
+    },
+    "shortcuts": {
+      "search": "Open quick page search",
+      "openFirst": "Open first search result",
+      "closeModal": "Close active dialog or drawer"
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "subtitle": "Inspect monthly attendance matrices and annual leave balances.",
+    "fields": {
+      "month": "Month",
+      "year": "Year"
+    },
+    "tabs": {
+      "attendance": "Attendance matrix",
+      "leave": "Leave summary"
+    },
+    "searchPlaceholder": "Search employee name or code",
+    "sorts": {
+      "employeeCode": "Employee code",
+      "name": "Name"
+    },
+    "unavailableTitle": "Report is unavailable",
+    "tryAgain": "Try again",
+    "matrixCaption": "Monthly attendance comparison matrix",
+    "matrixRegionLabel": "Attendance comparison table, scroll days horizontally; totals remain pinned on the right",
+    "scrollHint": "Totals stay pinned right while scrolling days",
+    "columns": {
+      "employee": "Employee",
+      "totals": "Monthly totals",
+      "presentShort": "P",
+      "absentShort": "A",
+      "halfDayShort": "HD",
+      "leaveShort": "L",
+      "leaveType": "Leave type",
+      "allocated": "Allocated",
+      "used": "Used",
+      "pending": "Pending",
+      "available": "Available"
+    },
+    "statuses": {
+      "P": "Present",
+      "A": "Absent",
+      "L": "On Leave",
+      "HD": "Half Day",
+      "WFH": "Work From Home",
+      "WO": "Weekly Off",
+      "H": "Holiday",
+      "NONE": "No record"
+    },
+    "dayTooltip": "Day {day}: {status}",
+    "summaryExtra": "Late: {late}m · OT: {ot}m",
+    "leaveChartTitle": "Leave allocation and usage",
+    "leaveChartSubtitle": "Totals by leave type for {year}. Detailed balances remain available below.",
+    "leaveChartLabel": "Leave allocation, usage, and pending requests by leave type",
+    "daysUnit": "Days",
+    "employeesLabel": "employees"
+  }
+}

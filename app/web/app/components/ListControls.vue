@@ -14,13 +14,14 @@ const props = withDefaults(defineProps<{
 const search = defineModel<string>('search', { default: '' })
 const sortBy = defineModel<string>('sortBy', { default: '' })
 const sortOrder = defineModel<string>('sortOrder', { default: 'desc' })
+const { t } = useI18n()
 const emit = defineEmits<{ clear: [] }>()
 const slots = useSlots()
 const expanded = ref(false)
 const searchField = useTemplateRef('searchField')
 const panelId = `list-filters-${useId()}`
 const hasAdvanced = computed(() => Boolean(props.sorts.length || slots.default))
-const activeLabel = computed(() => `${props.activeCount || 1} active`)
+const activeLabel = computed(() => t('common.activeFilters', { count: props.activeCount || 1 }))
 
 watch(() => props.active, (active) => {
   if (active && hasAdvanced.value) expanded.value = true
@@ -73,27 +74,27 @@ async function clear() {
         size="sm"
         @click="clear"
       >
-        Reset filters
+        {{ t('common.resetFilters') }}
       </UButton>
     </div>
 
     <div class="p-4 sm:p-5">
       <div class="flex items-center gap-2">
         <UFormField
-          label="Search"
+          :label="t('common.search')"
           class="min-w-0 flex-1"
         >
           <SearchInput
             ref="searchField"
             v-model="search"
-            :placeholder="searchPlaceholder"
+            :placeholder="searchPlaceholder || t('common.searchRecords')"
             autocomplete="off"
             class="w-full"
           />
         </UFormField>
         <UButton
           v-if="hasAdvanced"
-          class="mt-6 min-h-11"
+          class="mt-6 max-md:min-h-11"
           color="neutral"
           variant="outline"
           :icon="expanded ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'"
@@ -101,14 +102,14 @@ async function clear() {
           :aria-controls="panelId"
           @click="expanded = !expanded"
         >
-          {{ expanded ? 'Hide' : 'Filters' }}
+          {{ expanded ? t('common.hide') : t('common.filters') }}
         </UButton>
       </div>
 
       <div
         v-if="slots.quick"
         class="mt-3 flex flex-wrap items-center gap-2"
-        aria-label="Quick filters"
+        :aria-label="t('common.quickFilters')"
       >
         <slot name="quick" />
       </div>
@@ -122,24 +123,24 @@ async function clear() {
         <slot />
         <UFormField
           v-if="sorts.length"
-          label="Sort by"
+          :label="t('common.sortBy')"
         >
           <USelect
             v-model="sortBy"
             :items="sorts"
-            placeholder="Default order"
-            aria-label="Sort by"
+            :placeholder="t('common.defaultOrder')"
+            :aria-label="t('common.sortBy')"
             class="w-full"
           />
         </UFormField>
         <UFormField
           v-if="sorts.length"
-          label="Order"
+          :label="t('common.order')"
         >
           <USelect
             v-model="sortOrder"
-            :items="[{ label: 'Descending', value: 'desc' }, { label: 'Ascending', value: 'asc' }]"
-            aria-label="Sort order"
+            :items="[{ label: t('common.descending'), value: 'desc' }, { label: t('common.ascending'), value: 'asc' }]"
+            :aria-label="t('common.sortOrder')"
             class="w-full"
           />
         </UFormField>

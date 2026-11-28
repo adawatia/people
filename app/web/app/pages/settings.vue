@@ -5,8 +5,9 @@ const auth = useAuth()
 const api = useHrmsApi()
 const toast = useToast()
 const route = useRoute()
+const { t, locale, setLocale } = useI18n()
 const isTechnicalAdmin = computed(() => Boolean(auth.user.value?.is_superuser))
-const pageTitle = computed(() => isTechnicalAdmin.value ? 'System administration' : 'Security settings')
+const pageTitle = computed(() => isTechnicalAdmin.value ? t('nav.systemAdministration') : t('settings.title'))
 useSeoMeta({ title: () => pageTitle.value })
 
 const username = ref(auth.user.value?.username || '')
@@ -307,6 +308,29 @@ onMounted(async () => {
             Review and revoke access you do not recognize.
           </p>
         </div>
+      </div>
+    </section>
+
+    <section class="people-card space-y-4 p-5 sm:p-6">
+      <div>
+        <h2 class="text-base font-semibold">
+          {{ t('settings.language.title') }}
+        </h2>
+        <p class="mt-1 text-sm text-muted">
+          {{ t('settings.language.description') }}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <UButton
+          v-for="item in [{ code: 'en', label: 'English' }, { code: 'hi', label: 'हिन्दी' }]"
+          :key="item.code"
+          :variant="locale === item.code ? 'soft' : 'outline'"
+          :color="locale === item.code ? 'primary' : 'neutral'"
+          size="sm"
+          @click="setLocale(item.code as 'en' | 'hi')"
+        >
+          {{ item.label }}
+        </UButton>
       </div>
     </section>
 

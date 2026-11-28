@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineProps<{ pending?: boolean, error?: unknown, hasData?: boolean }>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -9,6 +10,6 @@ defineProps<{ pending?: boolean, error?: unknown, hasData?: boolean }>()
     role="status"
     aria-live="polite"
   >
-    {{ pending ? hasData ? 'Updating results… Previous results remain visible.' : 'Loading results…' : 'Showing results from the last successful update. Retry to get the latest information.' }}
+    {{ pending ? hasData ? t('common.updatingResults') : t('common.loadingResults') : t('common.staleResults') }}
   </p>
 </template>

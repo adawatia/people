@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ total: number, totalPages?: number, loading?: boolean, label?: string }>()
+const { t } = useI18n()
 const page = defineModel<number>('page', { required: true })
 const pageSize = defineModel<number>('pageSize', { required: true })
 const pages = computed(() => Math.max(1, props.totalPages ?? Math.ceil(props.total / pageSize.value)))
@@ -22,10 +23,10 @@ watch([() => props.total, () => props.loading], () => {
       class="text-sm text-muted"
       aria-live="polite"
     >
-      Showing {{ start }}–{{ end }} of {{ total }} {{ label || 'results' }}
+      {{ t('common.showingRange', { start, end, total, label: label || t('common.results') }) }}
     </p>
     <div class="hidden items-center gap-3 sm:flex">
-      <span class="text-sm text-muted">Page {{ page }} of {{ pages }}</span>
+      <span class="text-sm text-muted">{{ t('common.pageOf', { page, pages }) }}</span>
       <UPagination
         v-model:page="page"
         :total="total"
@@ -42,9 +43,9 @@ watch([() => props.total, () => props.loading], () => {
         :disabled="loading || page <= 1"
         @click="page--"
       >
-        Previous
+        {{ t('common.previous') }}
       </UButton>
-      <span class="text-sm">Page {{ page }} of {{ pages }}</span>
+      <span class="text-sm">{{ t('common.pageOf', { page, pages }) }}</span>
       <UButton
         variant="outline"
         color="neutral"
@@ -52,18 +53,18 @@ watch([() => props.total, () => props.loading], () => {
         :disabled="loading || page >= pages"
         @click="page++"
       >
-        Next
+        {{ t('common.next') }}
       </UButton>
     </div>
     <UFormField
-      label="Rows per page"
+      :label="t('common.rowsPerPage')"
       orientation="horizontal"
     >
       <USelect
         v-model="pageSize"
         :items="[10, 25, 50, 100]"
         :disabled="loading"
-        aria-label="Rows per page"
+        :aria-label="t('common.rowsPerPage')"
       />
     </UFormField>
   </nav>

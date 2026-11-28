@@ -12,6 +12,7 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxt/icon',
     '@nuxt/image',
+    '@nuxtjs/i18n',
     'nuxt-echarts',
     '@vite-pwa/nuxt'
   ],
@@ -69,6 +70,21 @@ export default defineNuxtConfig({
         commaDangle: 'never',
         braceStyle: '1tbs'
       }
+    }
+  },
+
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    langDir: 'locales',
+    locales: [
+      { code: 'en', name: 'English', language: 'en-IN', file: 'en.json' },
+      { code: 'hi', name: 'हिन्दी', language: 'hi-IN', file: 'hi.json' }
+    ],
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'hrms_locale',
+      redirectOn: 'root'
     }
   },
 
