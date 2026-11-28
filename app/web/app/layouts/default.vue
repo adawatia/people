@@ -224,7 +224,7 @@ onMounted(() => {
     <a
       href="#platform-content"
       class="platform-skip-link"
-    >{{ t('shell.skipToContent') }}</a>
+    >Skip to content</a>
     <aside
       class="platform-sidebar"
       aria-label="Workspace sidebar"
@@ -405,13 +405,13 @@ onMounted(() => {
     </aside>
     <div class="platform-body">
       <header class="platform-header">
-        <UTooltip :text="sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')">
+        <UTooltip :text="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
           <UButton
             :icon="sidebarCollapsed ? 'i-lucide-panel-left-open' : 'i-lucide-panel-left-close'"
             color="neutral"
             variant="ghost"
             class="platform-icon-button platform-sidebar-toggle"
-            :aria-label="sidebarCollapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')"
+            :aria-label="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
             :aria-expanded="!sidebarCollapsed"
             aria-controls="platform-primary-nav"
             @click="sidebarCollapsed = !sidebarCollapsed"
@@ -505,7 +505,7 @@ onMounted(() => {
           <NuxtLink
             to="/profile"
             class="platform-profile platform-header-profile"
-            :aria-label="t('shell.profileAria', { name: auth.displayName.value })"
+            :aria-label="`Profile: ${auth.displayName.value}`"
             :title="auth.displayName.value"
           >
             <EmployeeAvatar
