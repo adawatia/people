@@ -3,11 +3,19 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { WorkArrangement, WorkArrangementType } from '#shared/types/work-arrangement'
 
-useSeoMeta({ title: 'Work arrangements' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.workArrangements') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
 const toast = useToast()
+
+function copyArrangementId(id: number) {
+  if (import.meta.client) {
+    navigator.clipboard?.writeText(String(id))
+    toast.add({ title: `Copied request #${id}`, color: 'success' })
+  }
+}
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
 const requestOpen = ref(false)
@@ -51,10 +59,6 @@ function formatDate(value?: string | null) {
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
-}
-function statusColor(status?: string | null): 'warning' | 'success' | 'error' | 'neutral' {
-  const norm = status?.toUpperCase() || ''
-  return norm === 'PENDING' ? 'warning' : norm === 'APPROVED' ? 'success' : norm === 'REJECTED' ? 'error' : 'neutral'
 }
 function openRequest() {
   Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
@@ -250,11 +254,29 @@ async function confirmCancellation() {
                     {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ Math.floor((new Date(`${item.to_date}T00:00:00`).getTime() - new Date(`${item.from_date}T00:00:00`).getTime()) / 86400000) + 1 }} day(s)
                   </p>
                 </div>
-              </div><UBadge
-                :label="item.status.charAt(0) + item.status.slice(1).toLowerCase()"
-                :color="statusColor(item.status)"
-                variant="soft"
-              />
+              </div><div class="flex items-center gap-1.5">
+                <StatusBadge :status="item.status" />
+                <ApprovalTrail :summary="item.approval_summary" />
+                <UDropdownMenu
+                  :items="[
+                    ...(['PENDING', 'APPROVED'].includes(item.status)
+                      ? [[{ label: 'Cancel request', icon: 'i-lucide-undo-2', disabled: cancellingId === item.id, onSelect: () => cancelRequest(item) }]]
+                      : []),
+                    [{ label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }]
+                  ]"
+                  :content="{ align: 'end' }"
+                >
+                  <UTooltip :text="t('workflow.actions.moreOptions')">
+                    <UButton
+                      icon="i-lucide-ellipsis-vertical"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      :aria-label="t('workflow.actions.moreOptions')"
+                    />
+                  </UTooltip>
+                </UDropdownMenu>
+              </div>
             </div><p class="mt-4 text-sm leading-6 text-muted">
               {{ item.reason }}
             </p><div
@@ -359,11 +381,27 @@ async function confirmCancellation() {
               {{ item.reason }}
             </p>
           </div>
-          <UBadge
-            :label="item.status"
-            :color="statusColor(item.status)"
-            variant="soft"
-          />
+          <div class="flex items-center gap-1.5">
+            <StatusBadge :status="item.status" />
+            <ApprovalTrail :summary="item.approval_summary" />
+            <UDropdownMenu
+              :items="[[
+                { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
+                { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
+              ]]"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip :text="t('workflow.actions.moreOptions')">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('workflow.actions.moreOptions')"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
         </article>
       </div>
       <ListEmptyState

@@ -4,18 +4,33 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 import type { LeaveApplication } from '#shared/types/leave'
 import type { WorkArrangement } from '#shared/types/work-arrangement'
 import type { OvertimePage, OvertimeRecord } from '#shared/types/overtime'
+import type { PendingApprovalCounts } from '#shared/types/approval-flow'
 
 type ApprovalTab = 'leave' | 'work' | 'overtime'
 
-useSeoMeta({ title: 'Approvals' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.approvals') })
 const api = useHrmsApi()
 const auth = useAuth()
 const toast = useToast()
-const canLeave = computed(() => auth.hasPermission('leave.approve'))
-const canRejectLeave = computed(() => auth.hasPermission('leave.reject'))
-const canWork = computed(() => auth.hasPermission('work_arrangement.approve'))
-const canOvertime = computed(() => auth.hasPermission('overtime.approve'))
+const assignedCounts = ref<PendingApprovalCounts>({ total: 0, leave: 0, work_arrangement: 0, overtime: 0 })
+onMounted(() => {
+  api.request<PendingApprovalCounts>('approval-flows/my-pending-counts')
+    .then((counts) => { assignedCounts.value = counts })
+    .catch(() => {})
+})
+const hasLeavePerm = computed(() => auth.hasPermission('leave.approve'))
+const hasWorkPerm = computed(() => auth.hasPermission('work_arrangement.approve'))
+const hasOvertimePerm = computed(() => auth.hasPermission('overtime.approve'))
+const canLeave = computed(() => hasLeavePerm.value || assignedCounts.value.leave > 0)
+const canRejectLeave = computed(() => auth.hasPermission('leave.reject') || assignedCounts.value.leave > 0)
+const canWork = computed(() => hasWorkPerm.value || assignedCounts.value.work_arrangement > 0)
+const canOvertime = computed(() => hasOvertimePerm.value || assignedCounts.value.overtime > 0)
 const activeTab = ref<ApprovalTab>(canLeave.value ? 'leave' : canWork.value ? 'work' : 'overtime')
+watch([canLeave, canWork, canOvertime], () => {
+  if (activeTab.value === 'leave' && !canLeave.value) activeTab.value = canWork.value ? 'work' : 'overtime'
+  if (activeTab.value === 'work' && !canWork.value) activeTab.value = canLeave.value ? 'leave' : 'overtime'
+})
 const actionKey = ref('')
 const leaveReject = ref<LeaveApplication | null>(null)
 const workReject = ref<WorkArrangement | null>(null)
@@ -26,16 +41,80 @@ const workList = useListState({}, 'work_')
 const overtimeList = useListState({}, 'overtime_')
 const leaveQueue = useAsyncData('leave-approval-queue', async (_app, { signal }) => {
   if (!canLeave.value) return null
-  return api.request<PaginatedResponse<LeaveApplication>>('leaves/', { signal, query: { ...leaveList.query.value, status: 'PENDING,CANCELLATION_PENDING' } })
-}, { watch: [leaveList.query] })
+  return api.request<PaginatedResponse<LeaveApplication>>('leaves/', {
+    signal,
+    query: { ...leaveList.query.value, status: 'PENDING,CANCELLATION_PENDING', actionable_only: !hasLeavePerm.value }
+  })
+}, { watch: [leaveList.query, canLeave] })
 const workQueue = useAsyncData('work-arrangement-approval-queue', async (_app, { signal }) => {
   if (!canWork.value) return null
-  return api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', { signal, query: { ...workList.query.value, status: 'PENDING' } })
-}, { watch: [workList.query] })
+  return api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', {
+    signal,
+    query: { ...workList.query.value, status: 'PENDING', actionable_only: !hasWorkPerm.value }
+  })
+}, { watch: [workList.query, canWork] })
 const overtimeQueue = useAsyncData('overtime-approval-queue', async (_app, { signal }) => {
   if (!canOvertime.value) return null
-  return api.request<OvertimePage>('overtime/', { signal, query: { ...overtimeList.query.value, status: 'PENDING' } })
-}, { watch: [overtimeList.query] })
+  return api.request<OvertimePage>('overtime/', {
+    signal,
+    query: { ...overtimeList.query.value, status: 'PENDING', actionable_only: !hasOvertimePerm.value }
+  })
+}, { watch: [overtimeList.query, canOvertime] })
+
+function canActOnItem(item: { approval_summary?: { can_current_user_act?: boolean } | null }) {
+  return item.approval_summary ? item.approval_summary.can_current_user_act !== false : true
+}
+
+function leaveCardMenu(item: LeaveApplication) {
+  const actable = canActOnItem(item)
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      {
+        label: item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave',
+        icon: 'i-lucide-check',
+        disabled: !actable || actionKey.value === `leave-${item.id}`,
+        onSelect: () => approveLeave(item)
+      },
+      ...(canRejectLeave.value
+        ? [{
+            label: 'Reject',
+            icon: 'i-lucide-x',
+            disabled: !actable,
+            onSelect: () => startReject(item, 'leave')
+          }]
+        : [])
+    ]
+  ]
+}
+
+function workCardMenu(item: WorkArrangement) {
+  const actable = canActOnItem(item)
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      { label: 'Approve arrangement', icon: 'i-lucide-check', disabled: !actable || actionKey.value === `work-${item.id}`, onSelect: () => approveWork(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'work') }
+    ]
+  ]
+}
+
+function overtimeCardMenu(item: OvertimeRecord) {
+  const actable = canActOnItem(item)
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      { label: 'Approve overtime', icon: 'i-lucide-check', disabled: !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'overtime') }
+    ]
+  ]
+}
 const leaveQueueData = useRetainedData(leaveQueue.data)
 const workQueueData = useRetainedData(workQueue.data)
 const overtimeQueueData = useRetainedData(overtimeQueue.data)
@@ -289,11 +368,30 @@ async function rejectRequest() {
             </h3><p class="mt-1 text-sm text-muted">
               {{ item.employee_code || `Employee ID ${item.employee_id}` }}
             </p>
-          </div><UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
+            <div
+              v-if="item.approval_summary"
+              class="mt-2"
+            >
+              <ApprovalTrail :summary="item.approval_summary" />
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <StatusBadge :status="item.status" />
+            <UDropdownMenu
+              :items="leaveCardMenu(item)"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip :text="t('workflow.actions.moreOptions')">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('workflow.actions.moreOptions')"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
         </div>
         <div class="p-5 sm:p-6">
           <div class="grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 sm:grid-cols-3">
@@ -329,22 +427,30 @@ async function rejectRequest() {
               Requested early return from {{ formatDate(item.cancellation_effective_date) }}. Leave already taken remains recorded.
             </p>
           </div><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
+            <UTooltip
               v-if="canRejectLeave"
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'leave')"
+              :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''"
             >
-              Reject
-            </UButton><UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `leave-${item.id}`"
-              :disabled="actionKey === `leave-${item.id}`"
-              @click="approveLeave(item)"
-            >
-              {{ item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave' }}
-            </UButton>
+              <UButton
+                color="neutral"
+                variant="soft"
+                icon="i-lucide-x"
+                :disabled="!canActOnItem(item)"
+                @click="startReject(item, 'leave')"
+              >
+                Reject
+              </UButton>
+            </UTooltip>
+            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
+              <UButton
+                icon="i-lucide-check"
+                :loading="actionKey === `leave-${item.id}`"
+                :disabled="!canActOnItem(item) || actionKey === `leave-${item.id}`"
+                @click="approveLeave(item)"
+              >
+                {{ item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave' }}
+              </UButton>
+            </UTooltip>
           </div>
         </div>
       </article>
@@ -366,16 +472,34 @@ async function rejectRequest() {
           /></span>
           <div class="min-w-0 flex-1">
             <h3 class="font-semibold">
-              Employee #{{ item.employee_id }}
+              {{ item.employee_name || `Employee #${item.employee_id}` }}
             </h3><p class="mt-1 text-sm capitalize text-muted">
               {{ item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
             </p>
+            <div
+              v-if="item.approval_summary"
+              class="mt-2"
+            >
+              <ApprovalTrail :summary="item.approval_summary" />
+            </div>
           </div>
-          <UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
+          <div class="flex items-center gap-1.5">
+            <StatusBadge :status="item.status" />
+            <UDropdownMenu
+              :items="workCardMenu(item)"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip :text="t('workflow.actions.moreOptions')">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('workflow.actions.moreOptions')"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
         </div>
         <div class="p-5 sm:p-6">
           <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
@@ -401,21 +525,27 @@ async function rejectRequest() {
             </p>
           </div>
           <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'work')"
-            >
-              Reject
-            </UButton><UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `work-${item.id}`"
-              :disabled="actionKey === `work-${item.id}`"
-              @click="approveWork(item)"
-            >
-              Approve arrangement
-            </UButton>
+            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
+              <UButton
+                color="neutral"
+                variant="soft"
+                icon="i-lucide-x"
+                :disabled="!canActOnItem(item)"
+                @click="startReject(item, 'work')"
+              >
+                Reject
+              </UButton>
+            </UTooltip>
+            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
+              <UButton
+                icon="i-lucide-check"
+                :loading="actionKey === `work-${item.id}`"
+                :disabled="!canActOnItem(item) || actionKey === `work-${item.id}`"
+                @click="approveWork(item)"
+              >
+                Approve arrangement
+              </UButton>
+            </UTooltip>
           </div>
         </div>
       </article>
@@ -442,12 +572,30 @@ async function rejectRequest() {
             <p class="mt-1 text-sm text-muted">
               {{ item.employee_code }} · {{ item.attendance_date }}
             </p>
+            <div
+              v-if="item.approval_summary"
+              class="mt-2"
+            >
+              <ApprovalTrail :summary="item.approval_summary" />
+            </div>
           </div>
-          <UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
+          <div class="flex items-center gap-1.5">
+            <StatusBadge :status="item.status" />
+            <UDropdownMenu
+              :items="overtimeCardMenu(item)"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip :text="t('workflow.actions.moreOptions')">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('workflow.actions.moreOptions')"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
         </div>
         <div class="p-5 sm:p-6">
           <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
@@ -469,22 +617,27 @@ async function rejectRequest() {
             </div>
           </div>
           <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'overtime')"
-            >
-              Reject
-            </UButton>
-            <UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `overtime-${item.id}`"
-              :disabled="item.calculated_minutes <= 0"
-              @click="approveOvertime(item)"
-            >
-              {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
-            </UButton>
+            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
+              <UButton
+                color="neutral"
+                variant="soft"
+                icon="i-lucide-x"
+                :disabled="!canActOnItem(item)"
+                @click="startReject(item, 'overtime')"
+              >
+                Reject
+              </UButton>
+            </UTooltip>
+            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
+              <UButton
+                icon="i-lucide-check"
+                :loading="actionKey === `overtime-${item.id}`"
+                :disabled="!canActOnItem(item) || item.calculated_minutes <= 0"
+                @click="approveOvertime(item)"
+              >
+                {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
+              </UButton>
+            </UTooltip>
           </div>
         </div>
       </article>

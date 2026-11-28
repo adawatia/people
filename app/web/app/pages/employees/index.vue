@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import type { Employee, EmployeePage } from '#shared/types/employee'
 
-useSeoMeta({ title: 'Employees' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.employees') })
 const api = useHrmsApi()
+const toast = useToast()
+
+function copyEmployeeCode(code: string) {
+  if (import.meta.client) {
+    navigator.clipboard?.writeText(code)
+    toast.add({ title: `Copied ${code}`, color: 'success' })
+  }
+}
 const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
 const search = list.search
 const status = list.field('status')
@@ -163,12 +172,26 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
                 </td><td class="px-4 py-4">
                   {{ item.employment_type }}
                 </td><td class="px-6 py-4 text-right">
-                  <UBadge
-                    :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
-                    variant="soft"
-                  >
-                    {{ item.status }}
-                  </UBadge>
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <StatusBadge :status="item.status" />
+                    <UDropdownMenu
+                      :items="[[
+                        { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.id}`) },
+                        { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
+                      ]]"
+                      :content="{ align: 'end' }"
+                    >
+                      <UTooltip :text="t('workflow.actions.moreOptions')">
+                        <UButton
+                          icon="i-lucide-ellipsis-vertical"
+                          color="neutral"
+                          variant="ghost"
+                          size="xs"
+                          :aria-label="t('workflow.actions.moreOptions')"
+                        />
+                      </UTooltip>
+                    </UDropdownMenu>
+                  </div>
                 </td>
               </tr>
             </tbody>

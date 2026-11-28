@@ -3,11 +3,19 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { LeaveApplication, LeaveBalance, LeaveType } from '#shared/types/leave'
 
-useSeoMeta({ title: 'Leave' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.leave') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
 const toast = useToast()
+
+function copyLeaveId(id: number) {
+  if (import.meta.client) {
+    navigator.clipboard?.writeText(String(id))
+    toast.add({ title: `Copied request #${id}`, color: 'success' })
+  }
+}
 const employeeId = computed(() => auth.user.value?.employee_id)
 const managementMode = computed(() => workspace.current.value === 'TEAM' || workspace.current.value === 'HR')
 const applyOpen = ref(false)
@@ -352,25 +360,43 @@ async function confirmCancellation() {
                 </td><td class="px-4 py-4 tabular-nums">
                   {{ application.days_count }}
                 </td><td class="px-4 py-4">
-                  <UBadge
-                    :label="application.status.charAt(0) + application.status.slice(1).toLowerCase()"
-                    :color="statusConfig(application.status).color"
-                    variant="soft"
-                    :icon="statusConfig(application.status).icon"
-                  />
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <StatusBadge :status="application.status" />
+                    <ApprovalTrail :summary="application.approval_summary" />
+                  </div>
                 </td><td class="max-w-64 break-words px-4 py-4 text-muted">
-                  {{ application.reason || '—' }}
-                </td><td class="px-6 py-4 text-right">
-                  <UButton
-                    v-if="application.status === 'PENDING' || (application.status === 'APPROVED' && application.to_date >= today)"
-                    size="sm"
-                    color="neutral"
-                    variant="ghost"
-                    :loading="cancellingId === application.id"
-                    @click="cancelApplication(application)"
+                  <UTooltip
+                    v-if="application.reason"
+                    :text="application.reason"
                   >
-                    {{ application.status === 'APPROVED' && application.from_date <= today ? 'Request early return' : 'Cancel' }}
-                  </UButton>
+                    <span class="line-clamp-2">{{ application.reason }}</span>
+                  </UTooltip>
+                  <span v-else>—</span>
+                </td><td class="px-6 py-4 text-right">
+                  <UDropdownMenu
+                    :items="[
+                      ...(application.status === 'PENDING' || (application.status === 'APPROVED' && application.to_date >= today)
+                        ? [[{
+                          label: application.status === 'APPROVED' && application.from_date <= today ? 'Request early return' : 'Cancel request',
+                          icon: 'i-lucide-undo-2',
+                          disabled: cancellingId === application.id,
+                          onSelect: () => cancelApplication(application)
+                        }]]
+                        : []),
+                      [{ label: `Copy ID #${application.id}`, icon: 'i-lucide-copy', onSelect: () => copyLeaveId(application.id) }]
+                    ]"
+                    :content="{ align: 'end' }"
+                  >
+                    <UTooltip :text="t('workflow.actions.moreOptions')">
+                      <UButton
+                        icon="i-lucide-ellipsis-vertical"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                        :aria-label="t('workflow.actions.moreOptions')"
+                      />
+                    </UTooltip>
+                  </UDropdownMenu>
                 </td>
               </tr>
             </tbody>

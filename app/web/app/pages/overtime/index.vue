@@ -3,10 +3,19 @@ import type { OvertimePage, OvertimeSummary } from '#shared/types/overtime'
 
 const chartTheme = useChartTheme()
 
-useSeoMeta({ title: 'Overtime' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.overtime') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
+const toast = useToast()
+
+function copyOvertimeId(id: number) {
+  if (import.meta.client) {
+    navigator.clipboard?.writeText(String(id))
+    toast.add({ title: `Copied reference #${id}`, color: 'success' })
+  }
+}
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
 const list = useListState({ month: new Date().toISOString().slice(0, 7), status: 'ALL', sort_order: 'desc' })
@@ -36,7 +45,6 @@ const { data: rawData, pending, error, refresh } = useLazyAsyncData('my-overtime
 const data = useRetainedData(rawData)
 const filtered = computed(() => data.value?.records.items || [])
 const hours = (minutes?: number | null) => typeof minutes === 'number' && !Number.isNaN(minutes) ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : '0h 0m'
-const statusColor = (value?: string | null) => ({ PENDING: 'warning', APPROVED: 'success', REJECTED: 'error' }[value?.toUpperCase() || ''] || 'neutral') as 'warning' | 'success' | 'error' | 'neutral'
 const overtimeChartOption = computed<ECOption>(() => ({
   backgroundColor: 'transparent',
   animation: false,
@@ -230,12 +238,27 @@ const overtimeChartOption = computed<ECOption>(() => ({
                   {{ hours(item.approved_minutes) }}
                 </p>
               </div>
-            </div><UBadge
-              :color="statusColor(item.status)"
-              variant="soft"
-            >
-              {{ item.status }}
-            </UBadge><p
+            </div><div class="flex flex-wrap items-center justify-end gap-1.5">
+              <ApprovalTrail :summary="item.approval_summary" />
+              <StatusBadge :status="item.status" />
+              <UDropdownMenu
+                :items="[[
+                  ...(!selfService ? [{ label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }] : []),
+                  { label: `Copy reference #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
+                ]]"
+                :content="{ align: 'end' }"
+              >
+                <UTooltip :text="t('workflow.actions.moreOptions')">
+                  <UButton
+                    icon="i-lucide-ellipsis-vertical"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('workflow.actions.moreOptions')"
+                  />
+                </UTooltip>
+              </UDropdownMenu>
+            </div><p
               v-if="item.rejection_reason"
               class="text-sm text-error sm:col-span-3"
             >

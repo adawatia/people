@@ -1,3 +1,5 @@
+import type { ApprovalInstanceSummary } from './approval-flow'
+
 export interface LeaveBalance {
   employee_id: number
   leave_type_id: number
@@ -44,4 +46,5 @@ export interface LeaveApplication {
   cancellation_effective_date?: string | null
   cancellation_reason?: string | null
   cancellation_rejection_reason?: string | null
+  approval_summary?: ApprovalInstanceSummary | null
 }
