@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from schemas.approval_flows import ApprovalInstanceSummary
+
 # ── Leave Periods ─────────────────────────────────────────────────────────────
 
 class LeavePeriodCreate(BaseModel):
@@ -173,4 +175,5 @@ class LeaveApplicationRead(BaseModel):
     erp_event_id: str | None = None
     erp_sync_status: str = "PENDING"
     erp_synced_at: datetime | None = None
+    approval_summary: ApprovalInstanceSummary | None = None
     model_config = ConfigDict(from_attributes=True)

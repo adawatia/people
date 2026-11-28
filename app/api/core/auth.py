@@ -406,6 +406,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "reports.overtime",
         "reports.salary_cost",
         "system.configure",
+        "workflow.manage",
         "audit.view",
         "salary_cost.view_unit",
         "salary_cost.view_department",

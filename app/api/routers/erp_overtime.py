@@ -131,6 +131,11 @@ async def sync_overtime_bulk(
                     )
                     session.add(record)
                     await session.flush()
+                    emp = await session.get(Employee, employee_id)
+                    if emp is not None:
+                        from services.approval_flow_service import ApprovalFlowService
+
+                        await ApprovalFlowService(session).create_instance_if_configured("OVERTIME", record.id, emp)
                 outcomes.append(("accepted", item.erp_event_id, record.id))
                 existing_events[item.erp_event_id] = record.id
             except IntegrityError:

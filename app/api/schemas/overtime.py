@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from schemas.approval_flows import ApprovalInstanceSummary
+
 
 class OvertimeRecordRead(BaseModel):
     id: int
@@ -20,6 +22,7 @@ class OvertimeRecordRead(BaseModel):
     overtime_start: datetime | None = None
     overtime_end: datetime | None = None
     source: str = "ERP"
+    approval_summary: ApprovalInstanceSummary | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

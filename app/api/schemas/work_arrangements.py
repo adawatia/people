@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from schemas.approval_flows import ApprovalInstanceSummary
+
 
 class WorkArrangementCreate(BaseModel):
     employee_id: int
@@ -34,4 +36,5 @@ class WorkArrangementRead(BaseModel):
     actioned_at: datetime | None = None
     rejection_reason: str | None = None
     created_at: datetime
+    approval_summary: ApprovalInstanceSummary | None = None
     model_config = ConfigDict(from_attributes=True)

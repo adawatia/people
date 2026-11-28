@@ -31,6 +31,7 @@ from schemas.leaves import (
     LeaveTypeRead,
     LeaveTypeUpdate,
 )
+from services.approval_flow_service import ApprovalFlowService
 from services.erp_outbox import enqueue_leave_event
 from services.holiday_service import HolidayService
 
@@ -42,6 +43,7 @@ class LeaveService:
         self.employee_repo = EmployeeRepository(session)
         self.holiday_service = HolidayService(session)
         self.attendance_record_repo = AttendanceRecordRepository(session)
+        self.flow_service = ApprovalFlowService(session)
 
     # ── Leave Periods ──────────────────────────────────────────────────────────
 
@@ -357,17 +359,11 @@ class LeaveService:
         created = await self.repo.create_application(app)
         if balance is not None:
             balance.pending += Decimal(str(days_count))
+        await self.flow_service.create_instance_if_configured("LEAVE", created.id, emp)
         await self.session.commit()
-        refreshed = await self.repo.get_application_by_id(created.id)
-        read_obj = LeaveApplicationRead.model_validate(refreshed)
-        read_obj.leave_type_name = leave_type.name
-        read_obj.leave_type_code = leave_type.code
-        if refreshed and refreshed.employee:
-            read_obj.employee_name = f"{refreshed.employee.first_name} {refreshed.employee.last_name or ''}".strip()
-            read_obj.employee_code = refreshed.employee.employee_code
-        return read_obj
+        return await self.get_application(created.id)
 
-    async def get_application(self, application_id: int) -> LeaveApplicationRead:
+    async def get_application(self, application_id: int, caller_user_id: int | None = None) -> LeaveApplicationRead:
         app = await self.repo.get_application_by_id(application_id)
         if not app:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Leave application not found")
@@ -378,6 +374,14 @@ class LeaveService:
         if app.employee:
             read_obj.employee_name = f"{app.employee.first_name} {app.employee.last_name or ''}".strip()
             read_obj.employee_code = app.employee.employee_code
+        entity_type = "LEAVE_CANCELLATION" if app.status == "CANCELLATION_PENDING" else "LEAVE"
+        caller_emp = (
+            await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
+        )
+        summaries = await self.flow_service.serialize_instances_map(
+            entity_type, [(app.id, app.employee)], caller_emp
+        )
+        read_obj.approval_summary = summaries.get(app.id)
         return read_obj
 
     async def approve_leave(
@@ -398,6 +402,14 @@ class LeaveService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Approvers cannot approve their own leave applications",
             )
+
+        if emp is not None:
+            is_terminal, _ = await self.flow_service.act_on_instance(
+                "LEAVE", app.id, actioned_by_user_id, emp, approve=True
+            )
+            if not is_terminal:
+                await self.session.commit()
+                return await self.get_application(app.id, caller_user_id=actioned_by_user_id)
 
         # Cache relationship data before any commit/expire
         leave_type_name = app.leave_type.name if app.leave_type else ""
@@ -471,14 +483,7 @@ class LeaveService:
             curr += timedelta(days=1)
 
         await self.session.commit()
-        refreshed = await self.repo.get_application_by_id(app_id)
-        read_obj = LeaveApplicationRead.model_validate(refreshed)
-        read_obj.leave_type_name = leave_type_name
-        read_obj.leave_type_code = leave_type_code
-        if refreshed and refreshed.employee:
-            read_obj.employee_name = f"{refreshed.employee.first_name} {refreshed.employee.last_name or ''}".strip()
-            read_obj.employee_code = refreshed.employee.employee_code
-        return read_obj
+        return await self.get_application(app_id, caller_user_id=actioned_by_user_id)
 
     async def reject_leave(
         self,
@@ -491,6 +496,12 @@ class LeaveService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Leave application not found")
         if app.status != "PENDING":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Application is not in PENDING state")
+
+        emp = await self.employee_repo.get_by_id(app.employee_id)
+        if emp is not None:
+            await self.flow_service.act_on_instance(
+                "LEAVE", app.id, actioned_by_user_id, emp, approve=False, remarks=rejection_reason
+            )
 
         # Cache relationship data before commit/expire
         leave_type_name = app.leave_type.name if app.leave_type else ""
@@ -514,14 +525,7 @@ class LeaveService:
             if balance is not None:
                 balance.pending = max(Decimal(0), balance.pending - Decimal(str(app_days_count)))
         await self.session.commit()
-        refreshed = await self.repo.get_application_by_id(app_id)
-        read_obj = LeaveApplicationRead.model_validate(refreshed)
-        read_obj.leave_type_name = leave_type_name
-        read_obj.leave_type_code = leave_type_code
-        if refreshed and refreshed.employee:
-            read_obj.employee_name = f"{refreshed.employee.first_name} {refreshed.employee.last_name or ''}".strip()
-            read_obj.employee_code = refreshed.employee.employee_code
-        return read_obj
+        return await self.get_application(app_id, caller_user_id=actioned_by_user_id)
 
     async def cancel_leave(
         self,
@@ -555,6 +559,7 @@ class LeaveService:
         app.status = "CANCELLED"
         app.actioned_by = cancelled_by_user_id
         app.actioned_at = now_ist()
+        await self.flow_service.cancel_instance("LEAVE", app.id)
         await enqueue_leave_event(self.session, app, "CANCELLED")
 
         if app.leave_type and app.leave_type.is_paid:
@@ -594,14 +599,7 @@ class LeaveService:
                 curr += timedelta(days=1)
 
         await self.session.commit()
-        refreshed = await self.repo.get_application_by_id(app_id)
-        read_obj = LeaveApplicationRead.model_validate(refreshed)
-        read_obj.leave_type_name = leave_type_name
-        read_obj.leave_type_code = leave_type_code
-        if refreshed and refreshed.employee:
-            read_obj.employee_name = f"{refreshed.employee.first_name} {refreshed.employee.last_name or ''}".strip()
-            read_obj.employee_code = refreshed.employee.employee_code
-        return read_obj
+        return await self.get_application(app_id, caller_user_id=cancelled_by_user_id)
 
     async def request_leave_cancellation(
         self,
@@ -650,8 +648,11 @@ class LeaveService:
         app.cancellation_effective_date = requested_effective_date
         app.cancellation_reason = normalized_reason
         app.cancellation_rejection_reason = None
+        emp = await self.employee_repo.get_by_id(app.employee_id)
+        if emp is not None:
+            await self.flow_service.create_instance_if_configured("LEAVE_CANCELLATION", app.id, emp)
         await self.session.commit()
-        return await self.get_application(application_id)
+        return await self.get_application(application_id, caller_user_id=requested_by_user_id)
 
     async def approve_leave_cancellation(self, application_id: int, actioned_by_user_id: int) -> LeaveApplicationRead:
         app = await self.repo.get_application_by_id_for_update(application_id)
@@ -666,6 +667,13 @@ class LeaveService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Approvers cannot approve their own leave cancellation"
             )
+        if employee is not None:
+            is_terminal, _ = await self.flow_service.act_on_instance(
+                "LEAVE_CANCELLATION", app.id, actioned_by_user_id, employee, approve=True
+            )
+            if not is_terminal:
+                await self.session.commit()
+                return await self.get_application(application_id, caller_user_id=actioned_by_user_id)
 
         effective_date = app.cancellation_effective_date
         refundable_days = await self.calculate_leave_days(
@@ -725,6 +733,16 @@ class LeaveService:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="No cancellation request is awaiting approval"
             )
+        employee = await self.employee_repo.get_by_id(app.employee_id)
+        if employee is not None:
+            await self.flow_service.act_on_instance(
+                "LEAVE_CANCELLATION",
+                app.id,
+                actioned_by_user_id,
+                employee,
+                approve=False,
+                remarks=rejection_reason,
+            )
         app.status = "APPROVED"
         app.cancellation_actioned_by = actioned_by_user_id
         app.cancellation_actioned_at = now_ist()
@@ -769,6 +787,9 @@ class LeaveService:
         to_date: date | None = None,
         unit_ids: set[int] | None = None,
         department_ids: set[int] | None = None,
+        extra_ids: list[int] | None = None,
+        only_ids: list[int] | None = None,
+        caller_user_id: int | None = None,
         search: str | None = None,
         sort_by: str | None = None,
         sort_order: str = "desc",
@@ -789,8 +810,23 @@ class LeaveService:
             to_date=to_date,
             unit_ids=unit_ids,
             department_ids=department_ids,
+            extra_ids=extra_ids,
+            only_ids=only_ids,
         )
         apps = result["items"]
+        caller_emp = (
+            await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
+        )
+        leave_summaries = await self.flow_service.serialize_instances_map(
+            "LEAVE",
+            [(a.id, a.employee) for a in apps if a.status != "CANCELLATION_PENDING"],
+            caller_emp,
+        )
+        cancel_summaries = await self.flow_service.serialize_instances_map(
+            "LEAVE_CANCELLATION",
+            [(a.id, a.employee) for a in apps if a.status == "CANCELLATION_PENDING"],
+            caller_emp,
+        )
         reads = []
         for a in apps:
             r = LeaveApplicationRead.model_validate(a)
@@ -800,5 +836,8 @@ class LeaveService:
             if a.employee:
                 r.employee_name = f"{a.employee.first_name} {a.employee.last_name or ''}".strip()
                 r.employee_code = a.employee.employee_code
+            r.approval_summary = (
+                cancel_summaries.get(a.id) if a.status == "CANCELLATION_PENDING" else leave_summaries.get(a.id)
+            )
             reads.append(r)
         return PaginatedResponse[LeaveApplicationRead](**dict(result, items=reads))

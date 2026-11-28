@@ -210,6 +210,7 @@ async def log_requests(request: Request, call_next):
 
 
 from routers import (
+    approval_flows,
     attendance,
     audit,
     auth_login,
@@ -262,6 +263,7 @@ api_router.include_router(erp_operations.router)
 api_router.include_router(leaves.router)
 api_router.include_router(overtime.router)
 api_router.include_router(work_arrangements.router)
+api_router.include_router(approval_flows.router)
 api_router.include_router(reports.router)
 
 app.include_router(api_router)

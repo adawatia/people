@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.auth import current_business_user, require_permission
+from core.auth import current_business_user
 from core.database import get_async_session
 from core.employee_access import (
     EmployeeAccessScope,
@@ -122,6 +122,7 @@ async def list_leave_applications(
     search: str | None = None,
     sort_by: LeaveApplicationSort | None = None,
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    actionable_only: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     current_user: User = Depends(current_business_user),
@@ -129,6 +130,12 @@ async def list_leave_applications(
 ) -> PaginatedResponse[LeaveApplicationRead]:
     service = LeaveService(session)
     scope = await _leave_management_scope(current_user, session)
+    caller_emp = await get_current_employee(current_user, session)
+    assigned_ids = list(
+        set(await service.flow_service.repo.get_pending_entity_ids_for_employee("LEAVE", caller_emp.id))
+        | set(await service.flow_service.repo.get_pending_entity_ids_for_employee("LEAVE_CANCELLATION", caller_emp.id))
+    )
+    only_ids: list[int] | None = None
     if employee_id is not None:
         employee = await service.employee_repo.get_by_id(employee_id)
         if employee is None:
@@ -141,7 +148,10 @@ async def list_leave_applications(
             allow_self=True,
         )
     elif scope.self_only:
-        employee_id = (await get_current_employee(current_user, session)).id
+        if actionable_only:
+            only_ids = assigned_ids
+        else:
+            employee_id = caller_emp.id
     return await service.list_applications_page(
         page=page,
         page_size=page_size,
@@ -154,6 +164,9 @@ async def list_leave_applications(
         to_date=to_date,
         unit_ids=None if scope.organization else scope.unit_ids,
         department_ids=None if scope.organization else scope.department_ids,
+        extra_ids=assigned_ids if not scope.self_only else None,
+        only_ids=only_ids,
+        caller_user_id=current_user.id,
     )
 
 
@@ -195,14 +208,20 @@ async def apply_leave(
 @router.patch("/{app_id}/approve", response_model=LeaveApplicationRead)
 async def approve_leave(
     app_id: int,
-    current_user: User = Depends(require_permission("leave.approve")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> LeaveApplicationRead:
     service = LeaveService(session)
     application = await service.repo.get_application_by_id(app_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Leave application not found")
-    await require_employee_access(current_user, application.employee, "leave.approve", session)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "LEAVE", app_id, current_user, application.employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to approve the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, application.employee, "leave.approve", session)
     return await service.approve_leave(app_id, current_user.id)
 
 
@@ -210,14 +229,20 @@ async def approve_leave(
 async def reject_leave(
     app_id: int,
     action: LeaveApplicationAction,
-    current_user: User = Depends(require_permission("leave.reject")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> LeaveApplicationRead:
     service = LeaveService(session)
     application = await service.repo.get_application_by_id(app_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Leave application not found")
-    await require_employee_access(current_user, application.employee, "leave.reject", session)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "LEAVE", app_id, current_user, application.employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to reject the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, application.employee, "leave.reject", session)
     return await service.reject_leave(app_id, current_user.id, action.rejection_reason)
 
 
@@ -244,14 +269,20 @@ async def cancel_leave(
 @router.patch("/{app_id}/cancellation/approve", response_model=LeaveApplicationRead)
 async def approve_leave_cancellation(
     app_id: int,
-    current_user: User = Depends(require_permission("leave.approve")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> LeaveApplicationRead:
     service = LeaveService(session)
     application = await service.repo.get_application_by_id(app_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Leave application not found")
-    await require_employee_access(current_user, application.employee, "leave.approve", session)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "LEAVE_CANCELLATION", app_id, current_user, application.employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to approve the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, application.employee, "leave.approve", session)
     return await service.approve_leave_cancellation(app_id, current_user.id)
 
 
@@ -259,12 +290,18 @@ async def approve_leave_cancellation(
 async def reject_leave_cancellation(
     app_id: int,
     action: LeaveCancellationAction,
-    current_user: User = Depends(require_permission("leave.reject")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> LeaveApplicationRead:
     service = LeaveService(session)
     application = await service.repo.get_application_by_id(app_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Leave application not found")
-    await require_employee_access(current_user, application.employee, "leave.reject", session)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "LEAVE_CANCELLATION", app_id, current_user, application.employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to reject the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, application.employee, "leave.reject", session)
     return await service.reject_leave_cancellation(app_id, current_user.id, action.rejection_reason)
