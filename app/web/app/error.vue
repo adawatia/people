@@ -23,13 +23,13 @@ const isUnavailable = computed(() => (props.error.statusCode ?? 500) >= 500)
       <div class="mt-8 flex flex-wrap items-center gap-4">
         <a
           href=""
-          class="inline-flex min-h-11 items-center rounded-lg bg-[#287448] px-5 py-2.5 font-semibold text-white hover:bg-[#205f3b] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#287448] dark:bg-[#8ad5a4] dark:text-[#132217] dark:hover:bg-[#a5e4b7]"
+          class="inline-flex min-h-11 items-center rounded-lg bg-[#287448] px-5 py-2.5 font-semibold text-white hover:bg-[#205f3b] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#287448] dark:bg-[#8ad5a4] dark:text-[#132217] dark:hover:bg-[#a5e4b7]"
         >
           Try again
         </a>
         <a
           href="/login"
-          class="font-semibold text-[#205f3b] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#287448] dark:text-[#8ad5a4]"
+          class="font-semibold text-[#205f3b] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#287448] dark:text-[#8ad5a4]"
         >Go to sign in</a>
       </div>
     </section>

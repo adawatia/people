@@ -61,7 +61,6 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   border: 1px solid var(--people-border);
   border-radius: 0.75rem;
   background: color-mix(in srgb, var(--people-surface) 96%, transparent);
-
 }
 
 @utility people-icon {
@@ -102,7 +101,9 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   --people-rose-ink: #fda4af;
 }
 
-:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+@layer base {
+  :focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 0; }
+}
 
 ::selection { background: var(--people-forest); color: var(--people-forest-ink); }
 input, textarea { caret-color: var(--ui-primary); }
@@ -119,4 +120,3 @@ input::-ms-clear {
   width: 0 !important;
   height: 0 !important;
 }
-
