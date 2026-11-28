@@ -4,8 +4,8 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 import type { Department, Designation, Organization, Unit } from '#shared/types/organization'
 
 type Tab = 'units' | 'departments' | 'designations'
-const { t, locale } = useI18n()
-useSeoMeta({ title: () => t('nav.organization') })
+useSeoMeta({ title: 'Organization' })
+const { t } = useI18n()
 const auth = useAuth()
 const toast = useToast()
 const { setBranding } = useOrgBranding()
@@ -109,32 +109,32 @@ async function saveLogo(value: string | null) {
 const organizationDetails = computed(() => {
   if (!organization.value) return []
   return [
-    { label: t('organization.fields.name'), value: organization.value.name },
-    { label: t('organization.fields.code'), value: organization.value.short_name },
+    { label: 'Organization name', value: organization.value.name },
+    { label: 'Organization code', value: organization.value.short_name },
     { label: 'ERP ID', value: organization.value.erp_id },
-    { label: t('organization.fields.industry'), value: organization.value.industry },
-    { label: t('organization.fields.addressLine1'), value: organization.value.address_line1 },
-    { label: t('organization.fields.addressLine2'), value: organization.value.address_line2 },
-    { label: t('organization.fields.city'), value: organization.value.city },
-    { label: t('organization.fields.state'), value: organization.value.state },
-    { label: t('organization.fields.country'), value: organization.value.country },
-    { label: t('organization.fields.postalCode'), value: organization.value.postal_code },
-    { label: t('organization.fields.phone'), value: organization.value.phone },
-    { label: t('organization.fields.email'), value: organization.value.email },
-    { label: t('organization.fields.website'), value: organization.value.website },
-    { label: t('organization.fields.taxId'), value: organization.value.tax_id },
-    { label: t('organization.fields.created'), value: formatDateTime(organization.value.created_at) },
-    { label: t('organization.fields.updated'), value: organization.value.updated_at ? formatDateTime(organization.value.updated_at) : null }
+    { label: 'Industry', value: organization.value.industry },
+    { label: 'Address line 1', value: organization.value.address_line1 },
+    { label: 'Address line 2', value: organization.value.address_line2 },
+    { label: 'City', value: organization.value.city },
+    { label: 'State', value: organization.value.state },
+    { label: 'Country', value: organization.value.country },
+    { label: 'Postal code', value: organization.value.postal_code },
+    { label: 'Phone', value: organization.value.phone },
+    { label: 'Email', value: organization.value.email },
+    { label: 'Website', value: organization.value.website },
+    { label: 'Tax ID', value: organization.value.tax_id },
+    { label: 'Created', value: formatDateTime(organization.value.created_at) },
+    { label: 'Last updated', value: organization.value.updated_at ? formatDateTime(organization.value.updated_at) : null }
   ]
 })
-const organizationDetailsAccordion = computed(() => [{
-  label: t('organization.showDetails'),
+const organizationDetailsAccordion = [{
+  label: 'Show organization details',
   icon: 'i-lucide-list',
   value: 'organization-details',
-  content: t('organization.detailsAria')
-}])
+  content: 'Organization details'
+}]
 function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat(locale.value === 'hi' ? 'hi-IN' : 'en-IN', {
+  return new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Kolkata'
@@ -147,7 +147,7 @@ const { data: rawData, pending, error, refresh } = await useAsyncData('organizat
 }, { watch: [activeTab, list.query] })
 const data = useRetainedData(rawData)
 function unitName(id: number) {
-  return t('organization.unitFallback', { id })
+  return `Unit #${id}`
 }
 function departmentIsActive(department: Department) {
   return department.is_active && department.unit_is_active !== false
@@ -164,7 +164,7 @@ function departmentIsActive(department: Department) {
     />
     <header class="my-6">
       <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-        {{ t('organization.profileEyebrow') }}
+        Organization profile
       </p>
       <div
         v-if="organization"
@@ -190,7 +190,7 @@ function departmentIsActive(department: Department) {
               {{ organization.name }}
             </h1>
             <p class="mt-1 text-sm text-muted">
-              {{ t('organization.subtitle') }}
+              Company structure · Read-only ERP data
             </p>
           </div>
         </div>
@@ -207,10 +207,10 @@ function departmentIsActive(department: Department) {
           </UButton>
           <div class="shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] px-4 py-3">
             <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-              {{ t('organization.fields.code') }}
+              Organization code
             </p>
             <p class="mt-1 font-mono text-sm font-semibold text-[var(--people-text)]">
-              {{ organization.short_name || t('organization.notAssigned') }}
+              {{ organization.short_name || 'Not assigned' }}
             </p>
           </div>
         </div>
@@ -218,7 +218,7 @@ function departmentIsActive(department: Department) {
       <div
         v-else-if="organizationPending"
         class="people-card mt-3 flex items-center gap-4 p-5 sm:p-6"
-        :aria-label="t('organization.loadingProfileAria')"
+        aria-label="Loading organization profile"
       >
         <USkeleton class="size-12 rounded-2xl sm:size-14" />
         <div class="grid min-w-0 flex-1 gap-2">
@@ -232,18 +232,18 @@ function departmentIsActive(department: Department) {
         color="warning"
         variant="soft"
         icon="i-lucide-circle-alert"
-        :title="t('organization.profileUnavailableTitle')"
-        :description="t('organization.profileUnavailableDesc')"
-        :actions="[{ label: t('common.retry'), onClick: () => refreshOrganization() }]"
+        title="Organization profile unavailable"
+        description="The organization name and code could not be loaded."
+        :actions="[{ label: 'Retry', onClick: () => refreshOrganization() }]"
       />
       <p class="mt-3 text-sm text-muted">
-        {{ t('organization.erpMaintainedNote') }}
+        Units, departments and designations are maintained in ERP.
       </p>
     </header>
     <section
       v-if="organization"
       class="people-card mt-5 p-3 sm:p-4"
-      :aria-label="t('organization.detailsAria')"
+      aria-label="Organization details"
     >
       <UAccordion
         :items="organizationDetailsAccordion"
@@ -260,7 +260,7 @@ function departmentIsActive(department: Department) {
                 {{ detail.label }}
               </dt>
               <dd class="mt-1 break-words text-sm font-medium">
-                {{ detail.value || t('organization.notProvided') }}
+                {{ detail.value || 'Not provided' }}
               </dd>
             </div>
           </dl>
@@ -272,7 +272,7 @@ function departmentIsActive(department: Department) {
       class="mt-7 flex gap-2 overflow-x-auto border-b border-[var(--people-border)]"
     >
       <button
-        v-for="tab in [{ key: 'units', label: t('workflows.fields.units'), icon: 'i-lucide-building-2' }, { key: 'departments', label: t('workflows.fields.departments'), icon: 'i-lucide-network' }, { key: 'designations', label: t('dashboard.stats.designations'), icon: 'i-lucide-badge' }]"
+        v-for="tab in [{ key: 'units', label: 'Units', icon: 'i-lucide-building-2' }, { key: 'departments', label: 'Departments', icon: 'i-lucide-network' }, { key: 'designations', label: 'Designations', icon: 'i-lucide-badge' }]"
         :key="tab.key"
         class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-semibold"
         :class="activeTab === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted'"
@@ -287,8 +287,8 @@ function departmentIsActive(department: Department) {
       v-model:sort-by="list.sortBy.value"
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
-      :sorts="[{ label: t('reports.sorts.name'), value: 'name' }, { label: t('common.newest'), value: 'id' }]"
-      :search-placeholder="t(`organization.searchPlaceholder.${activeTab}`)"
+      :sorts="[{ label: 'Name', value: 'name' }, { label: 'Newest', value: 'id' }]"
+      :search-placeholder="`Search ${activeTab}`"
       @clear="list.clear"
     />
     <UAlert
@@ -297,9 +297,9 @@ function departmentIsActive(department: Department) {
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('organization.detailsLoadErrorDesc')"
-      :actions="[{ label: t('organization.refreshDetails'), onClick: () => refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh these details right now. Please try again in a moment."
+      :actions="[{ label: 'Refresh details', onClick: () => refresh() }]"
     />
     <div
       v-if="pending && !data"
@@ -328,14 +328,14 @@ function departmentIsActive(department: Department) {
             :color="item.is_active ? 'success' : 'neutral'"
             variant="soft"
           >
-            {{ item.is_active ? t('workflow.status.ACTIVE') : t('workflow.status.INACTIVE') }}
+            {{ item.is_active ? 'Active' : 'Inactive' }}
           </UBadge>
         </div><h3 class="mt-5 text-lg font-semibold">
           {{ item.name }}
         </h3><p class="mt-1 text-sm text-muted">
-          {{ item.code || t('common.noCode') }}<span v-if="item.city"> · {{ item.city }}</span>
+          {{ item.code || 'No code' }}<span v-if="item.city"> · {{ item.city }}</span>
         </p><div class="mt-5 flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-network" />{{ t('workflows.fields.unit') }}
+          <UIcon name="i-lucide-network" />Unit
         </div>
       </article>
     </section>
@@ -353,19 +353,19 @@ function departmentIsActive(department: Department) {
             <h3 class="break-words font-semibold">
               {{ item.name }}
             </h3><p class="mt-1 text-sm text-muted">
-              {{ unitName(item.unit_id) }} · {{ item.code || t('common.noCode') }}
+              {{ unitName(item.unit_id) }} · {{ item.code || 'No code' }}
             </p><p
               v-if="item.is_active && item.unit_is_active === false"
               class="mt-1 text-xs font-medium text-warning"
             >
-              {{ t('organization.parentUnitInactive') }}
+              Parent unit inactive
             </p>
           </div><UBadge
             :color="departmentIsActive(item) ? 'success' : 'neutral'"
             variant="soft"
-            :title="item.is_active && item.unit_is_active === false ? t('organization.parentUnitInactiveTooltip') : undefined"
+            :title="item.is_active && item.unit_is_active === false ? 'The parent unit is inactive' : undefined"
           >
-            {{ departmentIsActive(item) ? t('workflow.status.ACTIVE') : t('workflow.status.INACTIVE') }}
+            {{ departmentIsActive(item) ? 'Active' : 'Inactive' }}
           </UBadge>
         </article>
       </div>
@@ -384,23 +384,23 @@ function departmentIsActive(department: Department) {
             :color="item.is_active ? 'success' : 'neutral'"
             variant="soft"
           >
-            {{ item.is_active ? t('workflow.status.ACTIVE') : t('workflow.status.INACTIVE') }}
+            {{ item.is_active ? 'Active' : 'Inactive' }}
           </UBadge>
         </div><h3 class="mt-5 font-semibold">
           {{ item.name }}
         </h3><p class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-          {{ item.code || t('common.noCode') }}
+          {{ item.code || 'No code' }}
         </p><p class="mt-3 text-sm text-muted">
-          {{ item.description || t('organization.noDescription') }}
+          {{ item.description || 'No description provided.' }}
         </p><p class="mt-4 flex items-center justify-end gap-2 text-xs text-muted">
-          <UIcon name="i-lucide-refresh-cw" />{{ t('organization.managedByErp') }}
+          <UIcon name="i-lucide-refresh-cw" />Managed by ERP
         </p>
       </article>
     </section>
     <ListEmptyState
       v-if="!pending && !error && !data?.total"
-      :title="t('organization.emptyTitle')"
-      :description="t('organization.emptyDesc')"
+      title="No organization records found"
+      description="Organization structure is synchronized from ERP."
       :filtered="list.active.value"
       @reset="list.clear"
     />
