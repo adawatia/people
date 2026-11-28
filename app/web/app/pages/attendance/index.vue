@@ -132,23 +132,23 @@ function statusDotClass(status?: string) {
 const summaryCards = computed(() => {
   const summary = attendanceData.value?.summary
   return [
-    { label: t('nav.attendance'), value: `${summary?.attendance_percentage ?? 0}%`, note: t('attendance.daysPresentNote', { count: summary?.total_present ?? 0 }), icon: 'i-lucide-gauge', tone: 'var(--people-mint)' },
-    { label: t('attendance.workingDays'), value: summary?.total_working_days ?? 0, note: t('attendance.halfDaysNote', { count: summary?.total_half_day ?? 0 }), icon: 'i-lucide-calendar-range', tone: 'var(--people-blue)' },
-    { label: t('attendance.lateArrivals'), value: summary?.total_late ?? 0, note: t('attendance.earlyExitsNote', { count: summary?.total_early_exit ?? 0 }), icon: 'i-lucide-clock-alert', tone: 'var(--people-peach)' },
-    { label: t('nav.overtime'), value: formatDuration(summary?.total_overtime_minutes ?? 0), note: t('attendance.missedPunchesNote', { count: summary?.total_missed_punch ?? 0 }), icon: 'i-lucide-timer-reset', tone: 'var(--people-forest)' }
+    { label: 'Attendance', value: `${summary?.attendance_percentage ?? 0}%`, note: `${summary?.total_present ?? 0} days present`, icon: 'i-lucide-gauge', tone: 'var(--people-mint)' },
+    { label: 'Working days', value: summary?.total_working_days ?? 0, note: `${summary?.total_half_day ?? 0} half days`, icon: 'i-lucide-calendar-range', tone: 'var(--people-blue)' },
+    { label: 'Late arrivals', value: summary?.total_late ?? 0, note: `${summary?.total_early_exit ?? 0} early exits`, icon: 'i-lucide-clock-alert', tone: 'var(--people-peach)' },
+    { label: 'Overtime', value: formatDuration(summary?.total_overtime_minutes ?? 0), note: `${summary?.total_missed_punch ?? 0} missed punches`, icon: 'i-lucide-timer-reset', tone: 'var(--people-forest)' }
   ]
 })
 
 const statusSegments = computed(() => {
   const summary = attendanceData.value?.summary
   return [
-    { label: t('status.PRESENT'), value: summary?.total_present ?? 0, color: chartTheme.value ? '#8ad5a4' : '#1d613a' },
-    { label: t('status.HALF_DAY'), value: summary?.total_half_day ?? 0, color: chartTheme.value ? '#fdba74' : '#9a4f0a' },
-    { label: t('status.ON_LEAVE'), value: summary?.total_leave ?? 0, color: chartTheme.value ? '#b4e6c3' : '#287448' },
-    { label: t('status.ABSENT'), value: summary?.total_absent ?? 0, color: chartTheme.value ? '#fda4af' : '#b42336' },
-    { label: t('status.MISSED_PUNCH'), value: summary?.total_missed_punch ?? 0, color: chartTheme.value ? '#fcd34d' : '#925d07' },
-    { label: t('status.WEEKLY_OFF'), value: summary?.total_weekly_off ?? 0, color: chartTheme.value ? '#afc0b3' : '#617168' },
-    { label: t('attendance.publicHoliday'), value: summary?.total_holiday ?? 0, color: chartTheme.value ? '#9bc9da' : '#336b83' }
+    { label: 'Present', value: summary?.total_present ?? 0, color: chartTheme.value ? '#8ad5a4' : '#1d613a' },
+    { label: 'Half day', value: summary?.total_half_day ?? 0, color: chartTheme.value ? '#fdba74' : '#9a4f0a' },
+    { label: 'On leave', value: summary?.total_leave ?? 0, color: chartTheme.value ? '#b4e6c3' : '#287448' },
+    { label: 'Absent', value: summary?.total_absent ?? 0, color: chartTheme.value ? '#fda4af' : '#b42336' },
+    { label: 'Missed punch', value: summary?.total_missed_punch ?? 0, color: chartTheme.value ? '#fcd34d' : '#925d07' },
+    { label: 'Weekly off', value: summary?.total_weekly_off ?? 0, color: chartTheme.value ? '#afc0b3' : '#617168' },
+    { label: 'Public holiday', value: summary?.total_holiday ?? 0, color: chartTheme.value ? '#9bc9da' : '#336b83' }
   ].filter(segment => segment.value > 0)
 })
 
@@ -159,18 +159,18 @@ const attendanceChartOption = computed<ECOption>(() => ({
   tooltip: {
     trigger: 'item',
     confine: true,
-    valueFormatter: value => `${value} ${t('reports.daysUnit')}`
+    valueFormatter: value => `${value} day${Number(value) === 1 ? '' : 's'}`
   },
   title: {
     text: `${chartTotal.value}`,
-    subtext: t('attendance.recordedDays'),
+    subtext: 'recorded days',
     left: 'center',
     top: 'center',
     textStyle: { fontSize: 22, fontWeight: 700, color: chartTheme.value ? '#edf5ee' : '#1b2820' },
     subtextStyle: { fontSize: 11, color: chartTheme.value ? '#afc0b3' : '#617168' }
   },
   series: [{
-    name: t('attendance.statusSeries'),
+    name: 'Attendance status',
     type: 'pie',
     radius: ['58%', '78%'],
     center: ['50%', '50%'],
@@ -186,10 +186,10 @@ const attendanceChartOption = computed<ECOption>(() => ({
 }))
 
 function formatDuration(minutes: number) {
-  if (!minutes) return `0${t('dashboard.hoursShort')}`
+  if (!minutes) return '0h'
   const hours = Math.floor(minutes / 60)
   const remainder = minutes % 60
-  return remainder ? `${hours}${t('dashboard.hoursShort')} ${remainder}${t('overtime.minutesShort')}` : `${hours}${t('dashboard.hoursShort')}`
+  return remainder ? `${hours}h ${remainder}m` : `${hours}h`
 }
 
 function formatTime(value?: string | null) {
@@ -200,7 +200,7 @@ function formatTime(value?: string | null) {
   const m = Number(minutes)
   if (Number.isNaN(h) || Number.isNaN(m)) return '—'
   const date = new Date(2000, 0, 1, h, m)
-  return new Intl.DateTimeFormat(intlLocale.value, { hour: '2-digit', minute: '2-digit' }).format(date)
+  return new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
 function moveMonth(delta: number) {
@@ -228,12 +228,12 @@ async function submitCorrection() {
         reason: correction.reason.trim()
       }
     })
-    toast.add({ title: t('attendance.toasts.correctionSubmitted'), description: t('attendance.toasts.correctionSubmittedDesc'), color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: 'Correction request submitted', description: 'The correction is awaiting ERP reconciliation.', color: 'success', icon: 'i-lucide-circle-check' })
     correctionRecord.value = null
     await Promise.all([refresh(), refreshScoped()])
   } catch (requestError) {
     const candidate = requestError as { data?: { statusMessage?: string } }
-    toast.add({ title: t('attendance.toasts.correctionError'), description: candidate.data?.statusMessage || t('attendance.toasts.correctionErrorDesc'), color: 'error' })
+    toast.add({ title: 'Could not submit correction', description: candidate.data?.statusMessage || 'Please review the details and try again.', color: 'error' })
   } finally {
     correctionLoading.value = false
   }
@@ -254,10 +254,10 @@ function hasPendingCorrection(recordId: number) {
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {{ t('attendance.title') }}
+          Attendance
         </h1>
         <p class="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          {{ personalView ? t('attendance.selfSubtitle') : t('attendance.scopedSubtitle') }}
+          {{ personalView ? 'Review your ERP-synced attendance and flag anything that needs correction.' : 'Review attendance records within your authorized scope.' }}
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -265,7 +265,7 @@ function hasPendingCorrection(recordId: number) {
           icon="i-lucide-chevron-left"
           color="neutral"
           variant="soft"
-          :aria-label="t('attendance.previousMonth')"
+          aria-label="Previous month"
           @click="moveMonth(-1)"
         />
         <span class="min-w-36 text-center text-sm font-semibold">{{ monthLabel }}</span>
@@ -273,7 +273,7 @@ function hasPendingCorrection(recordId: number) {
           icon="i-lucide-chevron-right"
           color="neutral"
           variant="soft"
-          :aria-label="t('attendance.nextMonth')"
+          aria-label="Next month"
           @click="moveMonth(1)"
         />
       </div>
@@ -286,7 +286,7 @@ function hasPendingCorrection(recordId: number) {
       icon="i-lucide-rotate-ccw"
       @click="resetAttendanceFilters"
     >
-      {{ t('common.resetFilters') }}
+      Reset filters
     </UButton>
 
     <ListControls
@@ -295,8 +295,8 @@ function hasPendingCorrection(recordId: number) {
       v-model:sort-by="list.sortBy.value"
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value || monthChanged"
-      :sorts="[{ label: t('owner.cols.date'), value: 'attendance_date' }, { label: t('common.status'), value: 'status' }]"
-      :search-placeholder="t('reports.searchPlaceholder')"
+      :sorts="[{ label: 'Date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
+      search-placeholder="Search employee name or code"
       @clear="resetAttendanceFilters"
     >
       <template #quick>
@@ -309,7 +309,7 @@ function hasPendingCorrection(recordId: number) {
           :aria-pressed="list.field('status', 'ALL').value === option"
           @click="list.field('status', 'ALL').value = option"
         >
-          {{ option === 'ALL' ? t('common.allStatuses') : t(`status.${option}`) }}
+          {{ option === 'ALL' ? 'All statuses' : option.replaceAll('_', ' ').toLowerCase() }}
         </UButton>
       </template>
     </ListControls>
@@ -320,8 +320,8 @@ function hasPendingCorrection(recordId: number) {
       color="info"
       variant="soft"
       icon="i-lucide-shield-check"
-      :title="t('settings.techAccountTitle')"
-      :description="t('attendance.techAccountDesc')"
+      title="Technical account"
+      description="This account is not an employee and does not have attendance records. Use System administration for technical account and integration settings."
     />
     <UAlert
       v-else-if="personalView && !employeeId"
@@ -329,8 +329,8 @@ function hasPendingCorrection(recordId: number) {
       color="warning"
       variant="soft"
       icon="i-lucide-user-round-x"
-      :title="t('common.noLinkedEmployeeTitle')"
-      :description="t('attendance.noLinkedEmployeeDesc')"
+      title="No employee profile is linked"
+      description="Ask your HR365° administrator to link this user account to an employee record before using attendance."
     />
     <UAlert
       v-else-if="personalView && error"
@@ -338,9 +338,9 @@ function hasPendingCorrection(recordId: number) {
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('attendance.loadErrorDesc')"
-      :actions="[{ label: t('attendance.refreshAttendance'), onClick: () => refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh your attendance right now. Please try again in a moment."
+      :actions="[{ label: 'Refresh attendance', onClick: () => refresh() }]"
     />
 
     <section
@@ -362,9 +362,9 @@ function hasPendingCorrection(recordId: number) {
         class="m-5"
         color="warning"
         variant="soft"
-        :title="t('attendance.scopedLoadErrorTitle')"
-        :description="t('attendance.scopedLoadErrorDesc')"
-        :actions="[{ label: t('common.refresh'), onClick: () => refreshScoped() }]"
+        title="Attendance records could not be loaded"
+        description="Refresh to try again. Results are limited by your server-assigned scope."
+        :actions="[{ label: 'Refresh', onClick: () => refreshScoped() }]"
       />
       <div
         v-else-if="scopedRecords?.items.length"
@@ -373,23 +373,23 @@ function hasPendingCorrection(recordId: number) {
         <div
           class="hidden overflow-x-auto md:block"
           tabindex="0"
-          :aria-label="t('attendance.recordsTableAria')"
+          aria-label="Attendance records table"
         >
           <table class="w-full min-w-[680px] text-left text-sm">
             <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th class="px-5 py-3">
-                  {{ t('attendance.employeeIdCol') }}
+                  Employee ID
                 </th><th class="px-4 py-3">
-                  {{ t('owner.cols.date') }}
+                  Date
                 </th><th class="px-4 py-3">
-                  {{ t('common.status') }}
+                  Status
                 </th><th class="px-4 py-3">
-                  {{ t('attendance.workedCol') }}
+                  Worked
                 </th><th class="px-4 py-3">
-                  {{ t('nav.overtime') }}
+                  Overtime
                 </th><th class="px-5 py-3">
-                  {{ t('owner.cols.exceptions') }}
+                  Exceptions
                 </th>
               </tr>
             </thead>
@@ -414,7 +414,7 @@ function hasPendingCorrection(recordId: number) {
                   {{ formatDuration(record.overtime_minutes) }}
                 </td>
                 <td class="px-5 py-4 text-muted">
-                  {{ [record.late_minutes ? `${record.late_minutes}${t('overtime.minutesShort')} ${t('attendance.late')}` : '', record.early_exit_minutes ? `${record.early_exit_minutes}${t('overtime.minutesShort')} ${t('attendance.earlyExit')}` : ''].filter(Boolean).join(' · ') || '—' }}
+                  {{ [record.late_minutes ? `${record.late_minutes}m late` : '', record.early_exit_minutes ? `${record.early_exit_minutes}m early` : ''].filter(Boolean).join(' · ') || '—' }}
                 </td>
               </tr>
             </tbody>
@@ -428,47 +428,47 @@ function hasPendingCorrection(recordId: number) {
           >
             <div class="flex items-start justify-between gap-3">
               <h3 class="font-semibold">
-                {{ t('common.employeeFallback', { id: record.employee_id }) }}
+                Employee #{{ record.employee_id }}
               </h3><AttendanceStatusBadge :status="record.status" />
             </div>
             <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
               <div>
                 <dt class="text-xs text-muted">
-                  {{ t('owner.cols.date') }}
+                  Date
                 </dt><dd class="mt-1">
                   {{ record.attendance_date }}
                 </dd>
               </div><div>
                 <dt class="text-xs text-muted">
-                  {{ t('attendance.workedCol') }}
+                  Worked
                 </dt><dd class="mt-1 tabular-nums">
                   {{ formatDuration(record.worked_minutes) }}
                 </dd>
               </div><div>
                 <dt class="text-xs text-muted">
-                  {{ t('nav.overtime') }}
+                  Overtime
                 </dt><dd class="mt-1 tabular-nums">
                   {{ formatDuration(record.overtime_minutes) }}
                 </dd>
               </div><div>
                 <dt class="text-xs text-muted">
-                  {{ t('owner.cols.exceptions') }}
+                  Exceptions
                 </dt><dd class="mt-1">
-                  {{ [record.late_minutes ? `${record.late_minutes}${t('overtime.minutesShort')} ${t('attendance.late')}` : '', record.early_exit_minutes ? `${record.early_exit_minutes}${t('overtime.minutesShort')} ${t('attendance.earlyExit')}` : ''].filter(Boolean).join(' · ') || '—' }}
+                  {{ [record.late_minutes ? `${record.late_minutes}m late` : '', record.early_exit_minutes ? `${record.early_exit_minutes}m early` : ''].filter(Boolean).join(' · ') || '—' }}
                 </dd>
               </div>
             </dl>
           </article>
         </div>
         <p class="border-t border-[var(--people-border)] px-5 py-3 text-xs text-muted">
-          {{ t('attendance.scopedFooterNote', { month: monthLabel }) }}
+          Showing up to 100 records for {{ monthLabel }}. Use Reports for aggregated attendance analysis.
         </p>
       </div>
       <div
         v-else
         class="p-10 text-center text-sm text-muted"
       >
-        {{ t('attendance.scopedEmptyNote', { month: monthLabel }) }}
+        No attendance records are visible in this scope for {{ monthLabel }}.
       </div>
     </section>
 
@@ -478,10 +478,10 @@ function hasPendingCorrection(recordId: number) {
           <template #header>
             <div>
               <h3 class="font-semibold">
-                {{ t('attendance.breakdownTitle') }}
+                Attendance breakdown
               </h3>
               <p class="mt-1 text-sm text-muted">
-                {{ t('attendance.breakdownSubtitle', { month: monthLabel }) }}
+                Status distribution for {{ monthLabel }}
               </p>
             </div>
           </template>
@@ -495,7 +495,7 @@ function hasPendingCorrection(recordId: number) {
                   :option="attendanceChartOption"
                   :init-options="{ renderer: 'svg' }"
                   autoresize
-                  :aria-label="t('attendance.breakdownAria')"
+                  aria-label="Attendance status distribution chart"
                 />
                 <template #fallback>
                   <USkeleton class="h-52 w-full" />
@@ -504,7 +504,7 @@ function hasPendingCorrection(recordId: number) {
             </div>
             <div class="grid w-full min-w-0 gap-3 sm:max-w-xs">
               <p class="text-sm text-muted">
-                <span class="font-semibold tabular-nums text-default">{{ chartTotal }}</span> {{ t('attendance.recordedDays') }}
+                <span class="font-semibold tabular-nums text-default">{{ chartTotal }}</span> recorded days
               </p>
               <div
                 v-for="segment in statusSegments"
@@ -518,14 +518,14 @@ function hasPendingCorrection(recordId: number) {
                 <span class="font-semibold tabular-nums">{{ segment.value }}</span>
               </div>
               <p class="pt-1 text-xs leading-5 text-muted">
-                {{ t('attendance.nonWorkingNote') }}
+                Weekly offs and public holidays are non-working days; they are shown separately and are not treated as absence.
               </p>
             </div>
           </div>
         </UCard>
 
         <DashboardSummary
-          :label="t('attendance.summaryAria')"
+          label="Attendance summary"
           class="order-1 lg:order-2"
           variant="paired"
           :items="summaryCards"
@@ -705,20 +705,20 @@ function hasPendingCorrection(recordId: number) {
 
     <UModal
       :open="!!correctionRecord"
-      :title="t('attendance.correctionModal.title')"
-      :description="t('attendance.correctionModal.description')"
+      title="Request attendance correction"
+      description="Correct the punches and explain what happened."
       @update:open="value => { if (!value) correctionRecord = null }"
     >
       <template #body>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <UFormField :label="t('attendance.correctionModal.punchInLabel')">
+          <UFormField label="Correct punch in">
             <UInput
               v-model="correction.requested_punch_in"
               class="w-full"
               type="time"
               size="lg"
             />
-          </UFormField><UFormField :label="t('attendance.correctionModal.punchOutLabel')">
+          </UFormField><UFormField label="Correct punch out">
             <UInput
               v-model="correction.requested_punch_out"
               class="w-full"
@@ -729,15 +729,15 @@ function hasPendingCorrection(recordId: number) {
         </div>
         <UFormField
           class="mt-4"
-          :label="t('common.reason')"
-          :help="t('attendance.correctionModal.reasonHelp')"
+          label="Reason"
+          help="Explain what happened so your approver has enough context."
           required
         >
           <UTextarea
             v-model="correction.reason"
             class="w-full"
             :rows="4"
-            :placeholder="t('attendance.correctionModal.reasonPlaceholder')"
+            placeholder="For example: I forgot to check out after the client meeting."
           />
         </UFormField>
         <UAlert
@@ -745,7 +745,7 @@ function hasPendingCorrection(recordId: number) {
           class="mt-4"
           color="warning"
           variant="soft"
-          :description="t('common.min5Chars')"
+          description="Please add a little more detail."
         />
         <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <UButton
@@ -753,14 +753,14 @@ function hasPendingCorrection(recordId: number) {
             variant="soft"
             @click="correctionRecord = null"
           >
-            {{ t('common.cancel') }}
+            Cancel
           </UButton><UButton
             icon="i-lucide-send"
             :loading="correctionLoading"
             :disabled="correctionLoading || correction.reason.trim().length < 5"
             @click="submitCorrection"
           >
-            {{ t('common.submitRequest') }}
+            Submit request
           </UButton>
         </div>
       </template>
@@ -778,11 +778,11 @@ function hasPendingCorrection(recordId: number) {
       class="mt-6"
     >
       <h3 class="font-semibold">
-        {{ t('attendance.correctionRequestsHeading') }}
+        Correction requests
       </h3>
       <UEmpty
         v-if="!attendanceData.corrections.items.length"
-        :title="t('attendance.noCorrectionsTitle')"
+        title="No correction requests"
       />
       <article
         v-for="item in attendanceData.corrections.items"
@@ -797,7 +797,7 @@ function hasPendingCorrection(recordId: number) {
         <div class="flex shrink-0 items-center gap-2">
           <StatusBadge
             :status="item.status"
-            :tooltip="item.rejection_reason || (item.requested_at ? t('attendance.requestedAtTooltip', { date: item.requested_at.slice(0, 10) }) : undefined)"
+            :tooltip="item.rejection_reason || (item.requested_at ? `Requested: ${item.requested_at.slice(0, 10)}` : undefined)"
           />
         </div>
       </article>

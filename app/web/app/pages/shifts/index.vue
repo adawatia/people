@@ -3,8 +3,7 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { Shift, ShiftAssignment } from '#shared/types/workforce'
 
-const { t } = useI18n()
-useSeoMeta({ title: () => t('nav.shifts') })
+useSeoMeta({ title: 'Shifts' })
 const api = useHrmsApi()
 const auth = useAuth()
 const workspace = useWorkspace()
@@ -37,10 +36,10 @@ const retainedData = useRetainedData(rawData)
 const data = computed(() => retainedData.value?.tab === tab.value ? retainedData.value : null)
 const time = (value: string) => value?.slice(0, 5) || '—'
 const scopeDescription = computed(() => workspace.current.value === 'MY'
-  ? t('shifts.selfSubtitle')
+  ? 'Review only your assigned shift and schedule history synchronized from ERP.'
   : workspace.current.value === 'TEAM'
-    ? t('shifts.teamSubtitle')
-    : t('shifts.hrSubtitle'))
+    ? 'Review shift assignments for employees in your department.'
+    : 'Review shift assignments for employees in your authorized HR scope.')
 </script>
 
 <template>
@@ -53,7 +52,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold sm:text-3xl">
-          {{ t('nav.shifts') }}
+          Shifts
         </h1><p class="mt-2 text-sm text-muted">
           {{ scopeDescription }}
         </p>
@@ -61,11 +60,11 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
     </div><div
       data-page-tabs
       role="tablist"
-      :aria-label="t('shifts.tabsAria')"
+      aria-label="Shift management sections"
       class="mt-7 flex gap-2 border-b border-[var(--people-border)]"
     >
       <button
-        v-for="item in [{ key: 'definitions', label: t('shifts.definitionsTab'), icon: 'i-lucide-clock-3' }, { key: 'assignments', label: t('shifts.assignmentsTab'), icon: 'i-lucide-calendar-range' }]"
+        v-for="item in [{ key: 'definitions', label: 'Shift definitions', icon: 'i-lucide-clock-3' }, { key: 'assignments', label: 'Assignments', icon: 'i-lucide-calendar-range' }]"
         :key="item.key"
         class="flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold"
         :class="tab === item.key ? 'border-primary text-primary' : 'border-transparent text-muted'"
@@ -82,8 +81,8 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-by="definitionList.sortBy.value"
       v-model:sort-order="definitionList.sortOrder.value"
       :active="definitionList.active.value"
-      :sorts="[{ label: t('reports.sorts.name'), value: 'name' }, { label: t('shifts.codeSort'), value: 'code' }, { label: t('shifts.startTimeSort'), value: 'start_time' }]"
-      :search-placeholder="t('shifts.searchDefinitions')"
+      :sorts="[{ label: 'Name', value: 'name' }, { label: 'Code', value: 'code' }, { label: 'Start time', value: 'start_time' }]"
+      search-placeholder="Search shift definitions"
       @clear="definitionList.clear"
     />
     <ListControls
@@ -92,8 +91,8 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-by="assignmentList.sortBy.value"
       v-model:sort-order="assignmentList.sortOrder.value"
       :active="assignmentList.active.value"
-      :sorts="[{ label: t('shifts.effectiveDateSort'), value: 'effective_from' }, { label: t('common.status'), value: 'status' }]"
-      :search-placeholder="t('reports.searchPlaceholder')"
+      :sorts="[{ label: 'Effective date', value: 'effective_from' }, { label: 'Status', value: 'status' }]"
+      search-placeholder="Search employee name or code"
       @clear="assignmentList.clear"
     />
     <UAlert
@@ -102,9 +101,9 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('shifts.loadErrorDesc')"
-      :actions="[{ label: t('shifts.refreshShifts'), onClick: () => refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh shift details right now. Please try again in a moment."
+      :actions="[{ label: 'Refresh shifts', onClick: () => refresh() }]"
     /><div
       v-if="pending && !data"
       class="mt-5 grid gap-4 md:grid-cols-2"
@@ -128,12 +127,12 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
             :color="item.is_active ? 'success' : 'neutral'"
             variant="soft"
           >
-            {{ item.is_active ? t('workflow.status.ACTIVE') : t('workflow.status.INACTIVE') }}
+            {{ item.is_active ? 'Active' : 'Inactive' }}
           </UBadge>
         </div><h3 class="mt-5 text-lg font-semibold">
           {{ item.name }}
         </h3><p class="mt-1 text-sm text-muted">
-          {{ item.code || t('common.noCode') }}
+          {{ item.code || 'No code' }}
         </p><p class="mt-5 text-2xl font-semibold tabular-nums">
           {{ time(item.start_time) }} – {{ time(item.end_time) }}
         </p><div class="mt-3 flex flex-wrap gap-2">
@@ -141,19 +140,19 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
             color="neutral"
             variant="soft"
           >
-            {{ t('shifts.breakMinutes', { count: item.break_minutes }) }}
+            {{ item.break_minutes }}m break
           </UBadge><UBadge
             v-if="item.is_cross_midnight"
             color="info"
             variant="soft"
           >
-            {{ t('shifts.nightShift') }}
+            Night shift
           </UBadge><UBadge
             v-if="item.enable_auto_attendance"
             color="primary"
             variant="soft"
           >
-            {{ t('shifts.autoAttendance') }}
+            Auto attendance
           </UBadge>
         </div>
       </article>
@@ -163,8 +162,8 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
     >
       <ListEmptyState
         v-if="!pending && !error && !data?.assignments.length"
-        :title="t('shifts.noAssignmentsTitle')"
-        :description="t('shifts.noAssignmentsDesc')"
+        title="No shift assignments found"
+        description="Assigned schedules appear here after they are synchronized from ERP."
         :filtered="assignmentList.active.value"
         @reset="assignmentList.clear"
       /><div
@@ -178,29 +177,29 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
         >
           <div>
             <p class="font-semibold">
-              {{ item.employee_name || t('common.employeeFallback', { id: item.employee_id }) }}
+              {{ item.employee_name || `Employee #${item.employee_id}` }}
             </p><p class="mt-1 text-xs text-muted">
               {{ item.employee_code }}
             </p>
           </div><div>
             <p class="font-medium">
-              {{ item.shift_name || t('shifts.shiftFallback', { id: item.shift_id }) }}
+              {{ item.shift_name || `Shift #${item.shift_id}` }}
             </p><p class="mt-1 text-xs text-muted">
-              {{ t('shifts.fromDate', { date: item.effective_from }) }}<span v-if="item.effective_to"> {{ t('shifts.toDate', { date: item.effective_to }) }}</span>
+              From {{ item.effective_from }}<span v-if="item.effective_to"> to {{ item.effective_to }}</span>
             </p>
           </div><UBadge
             :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
             variant="soft"
           >
-            {{ item.status === 'ACTIVE' || item.status === 'INACTIVE' ? t(`workflow.status.${item.status}`) : item.status }}
+            {{ item.status }}
           </UBadge>
         </article>
       </div>
     </section>
     <ListEmptyState
       v-if="tab === 'definitions' && !pending && !error && !data?.shifts.length"
-      :title="t('shifts.noDefinitionsTitle')"
-      :description="t('shifts.noDefinitionsDesc')"
+      title="No shift definitions available"
+      description="Active shift definitions appear here after they are synchronized from ERP."
     />
     <ListPagination
       v-if="data && tab === 'definitions'"

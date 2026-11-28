@@ -3,9 +3,8 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { LeaveApplication, LeaveBalance, LeaveType } from '#shared/types/leave'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.leave') })
-const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
@@ -14,7 +13,7 @@ const toast = useToast()
 function copyLeaveId(id: number) {
   if (import.meta.client) {
     navigator.clipboard?.writeText(String(id))
-    toast.add({ title: t('common.copiedRequest', { id }), color: 'success' })
+    toast.add({ title: `Copied request #${id}`, color: 'success' })
   }
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
@@ -90,7 +89,7 @@ function formatDate(value?: string | null) {
   if (!value) return '—'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 
 async function submitApplication() {
@@ -111,11 +110,11 @@ async function submitApplication() {
       }
     })
     applyOpen.value = false
-    toast.add({ title: t('leaves.toasts.submittedTitle'), description: t('leaves.toasts.submittedDesc'), color: 'success', icon: 'i-lucide-circle-check' })
+    toast.add({ title: 'Leave request submitted', description: 'You can track its status here.', color: 'success', icon: 'i-lucide-circle-check' })
     await refresh()
   } catch (submitError) {
     const candidate = submitError as { data?: { statusMessage?: string } }
-    toast.add({ title: t('leaves.toasts.submitErrorTitle'), description: candidate.data?.statusMessage || t('leaves.toasts.submitErrorDesc'), color: 'error' })
+    toast.add({ title: 'Could not submit leave', description: candidate.data?.statusMessage || 'Check the selected dates and your balance.', color: 'error' })
   } finally {
     submitting.value = false
   }
@@ -140,8 +139,8 @@ async function confirmCancellation() {
   try {
     await api.request(`leaves/${application.id}/cancel`, { method: 'PATCH', body })
     toast.add({
-      title: leaveHasStarted ? t('leaves.toasts.earlyReturnSubmitted') : t('leaves.toasts.cancelled'),
-      description: leaveHasStarted ? t('leaves.toasts.earlyReturnDesc') : undefined,
+      title: leaveHasStarted ? 'Early-return request submitted' : 'Leave request cancelled',
+      description: leaveHasStarted ? 'Your approver must confirm the unused leave days.' : undefined,
       color: 'neutral',
       icon: leaveHasStarted ? 'i-lucide-clock-3' : 'i-lucide-ban'
     })
@@ -149,7 +148,7 @@ async function confirmCancellation() {
     await refresh()
   } catch (cancelError) {
     const candidate = cancelError as { data?: { statusMessage?: string } }
-    toast.add({ title: t('leaves.toasts.cancelErrorTitle'), description: candidate.data?.statusMessage || t('common.tryAgainMoment'), color: 'error' })
+    toast.add({ title: 'Could not cancel request', description: candidate.data?.statusMessage || 'Please try again.', color: 'error' })
   } finally {
     cancellingId.value = null
   }
@@ -166,9 +165,9 @@ async function confirmCancellation() {
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {{ managementMode ? t('leaves.managementTitle') : t('nav.leave') }}
+          {{ managementMode ? 'Leave requests' : 'Leave' }}
         </h1><p class="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          {{ managementMode ? t('leaves.managementSubtitle') : t('leaves.selfSubtitle') }}
+          {{ managementMode ? 'Review leave requests visible within your assigned scope.' : 'See your available balance, request time off, and follow every approval.' }}
         </p>
       </div>
       <UButton
@@ -178,7 +177,7 @@ async function confirmCancellation() {
         :disabled="!employeeId || !data?.types.length"
         @click="openApplication"
       >
-        {{ t('leaves.requestLeave') }}
+        Request leave
       </UButton>
     </div>
 
@@ -188,8 +187,8 @@ async function confirmCancellation() {
       color="warning"
       variant="soft"
       icon="i-lucide-user-round-x"
-      :title="t('common.noLinkedEmployeeTitle')"
-      :description="t('leaves.noLinkedEmployeeDesc')"
+      title="No employee profile is linked"
+      description="Ask your HR365° administrator to link this account before requesting leave."
     />
     <UAlert
       v-if="error"
@@ -197,9 +196,9 @@ async function confirmCancellation() {
       color="warning"
       variant="soft"
       icon="i-lucide-circle-alert"
-      :title="t('common.updatesLoadErrorTitle')"
-      :description="t('leaves.loadErrorDesc')"
-      :actions="[{ label: t('leaves.refreshBoard'), onClick: () => refresh() }]"
+      title="Updates could not be loaded"
+      description="We couldn’t refresh your leave details just now. Your requests are safe — please try again in a moment."
+      :actions="[{ label: 'Refresh leave board', onClick: () => refresh() }]"
     />
 
     <template v-if="employeeId && !managementMode">
@@ -207,9 +206,9 @@ async function confirmCancellation() {
         <div class="mb-4 flex items-center justify-between">
           <div>
             <h3 class="font-semibold">
-              {{ t('leaves.balancesHeading') }}
+              Your balances
             </h3><p class="mt-1 text-sm text-muted">
-              {{ t('leaves.balancesSubtitle') }}
+              Available days in the current leave period
             </p>
           </div>
         </div>
@@ -248,7 +247,7 @@ async function confirmCancellation() {
               /></span>
             </div>
             <div class="mt-5 flex items-end gap-2">
-              <span class="text-3xl font-semibold tabular-nums">{{ displayAvailable(balance) }}</span><span class="pb-1 text-sm text-muted">{{ t('leaves.daysAvailable') }}</span>
+              <span class="text-3xl font-semibold tabular-nums">{{ displayAvailable(balance) }}</span><span class="pb-1 text-sm text-muted">days available</span>
             </div>
             <div class="mt-4 h-2 overflow-hidden rounded-full bg-muted/10">
               <div
@@ -257,7 +256,7 @@ async function confirmCancellation() {
               />
             </div>
             <div class="mt-3 flex justify-between text-xs text-muted">
-              <span>{{ t('leaves.balanceUsed', { count: balance.used }) }}</span><span>{{ t('leaves.balancePending', { count: displayPending(balance) }) }}</span><span>{{ t('leaves.balanceAllocated', { count: balance.allocated }) }}</span>
+              <span>{{ balance.used }} used</span><span>{{ displayPending(balance) }} pending</span><span>{{ balance.allocated }} allocated</span>
             </div>
             <p
               v-if="balanceIsSyncing(balance)"
@@ -267,7 +266,7 @@ async function confirmCancellation() {
                 name="i-lucide-refresh-cw"
                 class="size-3.5"
               />
-              {{ t('leaves.syncingWithErp') }}
+              Official balance is syncing with ERP
             </p>
           </article>
         </div>
@@ -284,10 +283,10 @@ async function confirmCancellation() {
             />
           </span>
           <h4 class="mt-4 font-semibold">
-            {{ t('leaves.balancesPendingTitle') }}
+            Your leave balance is on its way
           </h4>
           <p class="mt-1 max-w-md text-sm leading-6 text-muted">
-            {{ t('leaves.balancesPendingDesc') }}
+            We’re waiting for this year’s balance from your HR365° system. Once it arrives, it will appear here automatically.
           </p>
         </div>
       </section>
@@ -296,9 +295,9 @@ async function confirmCancellation() {
         <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
-              {{ t('leaves.historyHeading') }}
+              Leave history
             </h3><p class="mt-1 text-sm text-muted">
-              {{ t('leaves.historySubtitle') }}
+              Your recent requests and decisions
             </p>
           </div>
         </div>
@@ -308,8 +307,8 @@ async function confirmCancellation() {
           v-model:sort-by="list.sortBy.value"
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
-          :sorts="[{ label: t('common.submitted'), value: 'applied_at' }, { label: t('common.status'), value: 'status' }]"
-          :search-placeholder="t('leaves.searchPlaceholder')"
+          :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+          search-placeholder="Search leave requests"
           @clear="list.clear"
         >
           <template #quick>
@@ -322,7 +321,7 @@ async function confirmCancellation() {
               :aria-pressed="filter === option"
               @click="filter = option"
             >
-              {{ option === 'ALL' ? t('common.allStatuses') : t(`workflow.status.${option}`) }}
+              {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
             </UButton>
           </template>
         </ListControls>
@@ -330,23 +329,23 @@ async function confirmCancellation() {
         <div
           class="hidden overflow-x-auto md:block"
           tabindex="0"
-          :aria-label="t('leaves.tableAria')"
+          aria-label="Scrollable comparison table"
         >
           <table class="w-full min-w-[760px] text-left text-sm">
             <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th class="px-6 py-3 font-semibold">
-                  {{ t('reports.columns.leaveType') }}
+                  Leave type
                 </th><th class="px-4 py-3 font-semibold">
-                  {{ t('common.dates') }}
+                  Dates
                 </th><th class="px-4 py-3 font-semibold">
-                  {{ t('reports.daysUnit') }}
+                  Days
                 </th><th class="px-4 py-3 font-semibold">
-                  {{ t('common.status') }}
+                  Status
                 </th><th class="px-4 py-3 font-semibold">
-                  {{ t('common.reason') }}
+                  Reason
                 </th><th class="px-6 py-3 text-right font-semibold">
-                  {{ t('common.action') }}
+                  Action
                 </th>
               </tr>
             </thead><tbody class="divide-y divide-[var(--people-border)]">
@@ -355,7 +354,7 @@ async function confirmCancellation() {
                 :key="application.id"
               >
                 <td class="px-6 py-4 font-semibold">
-                  {{ application.leave_type_name || t('leaves.leaveFallback', { id: application.leave_type_id }) }}
+                  {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}
                 </td><td class="px-4 py-4 tabular-nums">
                   {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span>
                 </td><td class="px-4 py-4 tabular-nums">
@@ -378,13 +377,13 @@ async function confirmCancellation() {
                     :items="[
                       ...(application.status === 'PENDING' || (application.status === 'APPROVED' && application.to_date >= today)
                         ? [[{
-                          label: application.status === 'APPROVED' && application.from_date <= today ? t('leaves.requestEarlyReturn') : t('common.cancelRequest'),
+                          label: application.status === 'APPROVED' && application.from_date <= today ? 'Request early return' : 'Cancel request',
                           icon: 'i-lucide-undo-2',
                           disabled: cancellingId === application.id,
                           onSelect: () => cancelApplication(application)
                         }]]
                         : []),
-                      [{ label: t('common.copyId', { id: application.id }), icon: 'i-lucide-copy', onSelect: () => copyLeaveId(application.id) }]
+                      [{ label: `Copy ID #${application.id}`, icon: 'i-lucide-copy', onSelect: () => copyLeaveId(application.id) }]
                     ]"
                     :content="{ align: 'end' }"
                   >
@@ -413,12 +412,12 @@ async function confirmCancellation() {
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="font-semibold">
-                  {{ application.leave_type_name || t('leaves.leaveFallback', { id: application.leave_type_id }) }}
+                  {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}
                 </p><p class="mt-1 text-xs text-muted">
-                  {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} {{ t('reports.daysUnit') }}
+                  {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} day{{ application.days_count === 1 ? '' : 's' }}
                 </p>
               </div><UBadge
-                :label="t(`workflow.status.${application.status}`)"
+                :label="application.status.charAt(0) + application.status.slice(1).toLowerCase()"
                 :color="statusConfig(application.status).color"
                 variant="soft"
               />
@@ -441,7 +440,7 @@ async function confirmCancellation() {
               :loading="cancellingId === application.id"
               @click="cancelApplication(application)"
             >
-              {{ application.status === 'APPROVED' && application.from_date <= today ? t('leaves.requestEarlyReturn') : t('common.cancelRequest') }}
+              {{ application.status === 'APPROVED' && application.from_date <= today ? 'Request early return' : 'Cancel request' }}
             </UButton>
           </article>
         </div>
@@ -454,21 +453,21 @@ async function confirmCancellation() {
             name="i-lucide-sparkles"
             class="mx-auto size-9 text-primary"
           /><p class="mt-3 text-sm font-semibold">
-            {{ t('leaves.emptyTitle') }}
+            No leave plans yet
           </p><p class="mx-auto mt-1 max-w-sm text-xs leading-5 text-muted">
-            {{ t('leaves.emptyDesc') }}
+            You haven’t applied for any leave. When you need a little time away, your request will show up here.
           </p><UButton
             class="mt-5"
             icon="i-lucide-plus"
             :disabled="!data?.types.length"
             @click="openApplication"
           >
-            {{ t('leaves.requestFirstLeave') }}
+            Request your first leave
           </UButton>
         </div>
         <ListEmptyState
           v-else-if="!pending && !error && !filteredApplications.length"
-          :title="t('leaves.noMatching')"
+          title="No matching leave requests"
           :filtered="list.active.value"
           @reset="list.clear"
         />
@@ -482,10 +481,10 @@ async function confirmCancellation() {
       <div class="flex items-center justify-between border-b border-[var(--people-border)] p-5 sm:px-6">
         <div>
           <h3 class="font-semibold">
-            {{ t('leaves.scopedHeading') }}
+            Scoped leave requests
           </h3>
           <p class="mt-1 text-sm text-muted">
-            {{ t('leaves.scopedSubtitle') }}
+            Employees and requests are limited by your server-assigned scope.
           </p>
         </div>
         <UButton
@@ -494,7 +493,7 @@ async function confirmCancellation() {
           color="neutral"
           variant="soft"
         >
-          {{ t('leaves.openApprovals') }}
+          Open approvals
         </UButton>
       </div>
       <ListControls
@@ -502,8 +501,8 @@ async function confirmCancellation() {
         v-model:sort-by="list.sortBy.value"
         v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
-        :sorts="[{ label: t('common.submitted'), value: 'applied_at' }, { label: t('common.status'), value: 'status' }]"
-        :search-placeholder="t('reports.searchPlaceholder')"
+        :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+        search-placeholder="Search employee name or code"
         @clear="list.clear"
       >
         <template #quick>
@@ -516,7 +515,7 @@ async function confirmCancellation() {
             :aria-pressed="filter === option"
             @click="filter = option"
           >
-            {{ option === 'ALL' ? t('common.allStatuses') : t(`workflow.status.${option}`) }}
+            {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
           </UButton>
         </template>
       </ListControls>
@@ -535,9 +534,9 @@ async function confirmCancellation() {
         class="m-5"
         color="warning"
         variant="soft"
-        :title="t('common.requestsLoadErrorTitle')"
-        :description="t('common.refreshToTryAgain')"
-        :actions="[{ label: t('common.refresh'), onClick: () => refresh() }]"
+        title="Requests could not be loaded"
+        description="Refresh to try again."
+        :actions="[{ label: 'Refresh', onClick: () => refresh() }]"
       />
       <div
         v-if="filteredApplications.length"
@@ -550,14 +549,14 @@ async function confirmCancellation() {
         >
           <div class="min-w-0 flex-1">
             <p class="font-semibold">
-              {{ application.employee_name || t('common.employeeFallback', { id: application.employee_id }) }} <span class="font-normal text-muted">· {{ application.leave_type_name || t('leaves.leaveFallback', { id: application.leave_type_id }) }}</span>
+              {{ application.employee_name || `Employee #${application.employee_id}` }} <span class="font-normal text-muted">· {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}</span>
             </p>
             <p class="mt-1 text-sm text-muted">
-              {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} {{ t('reports.daysUnit') }}
+              {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} day(s)
             </p>
           </div>
           <UBadge
-            :label="t(`workflow.status.${application.status}`)"
+            :label="application.status"
             :color="statusConfig(application.status).color"
             variant="soft"
           />
@@ -568,14 +567,14 @@ async function confirmCancellation() {
             color="neutral"
             variant="soft"
           >
-            {{ t('common.review') }}
+            Review
           </UButton>
         </article>
       </div>
       <ListEmptyState
         v-else-if="!pending && !error"
-        :title="t('common.noRequestsFound')"
-        :description="t('leaves.scopedEmptyDesc')"
+        title="No requests found"
+        description="Leave requests are shown within your assigned scope."
         :filtered="list.active.value"
         @reset="list.clear"
       />
@@ -583,25 +582,25 @@ async function confirmCancellation() {
 
     <UModal
       v-model:open="applyOpen"
-      :title="t('leaves.requestLeave')"
-      :description="t('leaves.modalDescription')"
+      title="Request leave"
+      description="The final day count is calculated by the leave policy."
     >
       <template #body>
         <div class="mt-6 grid gap-5 sm:grid-cols-2">
           <UFormField
             class="sm:col-span-2"
-            :label="t('reports.columns.leaveType')"
+            label="Leave type"
             required
           >
             <RemoteSelect
               v-model="form.leave_type_id"
               endpoint="leaves/types"
-              :label="t('leaves.selectLeaveType')"
+              label="Select leave type"
               :filters="{ is_active: true }"
             />
           </UFormField>
           <UFormField
-            :label="t('common.from')"
+            label="From"
             required
           >
             <UInput
@@ -613,8 +612,8 @@ async function confirmCancellation() {
             />
           </UFormField>
           <UFormField
-            :label="t('common.to')"
-            :error="estimatedDays <= 0 ? t('leaves.invalidDateRange') : undefined"
+            label="To"
+            :error="estimatedDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
             required
           >
             <UInput
@@ -626,39 +625,39 @@ async function confirmCancellation() {
               :disabled="form.half_day"
             />
           </UFormField>
-          <label class="sm:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--people-border)] p-4"><UCheckbox v-model="form.half_day" /><span><span class="block text-sm font-semibold">{{ t('leaves.halfDayLabel') }}</span><span class="mt-1 block text-xs text-muted">{{ t('leaves.halfDayHint') }}</span></span></label>
+          <label class="sm:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--people-border)] p-4"><UCheckbox v-model="form.half_day" /><span><span class="block text-sm font-semibold">Half-day leave</span><span class="mt-1 block text-xs text-muted">The start date will be used as the half-day date.</span></span></label>
           <UFormField
             class="sm:col-span-2"
-            :label="t('common.reason')"
-            :error="form.reason && form.reason.trim().length < 3 ? t('leaves.minReasonChars') : undefined"
+            label="Reason"
+            :error="form.reason && form.reason.trim().length < 3 ? 'Enter at least 3 characters.' : undefined"
             required
           >
             <UTextarea
               v-model="form.reason"
               class="w-full"
               :rows="4"
-              :placeholder="t('leaves.reasonPlaceholder')"
+              placeholder="Give your approver enough context."
             />
           </UFormField>
         </div>
         <div class="mt-5 grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 text-sm sm:grid-cols-3">
           <div>
             <p class="text-xs font-medium text-muted">
-              {{ t('leaves.estimatedRequest') }}
+              Estimated request
             </p><p class="mt-1 font-semibold">
-              {{ estimatedDays }} {{ t('reports.daysUnit') }}
+              {{ estimatedDays }} day{{ estimatedDays === 1 ? '' : 's' }}
             </p>
           </div><div>
             <p class="text-xs font-medium text-muted">
-              {{ t('leaves.availableNow') }}
+              Available now
             </p><p class="mt-1 font-semibold">
-              {{ selectedBalance?.available ?? 0 }} {{ t('reports.daysUnit') }}
+              {{ selectedBalance?.available ?? 0 }} days
             </p>
           </div><div>
             <p class="text-xs font-medium text-muted">
-              {{ t('leaves.afterApproval') }}
+              After approval
             </p><p class="mt-1 font-semibold">
-              {{ Math.max(0, (selectedBalance?.available || 0) - estimatedDays) }} {{ t('reports.daysUnit') }}
+              {{ Math.max(0, (selectedBalance?.available || 0) - estimatedDays) }} days
             </p>
           </div>
         </div>
@@ -668,7 +667,7 @@ async function confirmCancellation() {
           color="warning"
           variant="soft"
           icon="i-lucide-triangle-alert"
-          :description="t('leaves.exceedsBalanceWarning')"
+          description="This estimate exceeds your currently available balance. The server will validate the exact policy-adjusted duration."
         />
         <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
           <UButton
@@ -676,14 +675,14 @@ async function confirmCancellation() {
             variant="soft"
             @click="applyOpen = false"
           >
-            {{ t('common.cancel') }}
+            Cancel
           </UButton><UButton
             icon="i-lucide-send"
             :loading="submitting"
             :disabled="submitting || !formValid"
             @click="submitApplication"
           >
-            {{ t('common.submitRequest') }}
+            Submit request
           </UButton>
         </div>
       </template>
@@ -695,21 +694,21 @@ async function confirmCancellation() {
       :total="data?.applications?.total || 0"
       :total-pages="data?.applications?.total_pages"
       :loading="pending"
-      :label="t('common.requestsLabel')"
+      label="requests"
     />
     <UModal
       :open="!!cancelTarget"
-      :title="t('common.cancelRequest')"
-      :description="t('leaves.cancelModalDesc')"
+      title="Cancel request"
+      description="Confirm cancellation. Approved leave that has started requires an early-return decision from your approver."
       @update:open="value => { if (!value && !cancellingId) cancelTarget = null }"
     >
       <template #body>
         <p class="text-sm text-muted">
-          {{ t('leaves.cancelModalBody') }}
+          This changes the request status and may restore unused leave or remove the work arrangement.
         </p>
         <UFormField
           v-if="cancelTarget?.status === 'APPROVED' && cancelTarget.from_date <= today && today <= cancelTarget.to_date"
-          :label="t('leaves.earlyReturnReasonLabel')"
+          label="Early-return reason"
           required
           class="mt-4"
         >
@@ -726,7 +725,7 @@ async function confirmCancellation() {
           :disabled="!!cancellingId"
           @click="cancelTarget = null"
         >
-          {{ t('common.keepRequest') }}
+          Keep request
         </UButton>
         <UButton
           color="error"
@@ -734,7 +733,7 @@ async function confirmCancellation() {
           :disabled="!!cancellingId || (cancelTarget?.status === 'APPROVED' && cancelTarget.from_date <= today && today <= cancelTarget.to_date) && cancelReason.trim().length < 3"
           @click="confirmCancellation"
         >
-          {{ t('common.confirmCancellation') }}
+          Confirm cancellation
         </UButton>
       </template>
     </UModal>

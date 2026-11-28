@@ -21,14 +21,14 @@ const passwordError = ref('')
 /** Set when HR/ERP issued a temporary password, or login redirected here. */
 const passwordChangeRequired = computed(() => auth.mustChangePassword.value || route.query['change-password'] === '1')
 
-const message = (error: unknown) => (error as { data?: { detail?: string, statusMessage?: string } }).data?.detail || (error as { data?: { statusMessage?: string } }).data?.statusMessage || t('settings.saveErrorFallback')
+const message = (error: unknown) => (error as { data?: { detail?: string, statusMessage?: string } }).data?.detail || (error as { data?: { statusMessage?: string } }).data?.statusMessage || 'Could not save the change.'
 
 async function saveUsername() {
   if (savingUsername.value) return
   usernameError.value = ''
   if (!usernamePassword.value) {
-    usernameError.value = t('settings.username.passwordRequired')
-    toast.add({ title: t('settings.username.passwordRequiredTitle'), description: t('settings.username.passwordRequiredDesc'), color: 'error' })
+    usernameError.value = 'Enter your current password to change your username.'
+    toast.add({ title: 'Enter your current password', description: 'Changing the technical username is a credential change and requires re-verification.', color: 'error' })
     return
   }
   savingUsername.value = true
@@ -39,10 +39,10 @@ async function saveUsername() {
     })
     if (auth.user.value) auth.user.value.username = result.username
     usernamePassword.value = ''
-    toast.add({ title: t('settings.username.updated'), color: 'success' })
+    toast.add({ title: 'Username updated', color: 'success' })
   } catch (error) {
     usernameError.value = message(error)
-    toast.add({ title: t('settings.username.updateError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Username not updated', description: message(error), color: 'error' })
   } finally {
     savingUsername.value = false
   }
@@ -66,7 +66,7 @@ async function savePassword() {
     await navigateTo(redirectTarget)
   } catch (error) {
     passwordError.value = message(error)
-    toast.add({ title: t('settings.password.updateError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Password not updated', description: message(error), color: 'error' })
   } finally {
     savingPassword.value = false
   }
@@ -104,8 +104,8 @@ async function startEnrollment() {
   if (busyMfa.value || busyCodes.value) return
   if (!isDesktop.value) {
     toast.add({
-      title: t('settings.mfa.desktopRequiredTitle'),
-      description: t('settings.mfa.desktopRequiredToastDesc'),
+      title: 'Desktop required',
+      description: 'MFA setup requires a desktop browser to scan the QR code and download your recovery keys.',
       color: 'warning'
     })
     return
@@ -120,7 +120,7 @@ async function startEnrollment() {
     mfaCode.value = ''
   } catch (error) {
     mfaActionError.value = message(error)
-    toast.add({ title: t('settings.mfa.startError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Could not start setup', description: message(error), color: 'error' })
   } finally {
     busyMfa.value = false
   }
@@ -138,10 +138,10 @@ async function regenerateRecoveryCodes() {
     regeneratedCodes.value = result.recovery_codes
     mfaPassword.value = ''
     await loadMfaStatus()
-    toast.add({ title: t('settings.mfa.codesIssued'), description: t('settings.mfa.codesIssuedDesc'), color: 'success' })
+    toast.add({ title: 'New recovery codes issued', description: 'Every previous code no longer works.', color: 'success' })
   } catch (error) {
     mfaActionError.value = message(error)
-    toast.add({ title: t('settings.mfa.codesError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Could not issue new codes', description: message(error), color: 'error' })
   } finally {
     busyCodes.value = false
   }
@@ -160,10 +160,10 @@ async function confirmEnrollment() {
     pendingEnrollment.value = null
     mfaPassword.value = ''
     mfaCode.value = ''
-    toast.add({ title: t('settings.mfa.enabledToast'), description: t('settings.mfa.enabledToastDesc'), color: 'success' })
+    toast.add({ title: 'Two-step verification enabled', description: 'Store your recovery codes: they are shown only while setting up.', color: 'success' })
   } catch (error) {
     mfaActionError.value = message(error)
-    toast.add({ title: t('settings.mfa.codeRejected'), description: message(error), color: 'error' })
+    toast.add({ title: 'Code not accepted', description: message(error), color: 'error' })
   } finally {
     busyMfa.value = false
   }
@@ -177,10 +177,10 @@ async function disableMfa() {
     await api.request('auth/mfa/disable', { method: 'POST', body: { current_password: mfaPassword.value } })
     mfaPassword.value = ''
     await loadMfaStatus()
-    toast.add({ title: t('settings.mfa.disabledToast'), color: 'success' })
+    toast.add({ title: 'Authenticator removed', color: 'success' })
   } catch (error) {
     mfaActionError.value = message(error)
-    toast.add({ title: t('settings.mfa.disableError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Could not remove authenticator', description: message(error), color: 'error' })
   } finally {
     busyMfa.value = false
   }
@@ -210,9 +210,9 @@ async function revokeSession(id: number) {
   try {
     await api.request(`auth/sessions/${id}`, { method: 'DELETE' })
     await loadSessions()
-    toast.add({ title: t('settings.sessions.revoked'), color: 'success' })
+    toast.add({ title: 'Device signed out', color: 'success' })
   } catch (error) {
-    toast.add({ title: t('settings.sessions.revokeError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Could not sign that device out', description: message(error), color: 'error' })
   } finally {
     revokingSession.value = null
   }
@@ -226,14 +226,14 @@ async function revokeAllSessions() {
     auth.clear()
     await navigateTo('/login')
   } catch (error) {
-    toast.add({ title: t('settings.sessions.revokeAllError'), description: message(error), color: 'error' })
+    toast.add({ title: 'Could not sign out everywhere', description: message(error), color: 'error' })
   } finally {
     revokingSession.value = null
   }
 }
 
 const deviceLabel = (session: SessionSummary) => formatDeviceLabel(session.user_agent)
-const shortTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString(locale.value === 'hi' ? 'hi-IN' : 'en-IN') : '—'
+const shortTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : '—'
 
 onMounted(async () => {
   await Promise.all([loadSessions(), loadMfaStatus()])
@@ -250,7 +250,7 @@ onMounted(async () => {
         {{ pageTitle }}
       </h1>
       <p class="mt-2 text-sm text-muted">
-        {{ isTechnicalAdmin ? t('settings.technicalSubtitle') : t('settings.subtitle') }}
+        {{ isTechnicalAdmin ? 'Manage the technical login and the operational controls available to this installation.' : 'Keep your HR365° account secure by updating your own password.' }}
       </p>
     </div>
     <UAlert
@@ -258,16 +258,16 @@ onMounted(async () => {
       color="warning"
       variant="soft"
       icon="i-lucide-key-round"
-      :title="t('settings.tempPasswordTitle')"
-      :description="t('settings.tempPasswordDesc')"
+      title="Set a new password to continue"
+      description="Your account is using a temporary password. Choose your own password below to finish activating it."
     />
     <UAlert
       v-if="isTechnicalAdmin"
       color="info"
       variant="soft"
       icon="i-lucide-shield-check"
-      :title="t('settings.techAccountTitle')"
-      :description="t('settings.techAccountDesc')"
+      title="Technical account"
+      description="This account is separate from employee records. Use it for system setup, integrations, access configuration and operational support."
     />
 
     <section class="people-card overflow-hidden">
@@ -278,10 +278,10 @@ onMounted(async () => {
             class="size-5 text-primary"
           />
           <p class="mt-3 text-sm font-semibold">
-            {{ t('settings.cards.passwordTitle') }}
+            Password
           </p>
           <p class="mt-1 text-xs leading-5 text-muted">
-            {{ t('settings.cards.passwordDesc') }}
+            8+ characters, breach screened, and checked against your personal details.
           </p>
         </div>
         <div class="p-5">
@@ -290,10 +290,10 @@ onMounted(async () => {
             class="size-5 text-primary"
           />
           <p class="mt-3 text-sm font-semibold">
-            {{ mfaStatus?.enabled ? t('settings.cards.mfaOnTitle') : t('settings.cards.mfaOffTitle') }}
+            {{ mfaStatus?.enabled ? 'MFA on every login' : 'MFA not enabled' }}
           </p>
           <p class="mt-1 text-xs leading-5 text-muted">
-            {{ mfaStatus?.enabled ? t('settings.cards.mfaOnDesc') : t('settings.cards.mfaOffDesc') }}
+            {{ mfaStatus?.enabled ? 'A fresh password sign-in also requires your authenticator code.' : 'Turn it on below to protect new sign-ins.' }}
           </p>
         </div>
         <div class="p-5">
@@ -302,10 +302,10 @@ onMounted(async () => {
             class="size-5 text-primary"
           />
           <p class="mt-3 text-sm font-semibold">
-            {{ t('settings.cards.devicesTitle', { count: sessions.length }) }}
+            {{ sessions.length }} signed-in device{{ sessions.length === 1 ? '' : 's' }}
           </p>
           <p class="mt-1 text-xs leading-5 text-muted">
-            {{ t('settings.cards.devicesDesc') }}
+            Review and revoke access you do not recognize.
           </p>
         </div>
       </div>
@@ -340,10 +340,10 @@ onMounted(async () => {
     >
       <div>
         <h2 class="text-lg font-semibold">
-          {{ t('settings.workforceAdmin.title') }}
+          Workforce account administration
         </h2>
         <p class="mt-1 text-sm text-muted">
-          {{ t('settings.workforceAdmin.description') }}
+          Support workforce sign-in accounts without changing ERP-owned employee data.
         </p>
       </div>
       <TechnicalAccountAdministration />
@@ -355,15 +355,15 @@ onMounted(async () => {
     >
       <div>
         <h3 class="font-semibold">
-          {{ t('settings.username.title') }}
+          Username
         </h3><p class="mt-1 text-sm text-muted">
-          {{ t('settings.username.description') }}
+          This is the only identifier used for technical sign-in. Changing it requires your current password.
         </p>
       </div>
       <UFormField
-        :label="t('settings.username.title')"
+        label="Username"
         name="username"
-        :hint="t('settings.username.hint')"
+        hint="3–50 characters; letters, numbers, dots, dashes or underscores"
       >
         <UInput
           v-model="username"
@@ -371,12 +371,12 @@ onMounted(async () => {
           aria-describedby="username-save-error"
           class="w-full max-w-md"
           icon="i-lucide-user-round-cog"
-          :placeholder="t('settings.username.placeholder')"
+          placeholder="Enter username"
           autocomplete="username"
         />
       </UFormField>
       <UFormField
-        :label="t('settings.password.currentLabel')"
+        label="Current password"
         name="username-password"
       >
         <AuthPasswordInput
@@ -387,7 +387,7 @@ onMounted(async () => {
 
           icon="i-lucide-lock-keyhole"
           autocomplete="current-password"
-          :placeholder="t('settings.password.confirmPlaceholder')"
+          placeholder="Confirm with your password"
         />
       </UFormField>
       <p
@@ -404,16 +404,16 @@ onMounted(async () => {
         icon="i-lucide-save"
         @click="saveUsername"
       >
-        {{ t('settings.username.save') }}
+        Save username
       </UButton>
     </section>
 
     <section class="people-card space-y-5 p-5 sm:p-6">
       <div>
         <h3 class="font-semibold">
-          {{ t('settings.password.sectionTitle') }}
+          Password and sign-in
         </h3><p class="mt-1 text-sm text-muted">
-          {{ t('settings.password.sectionDesc') }}
+          Choose a strong password for your own account. Changing it signs out every device and requires a fresh login.
         </p>
       </div>
       <div class="grid gap-5 sm:grid-cols-2">
@@ -421,7 +421,7 @@ onMounted(async () => {
           <label
             for="current-password"
             class="text-sm font-medium"
-          >{{ t('settings.password.currentLabel') }}</label>
+          >Current password</label>
           <AuthPasswordInput
             id="current-password"
             v-model="currentPassword"
@@ -436,7 +436,7 @@ onMounted(async () => {
           <label
             for="new-password"
             class="text-sm font-medium"
-          >{{ t('settings.password.newLabel') }}</label>
+          >New password</label>
           <AuthPasswordInput
             id="new-password"
             v-model="newPassword"
@@ -450,7 +450,7 @@ onMounted(async () => {
             id="new-password-help"
             class="mt-2 text-xs leading-5 text-muted"
           >
-            {{ t('settings.password.helpText') }}
+            At least 8 characters. A passphrase is ideal. Avoid your name, email or username, and passwords known to have appeared in breaches.
           </p>
         </div>
       </div>
@@ -458,7 +458,7 @@ onMounted(async () => {
         color="info"
         variant="soft"
         icon="i-lucide-info"
-        :description="t('settings.password.signOutNotice')"
+        description="Changing your password signs out every device, including this one. You will sign in again with the new password."
       />
       <p
         v-if="passwordError"
@@ -474,17 +474,17 @@ onMounted(async () => {
         icon="i-lucide-key-round"
         @click="savePassword"
       >
-        {{ t('settings.password.changeButton') }}
+        Change password
       </UButton>
     </section>
 
     <section class="people-card space-y-5 p-5 sm:p-6">
       <div>
         <h3 class="font-semibold">
-          {{ t('settings.mfa.sectionTitle') }}
+          Require MFA on every login
         </h3>
         <p class="mt-1 text-sm text-muted">
-          {{ t('settings.mfa.sectionDesc') }}
+          Turn this on to require an authenticator code after every new password sign-in. Existing sessions are not interrupted.
         </p>
       </div>
       <p
@@ -492,19 +492,19 @@ onMounted(async () => {
         role="status"
         class="text-sm text-muted"
       >
-        {{ t('settings.mfa.loading') }}
+        Loading verification status…
       </p>
       <UAlert
         v-if="mfaStatusError"
         color="error"
-        :title="t('settings.mfa.statusLoadError')"
+        title="Verification status could not be loaded"
         :description="mfaStatusError"
-        :actions="[{ label: t('common.retry'), onClick: loadMfaStatus }]"
+        :actions="[{ label: 'Retry', onClick: loadMfaStatus }]"
       />
       <UAlert
         v-if="mfaActionError"
         color="error"
-        :title="t('settings.mfa.actionErrorTitle')"
+        title="Verification change could not be completed"
         :description="mfaActionError"
         role="alert"
       />
@@ -514,13 +514,13 @@ onMounted(async () => {
         variant="soft"
         :icon="mfaStatus?.enabled ? 'i-lucide-shield-check' : 'i-lucide-triangle-alert'"
         :title="mfaStatus?.replacement_pending
-          ? t('settings.mfa.statusReplacement')
-          : (mfaStatus?.enabled ? t('settings.mfa.statusEnabled') : t('settings.mfa.statusNotSetUp'))"
+          ? 'Replacement awaiting confirmation'
+          : (mfaStatus?.enabled ? 'Enabled' : 'Not set up')"
         :description="mfaStatus?.replacement_pending
-          ? t('settings.mfa.replacementDesc', { count: mfaStatus.recovery_codes_remaining })
+          ? `Your current authenticator is still required and still works · ${mfaStatus.recovery_codes_remaining} recovery codes left`
           : (mfaStatus?.enabled
-            ? t('settings.mfa.enabledDesc', { time: shortTime(mfaStatus.enrolled_at), count: mfaStatus.recovery_codes_remaining })
-            : t('settings.mfa.disabledDesc'))"
+            ? `Enabled for every new login · enrolled ${shortTime(mfaStatus.enrolled_at)} · ${mfaStatus.recovery_codes_remaining} recovery codes left`
+            : 'Anyone with the password alone can currently sign in to this account.')"
       />
 
       <template v-if="pendingEnrollment">
@@ -529,16 +529,16 @@ onMounted(async () => {
           color="info"
           variant="soft"
           icon="i-lucide-info"
-          :title="t('settings.mfa.currentWorksTitle')"
-          :description="t('settings.mfa.currentWorksDesc')"
+          title="Your current authenticator still works"
+          description="It keeps signing you in, and your existing recovery codes stay valid, until you confirm the new one below."
         />
         <UAlert
           v-if="!isDesktop"
           color="warning"
           variant="soft"
           icon="i-lucide-monitor"
-          :title="t('auth.mfa.desktopRequiredTitle')"
-          :description="t('settings.mfa.desktopRequiredLong')"
+          title="Desktop required for setup"
+          description="Authenticator setup must be completed on a desktop browser so you can scan the QR code with your mobile authenticator app. Please open Settings on your desktop to complete setup."
         />
         <div class="space-y-3 rounded-xl border border-[var(--people-border)] p-4">
           <MfaQrCode
@@ -548,7 +548,7 @@ onMounted(async () => {
           <MfaRecoveryCodes :codes="pendingEnrollment.recovery_codes" />
         </div>
         <UFormField
-          :label="t('settings.mfa.codeFromApp')"
+          label="Code from the app"
           name="mfa-code"
           required
         >
@@ -567,14 +567,14 @@ onMounted(async () => {
             icon="i-lucide-check"
             @click="confirmEnrollment"
           >
-            {{ t('settings.mfa.confirmEnable') }}
+            Confirm and enable
           </UButton>
           <UButton
             variant="ghost"
             :disabled="busyMfa"
             @click="pendingEnrollment = null"
           >
-            {{ t('common.cancel') }}
+            Cancel
           </UButton>
         </div>
       </template>
@@ -585,11 +585,11 @@ onMounted(async () => {
           color="neutral"
           variant="soft"
           icon="i-lucide-monitor"
-          :title="t('settings.mfa.desktopRequiredSetup')"
-          :description="t('settings.mfa.desktopRequiredSetupDesc')"
+          title="Desktop required to set up MFA"
+          description="Setting up or replacing an authenticator requires a desktop computer so you can scan the QR code and safely store your recovery keys."
         />
         <UFormField
-          :label="t('settings.password.currentLabel')"
+          label="Current password"
           name="mfa-password"
           required
         >
@@ -599,7 +599,7 @@ onMounted(async () => {
 
             icon="i-lucide-lock-keyhole"
             autocomplete="current-password"
-            :placeholder="t('settings.password.confirmPlaceholder')"
+            placeholder="Confirm with your password"
           />
         </UFormField>
         <div class="flex flex-wrap gap-3">
@@ -609,7 +609,7 @@ onMounted(async () => {
             icon="i-lucide-shield-plus"
             @click="startEnrollment"
           >
-            {{ mfaStatus?.enabled ? t('settings.mfa.replaceAuth') : t('settings.mfa.enableMfa') }}
+            {{ mfaStatus?.enabled ? 'Replace authenticator' : 'Enable MFA for every login' }}
           </UButton>
           <UButton
             v-if="mfaStatus?.enabled"
@@ -619,7 +619,7 @@ onMounted(async () => {
             icon="i-lucide-key-round"
             @click="regenerateRecoveryCodes"
           >
-            {{ t('settings.mfa.issueCodes') }}
+            Issue new recovery codes
           </UButton>
           <UButton
             v-if="mfaStatus?.enabled"
@@ -630,7 +630,7 @@ onMounted(async () => {
             icon="i-lucide-shield-off"
             @click="disableMfa"
           >
-            {{ t('settings.mfa.turnOff') }}
+            Turn off MFA
           </UButton>
         </div>
 
@@ -640,8 +640,8 @@ onMounted(async () => {
         >
           <MfaRecoveryCodes
             :codes="regeneratedCodes"
-            :title="t('settings.mfa.newCodesTitle')"
-            :description="t('settings.mfa.newCodesDesc')"
+            title="New recovery codes (shown once)"
+            description="Save these now. Your previous codes no longer work. Each one signs you in once if you lose your device."
             dismissable
             @dismiss="regeneratedCodes = []"
           />
@@ -653,10 +653,10 @@ onMounted(async () => {
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 class="font-semibold">
-            {{ t('settings.sessions.title') }}
+            Signed-in devices
           </h3>
           <p class="mt-1 text-sm text-muted">
-            {{ t('settings.sessions.description') }}
+            Sessions currently able to act as you. Revoke anything you do not recognise.
           </p>
         </div>
         <UButton
@@ -669,7 +669,7 @@ onMounted(async () => {
           :disabled="revokingSession !== null || loadingSessions"
           @click="revokeAllSessions"
         >
-          {{ t('settings.sessions.signOutEverywhere') }}
+          Sign out everywhere
         </UButton>
       </div>
       <p
@@ -677,14 +677,14 @@ onMounted(async () => {
         role="status"
         class="text-sm text-muted"
       >
-        {{ t('settings.sessions.loading') }}
+        Loading signed-in devices…
       </p>
       <UAlert
         v-if="sessionsError"
         color="error"
-        :title="t('settings.sessions.loadError')"
+        title="Devices could not be loaded"
         :description="sessionsError"
-        :actions="[{ label: t('common.retry'), onClick: loadSessions }]"
+        :actions="[{ label: 'Retry', onClick: loadSessions }]"
       />
       <ul class="divide-y divide-[var(--people-border)]">
         <li
@@ -701,11 +701,11 @@ onMounted(async () => {
                 variant="soft"
                 class="ml-2"
               >
-                {{ t('settings.sessions.thisDevice') }}
+                This device
               </UBadge>
             </p>
             <p class="mt-1 text-xs text-muted">
-              {{ t('settings.sessions.lastUsed', { time: shortTime(device.last_used_at || device.created_at), ip: device.ip_address || t('settings.sessions.unknownAddress') }) }}
+              Last used {{ shortTime(device.last_used_at || device.created_at) }} · {{ device.ip_address || 'unknown address' }}
             </p>
           </div>
           <UButton
@@ -717,14 +717,14 @@ onMounted(async () => {
             :disabled="revokingSession !== null || loadingSessions"
             @click="revokeSession(device.id)"
           >
-            {{ t('settings.sessions.revoke') }}
+            Revoke
           </UButton>
         </li>
         <li
           v-if="!loadingSessions && !sessionsError && !sessions.length"
           class="py-3 text-sm text-muted"
         >
-          {{ t('settings.sessions.noSessions') }}
+          No active sessions found.
         </li>
       </ul>
     </section>
