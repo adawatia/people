@@ -672,440 +672,44 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
       </div>
 
       <!-- TAB 1: Approval Rules Matrix -->
-      <div
+      <WorkflowsRulesMatrix
         v-if="studioTab === 'rules'"
-        class="space-y-4"
-      >
-        <UAlert
-          color="info"
-          variant="soft"
-          icon="i-lucide-refresh-cw"
-          :title="t('workflows.erpBannerTitle')"
-          :description="t('workflows.erpBannerDescription')"
-        />
-
-        <section class="people-card space-y-4 p-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-base font-semibold">
-                {{ t('workflows.rulesHeading') }}
-              </h2>
-              <p class="mt-0.5 text-xs text-muted">
-                {{ t('workflows.rulesSubtitle') }}
-              </p>
-            </div>
-            <UButton
-              size="sm"
-              variant="soft"
-              icon="i-lucide-workflow"
-              @click="studioTab = 'builder'"
-            >
-              {{ t('workflows.tabs.builder') }}
-            </UButton>
-          </div>
-
-          <div
-            v-if="pendingAssignments && !assignments"
-            class="space-y-2.5"
-          >
-            <USkeleton
-              v-for="n in 3"
-              :key="n"
-              class="h-20 rounded-xl"
-            />
-          </div>
-
-          <UAlert
-            v-else-if="assignmentsError"
-            color="error"
-            variant="soft"
-            icon="i-lucide-circle-alert"
-            :title="t('workflows.loadError')"
-          />
-
-          <div
-            v-else-if="rulesForWorkflow.length === 0"
-            class="rounded-xl border border-dashed border-[var(--people-border)] p-6 text-center"
-          >
-            <UIcon
-              name="i-lucide-git-fork"
-              class="mx-auto size-7 text-muted"
-            />
-            <p class="mt-2 text-sm font-semibold">
-              {{ t('workflows.noRulesTitle') }}
-            </p>
-            <p class="mx-auto mt-1 max-w-md text-xs text-muted">
-              {{ t('workflows.noRulesDescription') }}
-            </p>
-            <div class="mt-4 flex flex-wrap justify-center gap-2">
-              <UButton
-                size="sm"
-                icon="i-lucide-git-branch-plus"
-                @click="openAssignModal()"
-              >
-                {{ t('workflows.assignFlow') }}
-              </UButton>
-              <UButton
-                size="sm"
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-plus"
-                @click="studioTab = 'builder'"
-              >
-                {{ t('workflows.createHeading') }}
-              </UButton>
-            </div>
-          </div>
-
-          <div
-            v-else
-            class="grid gap-3 md:grid-cols-2"
-          >
-            <article
-              v-for="rule in rulesForWorkflow"
-              :key="rule.id"
-              class="flex flex-col justify-between gap-3 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-4 transition hover:border-primary/40"
-            >
-              <div class="flex items-start justify-between gap-3">
-                <div class="space-y-1.5">
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <UBadge
-                      :label="rule.scope_name || t(`workflows.scopes.${rule.scope_type}`)"
-                      :color="scopeBadgeColor(rule.scope_type)"
-                      variant="soft"
-                      size="xs"
-                    />
-                    <UBadge
-                      :label="t(`workflows.roles.${rule.requester_role}`)"
-                      color="neutral"
-                      variant="outline"
-                      size="xs"
-                    />
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-semibold">
-                      {{ rule.flow_name }}
-                    </h3>
-                    <span class="text-xs text-muted">v{{ rule.flow_version }}</span>
-                  </div>
-                </div>
-                <UDropdownMenu
-                  :items="ruleMenu(rule)"
-                  :content="{ align: 'end' }"
-                >
-                  <UTooltip :text="t('workflow.actions.moreOptions')">
-                    <UButton
-                      icon="i-lucide-ellipsis-vertical"
-                      color="neutral"
-                      variant="ghost"
-                      size="xs"
-                      :aria-label="t('workflow.actions.moreOptions')"
-                    />
-                  </UTooltip>
-                </UDropdownMenu>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                <template
-                  v-for="(step, idx) in rule.flow_steps"
-                  :key="step.id || idx"
-                >
-                  <span class="inline-flex items-center gap-1 rounded-md border border-[var(--people-border)] bg-[var(--people-surface)] px-2 py-0.5 text-xs">
-                    <span class="font-semibold text-primary">{{ idx + 1 }}.</span>
-                    <span>{{ step.label || t(`workflow.approverTypes.${step.approver_type}`) }}</span>
-                  </span>
-                  <UIcon
-                    v-if="idx < rule.flow_steps.length - 1"
-                    name="i-lucide-chevron-right"
-                    class="size-3.5 text-muted"
-                  />
-                </template>
-              </div>
-            </article>
-          </div>
-        </section>
-      </div>
+        :rules="rulesForWorkflow"
+        :pending="pendingAssignments"
+        :has-assignments="Boolean(assignments)"
+        :error="assignmentsError"
+        :rule-menu="ruleMenu"
+        :scope-badge-color="scopeBadgeColor"
+        @open-builder="studioTab = 'builder'"
+        @open-assign="openAssignModal()"
+      />
 
       <!-- TAB 2: Interactive Flow Builder & Live Simulator -->
       <div
         v-else
         class="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
       >
-        <section class="people-card space-y-4 p-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 class="text-base font-semibold">
-                {{ editingFlowId ? t('workflows.editHeading') : t('workflows.createHeading') }}
-              </h2>
-              <p class="mt-0.5 text-xs text-muted">
-                {{ editingFlowId ? t('workflows.editTemplateHint') : t('workflows.builderHint') }}
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-1.5">
-              <UTooltip
-                v-for="preset in presets"
-                :key="preset.key"
-                :text="t('workflows.applyPresetTooltip')"
-              >
-                <UButton
-                  size="xs"
-                  color="neutral"
-                  variant="soft"
-                  icon="i-lucide-sparkles"
-                  @click="applyPreset(preset)"
-                >
-                  {{ preset.label }}
-                </UButton>
-              </UTooltip>
-            </div>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-2">
-            <UFormField
-              :label="t('workflows.fields.name')"
-              required
-            >
-              <UInput
-                v-model="form.name"
-                :placeholder="t('workflows.fields.namePlaceholder')"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField :label="t('workflows.fields.description')">
-              <UInput
-                v-model="form.description"
-                :placeholder="t('workflows.fields.descriptionPlaceholder')"
-                class="w-full"
-              />
-            </UFormField>
-
-            <label
-              v-if="!editingFlowId"
-              class="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--people-border)] p-3 sm:col-span-2"
-            >
-              <UCheckbox v-model="form.template_only" />
-              <span class="text-xs font-medium text-muted">
-                {{ t('workflows.saveAsTemplateOnly') }}
-              </span>
-            </label>
-
-            <template v-if="!editingFlowId && !form.template_only">
-              <UFormField :label="t('workflows.fields.scope')">
-                <USelect
-                  v-model="form.scope_type"
-                  :items="scopeOptions"
-                  class="w-full"
-                  @update:model-value="form.scope_id = 0"
-                />
-              </UFormField>
-              <UFormField :label="t('workflows.fields.requesterRole')">
-                <USelect
-                  v-model="form.requester_role"
-                  :items="roleOptions"
-                  class="w-full"
-                />
-              </UFormField>
-              <UFormField
-                v-if="form.scope_type === 'UNIT'"
-                :label="t('workflows.fields.unit')"
-                required
-                class="sm:col-span-2"
-              >
-                <RemoteSelect
-                  v-model="form.scope_id"
-                  endpoint="org/units"
-                  :label="t('workflows.fields.selectUnit')"
-                />
-              </UFormField>
-              <template v-if="form.scope_type === 'DEPARTMENT'">
-                <UFormField :label="t('workflows.fields.unit')">
-                  <RemoteSelect
-                    v-model="form.unit_filter"
-                    endpoint="org/units"
-                    :label="t('workflows.fields.allUnits')"
-                    clearable
-                  />
-                </UFormField>
-                <UFormField
-                  :label="t('workflows.fields.department')"
-                  required
-                >
-                  <RemoteSelect
-                    v-model="form.scope_id"
-                    endpoint="org/departments"
-                    :label="t('workflows.fields.selectDepartment')"
-                    :filters="{ unit_id: form.unit_filter || undefined }"
-                  />
-                </UFormField>
-              </template>
-            </template>
-          </div>
-
-          <div class="space-y-2.5 pt-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                  {{ t('workflows.stepsHeading') }} ({{ form.steps.length }})
-                </p>
-                <p class="text-xs text-muted">
-                  {{ t('workflows.dragHint') }}
-                </p>
-              </div>
-              <UButton
-                size="xs"
-                variant="soft"
-                icon="i-lucide-plus"
-                :disabled="form.steps.length >= 10"
-                @click="insertStepAt(form.steps.length)"
-              >
-                {{ t('workflows.addStep') }}
-              </UButton>
-            </div>
-
-            <div class="space-y-1.5">
-              <div
-                v-for="(step, idx) in form.steps"
-                :key="step.uid"
-                draggable="true"
-                class="space-y-1.5"
-                @dragstart="onStepDragStart(idx)"
-                @dragover.prevent
-                @drop="onStepDrop(idx)"
-              >
-                <div
-                  class="rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-3.5 transition"
-                  :class="dragIndex === idx ? 'border-primary opacity-75' : 'hover:border-primary/40'"
-                >
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <UIcon
-                        name="i-lucide-grip-vertical"
-                        class="size-4 cursor-grab text-muted"
-                      />
-                      <UBadge
-                        :label="`${t('workflows.step')} ${idx + 1}`"
-                        color="primary"
-                        variant="soft"
-                        size="xs"
-                      />
-                      <span class="text-xs font-semibold text-muted">
-                        {{ step.label || t(`workflow.approverTypes.${step.approver_type}`) }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-1">
-                      <UTooltip :text="t('workflows.actions.moveUp')">
-                        <UButton
-                          icon="i-lucide-arrow-up"
-                          color="neutral"
-                          variant="ghost"
-                          size="xs"
-                          :disabled="idx === 0"
-                          :aria-label="t('workflows.actions.moveUp')"
-                          @click="moveStep(idx, -1)"
-                        />
-                      </UTooltip>
-                      <UTooltip :text="t('workflows.actions.moveDown')">
-                        <UButton
-                          icon="i-lucide-arrow-down"
-                          color="neutral"
-                          variant="ghost"
-                          size="xs"
-                          :disabled="idx === form.steps.length - 1"
-                          :aria-label="t('workflows.actions.moveDown')"
-                          @click="moveStep(idx, 1)"
-                        />
-                      </UTooltip>
-                      <UDropdownMenu
-                        :items="stepMenuItems(idx)"
-                        :content="{ align: 'end' }"
-                      >
-                        <UTooltip :text="t('workflow.actions.moreOptions')">
-                          <UButton
-                            icon="i-lucide-ellipsis-vertical"
-                            color="neutral"
-                            variant="ghost"
-                            size="xs"
-                            :aria-label="t('workflow.actions.moreOptions')"
-                          />
-                        </UTooltip>
-                      </UDropdownMenu>
-                    </div>
-                  </div>
-                  <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
-                    <UFormField :label="t('workflows.fields.approverRole')">
-                      <USelect
-                        v-model="step.approver_type"
-                        :items="approverOptions"
-                        class="w-full"
-                        @update:model-value="step.approver_type !== 'SPECIFIC_EMPLOYEE' && (step.specific_employee_id = undefined)"
-                      />
-                    </UFormField>
-                    <UFormField :label="t('workflows.fields.stepLabel')">
-                      <UInput
-                        v-model="step.label"
-                        :placeholder="t(`workflow.approverTypes.${step.approver_type}`)"
-                        class="w-full"
-                      />
-                    </UFormField>
-                    <UFormField
-                      v-if="step.approver_type === 'SPECIFIC_EMPLOYEE'"
-                      class="sm:col-span-2"
-                      :label="t('workflows.fields.specificEmployee')"
-                      required
-                    >
-                      <USelectMenu
-                        v-model="step.specific_employee_id"
-                        v-model:search-term="employeeSearch"
-                        :items="employeeOptions"
-                        value-key="id"
-                        label-key="label"
-                        :loading="loadingEmployees"
-                        :placeholder="t('workflows.fields.selectEmployee')"
-                        class="w-full"
-                      />
-                    </UFormField>
-                  </div>
-                </div>
-
-                <div
-                  v-if="idx < form.steps.length - 1"
-                  class="flex items-center justify-center py-0.5"
-                >
-                  <UTooltip :text="t('workflows.insertStepHere')">
-                    <UButton
-                      size="xs"
-                      color="neutral"
-                      variant="ghost"
-                      icon="i-lucide-plus-circle"
-                      :disabled="form.steps.length >= 10"
-                      :aria-label="t('workflows.insertStepHere')"
-                      @click="insertStepAt(idx + 1)"
-                    />
-                  </UTooltip>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap justify-end gap-2 border-t border-[var(--people-border)] pt-4">
-            <UButton
-              v-if="editingFlowId"
-              color="neutral"
-              variant="soft"
-              @click="resetBuilder"
-            >
-              {{ t('common.cancel') }}
-            </UButton>
-            <UButton
-              icon="i-lucide-save"
-              :loading="saving"
-              :disabled="saving"
-              @click="saveFlow"
-            >
-              {{ editingFlowId ? t('workflows.updateFlow') : t('workflows.saveFlow') }}
-            </UButton>
-          </div>
-        </section>
+        <WorkflowsFlowBuilder
+          v-model:form="form"
+          v-model:employee-search="employeeSearch"
+          :editing-flow-id="editingFlowId"
+          :saving="saving"
+          :drag-index="dragIndex"
+          :presets="presets"
+          :scope-options="scopeOptions"
+          :role-options="roleOptions"
+          :approver-options="approverOptions"
+          :employee-options="employeeOptions"
+          :loading-employees="loadingEmployees"
+          :step-menu-items="stepMenuItems"
+          @apply-preset="applyPreset"
+          @insert-step="insertStepAt"
+          @move-step="moveStep"
+          @drag-start="onStepDragStart"
+          @drop-step="onStepDrop"
+          @reset="resetBuilder"
+          @save="saveFlow"
+        />
 
         <div class="space-y-5">
           <WorkflowsFlowSimulator
@@ -1118,105 +722,13 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
             :preview-result="previewResult"
           />
 
-          <section class="people-card space-y-4 p-5">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base font-semibold">
-                  {{ t('workflows.templatesHeading') }}
-                </h2>
-                <p class="mt-0.5 text-xs text-muted">
-                  {{ t('workflows.activeFlowsSubtitle') }}
-                </p>
-              </div>
-            </div>
-
-            <div
-              v-if="pendingFlows && !flows"
-              class="space-y-2"
-            >
-              <USkeleton class="h-16 rounded-xl" />
-              <USkeleton class="h-16 rounded-xl" />
-            </div>
-
-            <UAlert
-              v-else-if="flowsError"
-              color="error"
-              variant="soft"
-              icon="i-lucide-circle-alert"
-              :title="t('workflows.loadError')"
-            />
-
-            <UAlert
-              v-else-if="flowsForWorkflow.length === 0"
-              color="info"
-              variant="soft"
-              icon="i-lucide-info"
-              :title="t('workflows.noFlowsTitle')"
-              :description="t('workflows.noFlowsDescription')"
-            />
-
-            <div
-              v-else
-              class="space-y-2.5"
-            >
-              <article
-                v-for="flow in flowsForWorkflow"
-                :key="flow.id"
-                class="rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-3.5"
-              >
-                <div class="flex items-start justify-between gap-2">
-                  <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="text-sm font-semibold">
-                        {{ flow.name }}
-                      </h3>
-                      <UBadge
-                        :label="t('workflows.ruleCount', { count: flow.assignments_count || 0 })"
-                        color="primary"
-                        variant="soft"
-                        size="xs"
-                      />
-                    </div>
-                    <p
-                      v-if="flow.description"
-                      class="mt-1 text-xs text-muted"
-                    >
-                      {{ flow.description }}
-                    </p>
-                  </div>
-                  <UDropdownMenu
-                    :items="templateMenu(flow)"
-                    :content="{ align: 'end' }"
-                  >
-                    <UTooltip :text="t('workflow.actions.moreOptions')">
-                      <UButton
-                        icon="i-lucide-ellipsis-vertical"
-                        color="neutral"
-                        variant="ghost"
-                        size="xs"
-                        :aria-label="t('workflow.actions.moreOptions')"
-                      />
-                    </UTooltip>
-                  </UDropdownMenu>
-                </div>
-                <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
-                  <template
-                    v-for="(step, sIdx) in flow.steps"
-                    :key="step.id || sIdx"
-                  >
-                    <span class="rounded-md border border-[var(--people-border)] bg-[var(--people-surface)] px-2 py-0.5 text-xs">
-                      {{ sIdx + 1 }}. {{ step.label || t(`workflow.approverTypes.${step.approver_type}`) }}
-                    </span>
-                    <UIcon
-                      v-if="sIdx < flow.steps.length - 1"
-                      name="i-lucide-chevron-right"
-                      class="size-3.5 text-muted"
-                    />
-                  </template>
-                </div>
-              </article>
-            </div>
-          </section>
+          <WorkflowsFlowTemplateList
+            :flows="flowsForWorkflow"
+            :pending="pendingFlows"
+            :has-flows="Boolean(flows)"
+            :error="flowsError"
+            :template-menu="templateMenu"
+          />
         </div>
       </div>
     </template>

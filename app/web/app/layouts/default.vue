@@ -546,137 +546,17 @@ onMounted(() => {
       :results="globalSearchResults"
       @select="visitSearchResult"
     />
-    <nav
-      class="platform-mobile-nav"
-      aria-label="Mobile navigation"
-    >
-      <div class="mx-auto flex max-w-lg items-center justify-around gap-1">
-        <UButton
-          :to="workspace.link('/')"
-          icon="i-lucide-house"
-          variant="ghost"
-          color="neutral"
-          class="min-h-12 flex-1 flex-col text-xs"
-          :aria-label="t('shell.home')"
-          :aria-current="route.path === '/' ? 'page' : undefined"
-        >
-          {{ t('shell.home') }}
-        </UButton>
-        <UButton
-          v-if="availableWorkspaces.length > 1"
-          icon="i-lucide-layout-grid"
-          variant="ghost"
-          color="neutral"
-          class="min-h-12 flex-1 flex-col text-xs"
-          :aria-label="`${t('shell.workspace')}: ${workspaceLabel(currentWorkspace)}`"
-          aria-haspopup="dialog"
-          :aria-expanded="mobileOpen && mobileGroup === 'Workspace'"
-          :data-selected="mobileOpen && mobileGroup === 'Workspace'"
-          @click="openMobileGroup('Workspace')"
-        >
-          {{ t('shell.workspace') }}
-        </UButton>
-        <UButton
-          v-for="item in mobileTabs"
-          :key="item.to"
-          :to="workspace.link(item.to)"
-          :icon="item.icon"
-          :aria-current="route.path === item.to || route.path.startsWith(`${item.to}/`) ? 'page' : undefined"
-          variant="ghost"
-          color="neutral"
-          class="min-h-12 flex-1 flex-col text-xs leading-tight"
-        >
-          {{ item.label }}
-        </UButton>
-        <UButton
-          icon="i-lucide-menu"
-          color="neutral"
-          variant="ghost"
-          size="sm"
-          class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 px-1 py-2 text-xs"
-          :aria-label="t('shell.more')"
-          aria-haspopup="dialog"
-          :aria-expanded="mobileOpen && mobileGroup === 'More'"
-          :data-selected="(mobileOpen && mobileGroup === 'More') || mobileSheetItems.some(item => route.path === item.to || route.path.startsWith(`${item.to}/`))"
-          @click="openMobileGroup('More')"
-        >
-          {{ t('shell.more') }}
-        </UButton>
-      </div>
-    </nav>
-    <UDrawer
+    <ShellMobileNav
       v-model:open="mobileOpen"
-      :title="mobileGroup === 'Workspace' ? t('shell.workspace') : t('shell.more')"
-      :description="workspaceLabel(currentWorkspace)"
-      direction="bottom"
-      close
-      :ui="{ content: 'max-h-[80dvh]', container: 'min-h-0', body: 'overflow-y-auto', footer: 'shrink-0 border-t border-[var(--people-border)] pb-[max(16px,env(safe-area-inset-bottom))]' }"
-    >
-      <template #body>
-        <div
-          v-if="mobileGroup === 'Workspace'"
-          class="space-y-3"
-        >
-          <UButton
-            v-for="item in availableWorkspaces"
-            :key="item"
-            :icon="WORKSPACES.find(definition => definition.key === item)?.icon"
-            :variant="item === currentWorkspace ? 'soft' : 'ghost'"
-            color="neutral"
-            block
-            class="min-h-12 justify-start"
-            :aria-pressed="item === currentWorkspace"
-            @click="workspace.select(item, '/'); mobileOpen = false"
-          >
-            {{ workspaceLabel(item) }}
-            <UIcon
-              v-if="item === currentWorkspace"
-              name="i-lucide-check"
-            />
-          </UButton>
-        </div>
-        <div
-          v-else
-          class="platform-mobile-links"
-        >
-          <NuxtLink
-            v-for="item in mobileSheetItems"
-            :key="item.to"
-            :to="workspace.link(item.to)"
-            class="platform-nav-link"
-            :aria-current="route.path === item.to || (item.to !== '/' && route.path.startsWith(`${item.to}/`)) ? 'page' : undefined"
-            @click="mobileOpen = false"
-          >
-            <UIcon
-              :name="item.icon"
-              class="size-5 shrink-0"
-            />
-            {{ item.label }}
-          </NuxtLink>
-        </div>
-        <p
-          v-if="mobileGroup !== 'Workspace' && !mobileSheetItems.length"
-          class="py-6 text-sm text-muted"
-        >
-          {{ t('shell.noPagesAvailable') }}
-        </p>
-      </template>
-      <template
-        v-if="mobileGroup === 'More'"
-        #footer
-      >
-        <UButton
-          class="platform-mobile-sign-out text-[var(--people-forest-ink)] bg-[var(--people-forest)] hover:bg-[var(--people-surface)]"
-          icon="i-lucide-log-out"
-          color="neutral"
-          variant="soft"
-          :loading="signingOut"
-          :disabled="signingOut"
-          @click="signOut"
-        >
-          {{ t('shell.signOut') }}
-        </UButton>
-      </template>
-    </UDrawer>
+      :mobile-group="mobileGroup"
+      :current-workspace="currentWorkspace"
+      :available-workspaces="availableWorkspaces"
+      :mobile-tabs="mobileTabs"
+      :mobile-sheet-items="mobileSheetItems"
+      :signing-out="signingOut"
+      :workspace-label="workspaceLabel"
+      @open-group="openMobileGroup"
+      @sign-out="signOut"
+    />
   </div>
 </template>

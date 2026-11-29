@@ -5,7 +5,7 @@ const auth = useAuth()
 const api = useHrmsApi()
 const toast = useToast()
 const route = useRoute()
-const { t, locale, setLocale } = useI18n()
+const { t } = useI18n()
 const isTechnicalAdmin = computed(() => Boolean(auth.user.value?.is_superuser))
 const pageTitle = computed(() => isTechnicalAdmin.value ? t('nav.systemAdministration') : t('settings.title'))
 useSeoMeta({ title: () => pageTitle.value })
@@ -276,69 +276,12 @@ onMounted(async () => {
       description="This account is separate from employee records. Use it for system setup, integrations, access configuration and operational support."
     />
 
-    <section class="people-card overflow-hidden">
-      <div class="grid divide-y divide-[var(--people-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div class="p-5">
-          <UIcon
-            name="i-lucide-key-round"
-            class="size-5 text-primary"
-          />
-          <p class="mt-3 text-sm font-semibold">
-            Password
-          </p>
-          <p class="mt-1 text-xs leading-5 text-muted">
-            8+ characters, breach screened, and checked against your personal details.
-          </p>
-        </div>
-        <div class="p-5">
-          <UIcon
-            :name="mfaStatus?.enabled ? 'i-lucide-shield-check' : 'i-lucide-shield-alert'"
-            class="size-5 text-primary"
-          />
-          <p class="mt-3 text-sm font-semibold">
-            {{ mfaStatus?.enabled ? 'MFA on every login' : 'MFA not enabled' }}
-          </p>
-          <p class="mt-1 text-xs leading-5 text-muted">
-            {{ mfaStatus?.enabled ? 'A fresh password sign-in also requires your authenticator code.' : 'Turn it on below to protect new sign-ins.' }}
-          </p>
-        </div>
-        <div class="p-5">
-          <UIcon
-            name="i-lucide-monitor-smartphone"
-            class="size-5 text-primary"
-          />
-          <p class="mt-3 text-sm font-semibold">
-            {{ sessions.length }} signed-in device{{ sessions.length === 1 ? '' : 's' }}
-          </p>
-          <p class="mt-1 text-xs leading-5 text-muted">
-            Review and revoke access you do not recognize.
-          </p>
-        </div>
-      </div>
-    </section>
+    <SettingsSecurityOverview
+      :mfa-enabled="Boolean(mfaStatus?.enabled)"
+      :session-count="sessions.length"
+    />
 
-    <section class="people-card space-y-4 p-5 sm:p-6">
-      <div>
-        <h2 class="text-base font-semibold">
-          {{ t('settings.language.title') }}
-        </h2>
-        <p class="mt-1 text-sm text-muted">
-          {{ t('settings.language.description') }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <UButton
-          v-for="item in [{ code: 'en', label: 'English' }, { code: 'hi', label: 'हिन्दी' }]"
-          :key="item.code"
-          :variant="locale === item.code ? 'soft' : 'outline'"
-          :color="locale === item.code ? 'primary' : 'neutral'"
-          size="sm"
-          @click="setLocale(item.code as 'en' | 'hi')"
-        >
-          {{ item.label }}
-        </UButton>
-      </div>
-    </section>
+    <SettingsLanguageCard />
 
     <section
       v-if="isTechnicalAdmin"
@@ -352,7 +295,7 @@ onMounted(async () => {
           Support workforce sign-in accounts without changing ERP-owned employee data.
         </p>
       </div>
-      <TechnicalAccountAdministration />
+      <AdminTechnicalAccountAdministration />
     </section>
 
     <section

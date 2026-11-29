@@ -368,297 +368,53 @@ async function rejectRequest() {
       v-else-if="activeTab === 'leave' && leaveQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsLeaveCard
         v-for="item in leaveQueueData?.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <EmployeeAvatar
-            :src="item.employee_photo_url"
-            :name="item.employee_name || `Employee #${item.employee_id}`"
-            size="lg"
-          /><div class="min-w-0 flex-1">
-            <h3 class="break-words font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </h3><p class="mt-1 text-sm text-muted">
-              {{ item.employee_code || `Employee ID ${item.employee_id}` }}
-            </p>
-            <div
-              v-if="item.approval_summary"
-              class="mt-2"
-            >
-              <ApprovalTrail :summary="item.approval_summary" />
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <StatusBadge :status="item.status" />
-            <UDropdownMenu
-              :items="leaveCardMenu(item)"
-              :content="{ align: 'end' }"
-            >
-              <UTooltip :text="t('workflow.actions.moreOptions')">
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('workflow.actions.moreOptions')"
-                />
-              </UTooltip>
-            </UDropdownMenu>
-          </div>
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 sm:grid-cols-3">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Leave type
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.leave_type_name || `Leave #${item.leave_type_id}` }}
-              </p>
-            </div><div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Dates
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ dateRange(item) }}
-              </p>
-            </div><div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Duration
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.days_count }} day{{ item.days_count === 1 ? '' : 's' }}
-              </p>
-            </div>
-          </div><div class="mt-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              {{ item.status === 'CANCELLATION_PENDING' ? 'Early-return reason' : 'Employee’s reason' }}
-            </p><p class="mt-2 text-sm leading-6">
-              {{ item.status === 'CANCELLATION_PENDING' ? item.cancellation_reason : (item.reason || 'No reason provided.') }}
-            </p>
-            <p
-              v-if="item.status === 'CANCELLATION_PENDING'"
-              class="mt-2 text-sm text-muted"
-            >
-              Requested early return from {{ formatDate(item.cancellation_effective_date) }}. Leave already taken remains recorded.
-            </p>
-          </div><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UTooltip
-              v-if="canRejectLeave"
-              :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''"
-            >
-              <UButton
-                color="neutral"
-                variant="soft"
-                icon="i-lucide-x"
-                :disabled="!canActOnItem(item)"
-                @click="startReject(item, 'leave')"
-              >
-                Reject
-              </UButton>
-            </UTooltip>
-            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
-              <UButton
-                icon="i-lucide-check"
-                :loading="actionKey === `leave-${item.id}`"
-                :disabled="!canActOnItem(item) || actionKey === `leave-${item.id}`"
-                @click="approveLeave(item)"
-              >
-                {{ item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave' }}
-              </UButton>
-            </UTooltip>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :can-reject="canRejectLeave"
+        :busy="actionKey === `leave-${item.id}`"
+        :menu-items="leaveCardMenu(item)"
+        :date-range-text="dateRange(item)"
+        :cancellation-date-text="formatDate(item.cancellation_effective_date)"
+        @approve="approveLeave"
+        @reject="target => startReject(target, 'leave')"
+      />
     </div>
 
     <div
       v-else-if="activeTab === 'work' && workQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsWorkArrangementCard
         v-for="item in workQueueData?.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <EmployeeAvatar
-            :src="item.employee_photo_url"
-            :name="item.employee_name || `Employee #${item.employee_id}`"
-            size="lg"
-          />
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </h3><p class="mt-1 text-sm capitalize text-muted">
-              {{ item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
-            </p>
-            <div
-              v-if="item.approval_summary"
-              class="mt-2"
-            >
-              <ApprovalTrail :summary="item.approval_summary" />
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <StatusBadge :status="item.status" />
-            <UDropdownMenu
-              :items="workCardMenu(item)"
-              :content="{ align: 'end' }"
-            >
-              <UTooltip :text="t('workflow.actions.moreOptions')">
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('workflow.actions.moreOptions')"
-                />
-              </UTooltip>
-            </UDropdownMenu>
-          </div>
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Dates
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
-              </p>
-            </div><div v-if="item.destination_location">
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Destination
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.destination_location }}
-              </p>
-            </div>
-          </div>
-          <div class="mt-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              Employee’s reason
-            </p><p class="mt-2 text-sm leading-6">
-              {{ item.reason }}
-            </p>
-          </div>
-          <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
-              <UButton
-                color="neutral"
-                variant="soft"
-                icon="i-lucide-x"
-                :disabled="!canActOnItem(item)"
-                @click="startReject(item, 'work')"
-              >
-                Reject
-              </UButton>
-            </UTooltip>
-            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
-              <UButton
-                icon="i-lucide-check"
-                :loading="actionKey === `work-${item.id}`"
-                :disabled="!canActOnItem(item) || actionKey === `work-${item.id}`"
-                @click="approveWork(item)"
-              >
-                Approve arrangement
-              </UButton>
-            </UTooltip>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :busy="actionKey === `work-${item.id}`"
+        :menu-items="workCardMenu(item)"
+        :from-date-text="formatDate(item.from_date)"
+        :to-date-text="formatDate(item.to_date)"
+        @approve="approveWork"
+        @reject="target => startReject(target, 'work')"
+      />
     </div>
 
     <section
       v-else-if="activeTab === 'overtime' && overtimeQueueData?.items.length"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsOvertimeCard
         v-for="item in overtimeQueueData.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <EmployeeAvatar
-            :src="item.employee_photo_url"
-            :name="item.employee_name || `Employee #${item.employee_id}`"
-            size="lg"
-          />
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </h3>
-            <p class="mt-1 text-sm text-muted">
-              {{ item.employee_code }} · {{ item.attendance_date }}
-            </p>
-            <div
-              v-if="item.approval_summary"
-              class="mt-2"
-            >
-              <ApprovalTrail :summary="item.approval_summary" />
-            </div>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <StatusBadge :status="item.status" />
-            <UDropdownMenu
-              :items="overtimeCardMenu(item)"
-              :content="{ align: 'end' }"
-            >
-              <UTooltip :text="t('workflow.actions.moreOptions')">
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('workflow.actions.moreOptions')"
-                />
-              </UTooltip>
-            </UDropdownMenu>
-          </div>
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Calculated overtime
-              </p>
-              <p class="mt-2 text-sm font-semibold">
-                {{ item.calculated_minutes }} minutes
-              </p>
-            </div>
-            <div v-if="item.overtime_start || item.overtime_end">
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Time window
-              </p>
-              <p class="mt-2 text-sm font-semibold">
-                {{ item.overtime_start || '—' }} – {{ item.overtime_end || '—' }}
-              </p>
-            </div>
-          </div>
-          <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
-              <UButton
-                color="neutral"
-                variant="soft"
-                icon="i-lucide-x"
-                :disabled="!canActOnItem(item)"
-                @click="startReject(item, 'overtime')"
-              >
-                Reject
-              </UButton>
-            </UTooltip>
-            <UTooltip :text="!canActOnItem(item) ? t('workflow.waitingOtherStep', { step: item.approval_summary?.current_step_label || '' }) : ''">
-              <UButton
-                icon="i-lucide-check"
-                :loading="actionKey === `overtime-${item.id}`"
-                :disabled="actionKey === `overtime-${item.id}` || !canActOnItem(item) || item.calculated_minutes <= 0"
-                @click="approveOvertime(item)"
-              >
-                {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
-              </UButton>
-            </UTooltip>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :busy="actionKey === `overtime-${item.id}`"
+        :menu-items="overtimeCardMenu(item)"
+        @approve="approveOvertime"
+        @reject="target => startReject(target, 'overtime')"
+      />
     </section>
 
     <div
