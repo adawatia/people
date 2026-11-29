@@ -1,6 +1,6 @@
-# People HRMS Web Client (Emploi)
+# HR365° Web Client
 
-The frontend client for People HRMS, built with **Nuxt 4**, **Vue 3**, **@nuxt/ui v4**, and **Tailwind CSS**. It incorporates a secure Backend-For-Frontend (BFF) proxy layer in Nitro and Progressive Web App (PWA) support.
+The frontend client for **HR365° HRMS**, built with **Nuxt 4**, **Vue 3**, **@nuxt/ui v4**, and **Tailwind CSS**. It incorporates a secure Backend-For-Frontend (BFF) proxy layer in Nitro, live pop-up notifications, global system banners, and Progressive Web App (PWA) install/update support.
 
 ---
 
@@ -10,8 +10,8 @@ The frontend client for People HRMS, built with **Nuxt 4**, **Vue 3**, **@nuxt/u
 app/web/
 ├── app/
 │   ├── assets/css/     # Design system CSS tokens and base styles
-│   ├── components/     # Reusable Vue components (MFA, passwords, tables, modals)
-│   ├── composables/    # Reactive state composables (useAuth, useWorkspace, useHrmsApi)
+│   ├── components/     # Reusable Vue components (Hr365Logo, ListControls, ListSkeleton, NotificationBell, SystemBanners, PwaUpdatePrompt, MFA, modals)
+│   ├── composables/    # Reactive state composables (useAuth, useWorkspace, useHrmsApi, useListState, useNotificationCenter)
 │   ├── layouts/        # App layouts (default dashboard shell, auth layout)
 │   ├── middleware/     # Global route guards (auth.global.ts, workspace.global.ts)
 │   ├── pages/          # Application views & routing
@@ -93,6 +93,9 @@ pnpm typecheck
 # Lint with ESLint
 pnpm lint
 
+# Run Playwright end-to-end UI & auth tests
+pnpm test:auth
+
 # Run frontend unit tests (BFF proxy, cookie handling, and route guards)
 node --test tests/*.test.mjs
 
@@ -108,6 +111,7 @@ pnpm preview
 ## Progressive Web App (PWA)
 
 The application includes an integrated service worker via `@vite-pwa/nuxt`:
-- **Offline Shell**: Serves a responsive offline UI when connection drops.
-- **Installable**: Supports desktop and mobile "Add to Home Screen" with standard manifest icons.
+- **Offline Shell & Connectivity Banners**: Serves a responsive offline UI when connection drops and surfaces live offline/reconnected banners in the app shell.
+- **Installable**: Supports desktop and mobile "Add to Home Screen" with an in-app Install prompt, topbar Install button, and iOS Safari guidance.
+- **Update & Reload Prompt**: Surfaces an update banner when a new service worker is ready, with one-click reload (`updateServiceWorker(true)`).
 - **Cache Strategy**: Caches fonts and static icons with stale-while-revalidate policies.

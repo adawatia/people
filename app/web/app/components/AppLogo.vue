@@ -1,3 +1,3 @@
 <template>
-  <EmploiLogo v-bind="$attrs" />
+  <Hr365Logo v-bind="$attrs" />
 </template>
