@@ -402,11 +402,13 @@ async def sync_leave_balances(
                 if leave_type is None:
                     raise HTTPException(status_code=404, detail="Leave type code not found")
                 balance = await session.scalar(
-                    select(LeaveBalance).where(
+                    select(LeaveBalance)
+                    .where(
                         LeaveBalance.employee_id == employee.id,
                         LeaveBalance.leave_type_id == leave_type.id,
                         LeaveBalance.year == item.year,
                     )
+                    .with_for_update()
                 )
                 values = (
                     Decimal(str(item.allocated)),

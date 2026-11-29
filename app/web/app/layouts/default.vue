@@ -111,7 +111,11 @@ const navByWorkspace = computed<Record<string, NavItem[]>>(() => ({
     { label: t('nav.organization'), icon: 'i-lucide-building-2', to: '/organization', iconTone: 'people-icon--mint' }
   ]
 }))
-const visibleItems = computed(() => (navByWorkspace.value[workspace.current.value] || []).filter(item => !item.permissions || item.permissions.some(auth.hasPermission)))
+const visibleItems = computed(() =>
+  (navByWorkspace.value[workspace.current.value] || [])
+    .filter(item => workspace.canVisit(item.to))
+    .filter(item => !item.permissions || item.permissions.some(auth.hasPermission))
+)
 const navSections = computed(() => {
   const groups = new Map<string, NavItem[]>()
   for (const item of visibleItems.value) {
@@ -189,13 +193,21 @@ watch(() => route.fullPath, () => {
   mobileOpen.value = false
   globalSearchOpen.value = false
 })
+function refreshAssignedApprovalCount() {
+  if (isTechnicalAdmin.value || !auth.user.value?.employee_id) {
+    assignedApprovalCount.value = 0
+    return
+  }
+  api.request<{ total: number }>('approval-flows/my-pending-counts')
+    .then((counts) => { assignedApprovalCount.value = counts.total || 0 })
+    .catch(() => { assignedApprovalCount.value = 0 })
+}
+watch(() => auth.user.value?.id, () => {
+  refreshAssignedApprovalCount()
+})
 onMounted(() => {
   void refreshBranding()
-  if (!isTechnicalAdmin.value && auth.user.value?.employee_id) {
-    api.request<{ total: number }>('approval-flows/my-pending-counts')
-      .then((counts) => { assignedApprovalCount.value = counts.total || 0 })
-      .catch(() => { assignedApprovalCount.value = 0 })
-  }
+  refreshAssignedApprovalCount()
 
   const desktop = window.matchMedia('(min-width: 1024px)')
   const closeOnDesktop = () => {
@@ -353,7 +365,7 @@ onMounted(() => {
             :text="t('nav.settings')"
           >
             <UButton
-              to="/settings"
+              :to="workspace.link('/settings')"
               icon="i-lucide-settings"
               color="neutral"
               variant="ghost"
@@ -474,7 +486,7 @@ onMounted(() => {
               icon="i-lucide-circle-help"
               color="neutral"
               variant="ghost"
-              to="/help"
+              :to="workspace.link('/help')"
               class="platform-icon-button"
               :aria-label="t('nav.help')"
               :aria-current="route.path === '/help' ? 'page' : undefined"
@@ -485,7 +497,7 @@ onMounted(() => {
               icon="i-lucide-bell"
               color="neutral"
               variant="ghost"
-              to="/notifications"
+              :to="workspace.link('/notifications')"
               class="platform-icon-button"
               :aria-label="t('nav.notifications')"
               :aria-current="route.path === '/notifications' ? 'page' : undefined"
@@ -503,7 +515,7 @@ onMounted(() => {
             </template>
           </ClientOnly>
           <NuxtLink
-            to="/profile"
+            :to="workspace.link('/profile')"
             class="platform-profile platform-header-profile"
             :aria-label="`Profile: ${auth.displayName.value}`"
             :title="auth.displayName.value"
@@ -527,63 +539,13 @@ onMounted(() => {
         <slot />
       </main>
     </div>
-    <UModal
+    <ShellGlobalSearchModal
       v-model:open="globalSearchOpen"
-      :title="t('shell.searchTitle')"
-      :description="t('shell.searchDescription')"
-    >
-      <template #body>
-        <section class="platform-search">
-          <UInput
-            v-model="globalSearchQuery"
-            icon="i-lucide-search"
-            :placeholder="t('shell.searchPages')"
-            autocomplete="off"
-            autofocus
-            size="lg"
-            class="w-full"
-            @keydown.enter="globalSearchResults[0] && visitSearchResult(globalSearchResults[0])"
-          />
-          <p class="mt-3 text-xs text-muted">
-            {{ t('shell.searchingWorkspace', { workspace: workspaceLabel(currentWorkspace) }) }}
-          </p>
-          <div
-            v-if="globalSearchResults.length"
-            class="mt-4 grid max-h-80 gap-1 overflow-y-auto"
-          >
-            <button
-              v-for="item in globalSearchResults"
-              :key="item.to"
-              type="button"
-              class="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-muted/10 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
-              @click="visitSearchResult(item)"
-            >
-              <UIcon
-                :name="item.icon"
-                class="size-5 shrink-0 text-muted"
-              />
-              <span class="min-w-0 flex-1 truncate">{{ item.label }}</span>
-              <UIcon
-                name="i-lucide-arrow-right"
-                class="size-4 text-muted"
-              />
-            </button>
-          </div>
-          <div
-            v-else
-            class="mt-4 rounded-xl border border-dashed border-[var(--people-border)] px-4 py-8 text-center"
-            role="status"
-          >
-            <p class="font-semibold">
-              {{ t('shell.noMatchingPages') }}
-            </p>
-            <p class="mt-1 text-sm text-muted">
-              {{ t('shell.tryAnotherPage') }}
-            </p>
-          </div>
-        </section>
-      </template>
-    </UModal>
+      v-model:query="globalSearchQuery"
+      :workspace-label="workspaceLabel(currentWorkspace)"
+      :results="globalSearchResults"
+      @select="visitSearchResult"
+    />
     <nav
       class="platform-mobile-nav"
       aria-label="Mobile navigation"
@@ -682,7 +644,7 @@ onMounted(() => {
             :key="item.to"
             :to="workspace.link(item.to)"
             class="platform-nav-link"
-            :aria-current="route.path === item.to ? 'page' : undefined"
+            :aria-current="route.path === item.to || (item.to !== '/' && route.path.startsWith(`${item.to}/`)) ? 'page' : undefined"
             @click="mobileOpen = false"
           >
             <UIcon

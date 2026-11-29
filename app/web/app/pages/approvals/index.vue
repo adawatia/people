@@ -13,11 +13,15 @@ useSeoMeta({ title: () => t('nav.approvals') })
 const api = useHrmsApi()
 const auth = useAuth()
 const toast = useToast()
+const { intlLocale } = useFormatting()
 const assignedCounts = ref<PendingApprovalCounts>({ total: 0, leave: 0, work_arrangement: 0, overtime: 0 })
-onMounted(() => {
+function refreshAssignedCounts() {
   api.request<PendingApprovalCounts>('approval-flows/my-pending-counts')
     .then((counts) => { assignedCounts.value = counts })
     .catch(() => {})
+}
+onMounted(() => {
+  refreshAssignedCounts()
 })
 const hasLeavePerm = computed(() => auth.hasPermission('leave.approve'))
 const hasWorkPerm = computed(() => auth.hasPermission('work_arrangement.approve'))
@@ -30,6 +34,9 @@ const activeTab = ref<ApprovalTab>(canLeave.value ? 'leave' : canWork.value ? 'w
 watch([canLeave, canWork, canOvertime], () => {
   if (activeTab.value === 'leave' && !canLeave.value) activeTab.value = canWork.value ? 'work' : 'overtime'
   if (activeTab.value === 'work' && !canWork.value) activeTab.value = canLeave.value ? 'leave' : 'overtime'
+  if (activeTab.value === 'overtime' && !canOvertime.value && (canLeave.value || canWork.value)) {
+    activeTab.value = canLeave.value ? 'leave' : 'work'
+  }
 })
 const actionKey = ref('')
 const leaveReject = ref<LeaveApplication | null>(null)
@@ -105,13 +112,14 @@ function workCardMenu(item: WorkArrangement) {
 
 function overtimeCardMenu(item: OvertimeRecord) {
   const actable = canActOnItem(item)
+  const busy = actionKey.value === `overtime-${item.id}`
   return [
     [
       { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
     ],
     [
-      { label: 'Approve overtime', icon: 'i-lucide-check', disabled: !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
-      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'overtime') }
+      { label: 'Approve overtime', icon: 'i-lucide-check', disabled: busy || !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: busy || !actable, onSelect: () => startReject(item, 'overtime') }
     ]
   ]
 }
@@ -126,17 +134,18 @@ function formatDate(value?: string | null) {
   if (!value) return 'Unknown date'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return 'Unknown date'
-  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(intlLocale.value, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
 }
 function dateRange(item: LeaveApplication) {
   const start = formatDate(item.from_date)
   return item.from_date === item.to_date ? start : `${start} – ${formatDate(item.to_date)}`
 }
 function requestError(error: unknown, fallback: string) {
-  return (error as { data?: { statusMessage?: string } }).data?.statusMessage || fallback
+  return extractApiError(error, fallback)
 }
 
 async function approveLeave(item: LeaveApplication) {
+  if (actionKey.value) return
   actionKey.value = `leave-${item.id}`
   try {
     const isCancellation = item.status === 'CANCELLATION_PENDING'
@@ -150,6 +159,7 @@ async function approveLeave(item: LeaveApplication) {
       icon: 'i-lucide-circle-check'
     })
     await leaveQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -158,11 +168,13 @@ async function approveLeave(item: LeaveApplication) {
 }
 
 async function approveWork(item: WorkArrangement) {
+  if (actionKey.value) return
   actionKey.value = `work-${item.id}`
   try {
     await api.request(`work-arrangements/${item.id}/approve`, { method: 'PATCH' })
     toast.add({ title: 'Work arrangement approved', color: 'success', icon: 'i-lucide-circle-check' })
     await workQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -171,11 +183,13 @@ async function approveWork(item: WorkArrangement) {
 }
 
 async function approveOvertime(item: OvertimeRecord) {
+  if (actionKey.value) return
   actionKey.value = `overtime-${item.id}`
   try {
     await api.request(`overtime/${item.id}/approve`, { method: 'PATCH', body: { approved_minutes: item.calculated_minutes } })
     toast.add({ title: 'Overtime approved', description: `${item.calculated_minutes} minutes approved.`, color: 'success', icon: 'i-lucide-circle-check' })
     await overtimeQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -215,6 +229,7 @@ async function rejectRequest() {
     toast.add({ title: type === 'leave' ? 'Leave rejected' : type === 'work' ? 'Work arrangement rejected' : 'Overtime rejected', color: 'neutral', icon: 'i-lucide-circle-x' })
     closeReject()
     await (type === 'leave' ? leaveQueue.refresh() : type === 'work' ? workQueue.refresh() : overtimeQueue.refresh())
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Rejection failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -635,7 +650,7 @@ async function rejectRequest() {
               <UButton
                 icon="i-lucide-check"
                 :loading="actionKey === `overtime-${item.id}`"
-                :disabled="!canActOnItem(item) || item.calculated_minutes <= 0"
+                :disabled="actionKey === `overtime-${item.id}` || !canActOnItem(item) || item.calculated_minutes <= 0"
                 @click="approveOvertime(item)"
               >
                 {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
@@ -660,63 +675,14 @@ async function rejectRequest() {
       </p>
     </div>
 
-    <UModal
+    <ApprovalsRejectModal
+      v-model:reason="rejectionReason"
       :open="!!(leaveReject || workReject || overtimeReject)"
-      title="Reject request"
-      description="Give a clear reason for rejecting this request."
-      @update:open="value => { if (!value) closeReject() }"
-    >
-      <template #body>
-        <section class="w-full space-y-4">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-semibold text-rose-600">
-                Reject {{ leaveReject ? 'leave request' : workReject ? 'work arrangement' : 'overtime request' }}
-              </p><h3 class="mt-1 text-xl font-semibold">
-                Add a clear reason
-              </h3>
-            </div><UButton
-              icon="i-lucide-x"
-              color="neutral"
-              variant="ghost"
-              aria-label="Close"
-              @click="closeReject"
-            />
-          </div><p class="mt-4 text-sm leading-6 text-muted">
-            The employee will see this explanation with the rejected request.
-          </p><UFormField
-            class="mt-5"
-            label="Rejection reason"
-            :error="rejectionReason && rejectionReason.trim().length < 3 ? 'Enter at least 3 characters.' : undefined"
-            required
-          >
-            <UTextarea
-              v-model="rejectionReason"
-              class="w-full"
-              :rows="4"
-              placeholder="Explain why this request cannot be approved."
-              autofocus
-            />
-          </UFormField><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              @click="closeReject"
-            >
-              Cancel
-            </UButton><UButton
-              color="error"
-              icon="i-lucide-circle-x"
-              :loading="Boolean(actionKey)"
-              :disabled="Boolean(actionKey) || rejectionReason.trim().length < 3"
-              @click="rejectRequest"
-            >
-              Reject request
-            </UButton>
-          </div>
-        </section>
-      </template>
-    </UModal>
+      :request-label="leaveReject ? 'leave request' : workReject ? 'work arrangement' : 'overtime request'"
+      :busy="Boolean(actionKey)"
+      @close="closeReject"
+      @confirm="rejectRequest"
+    />
     <ListPagination
       v-if="activeTab === 'leave' && leaveQueueData"
       v-model:page="leaveList.page.value"

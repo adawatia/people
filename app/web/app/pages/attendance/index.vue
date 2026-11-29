@@ -44,16 +44,16 @@ const monthLabel = computed(() => new Intl.DateTimeFormat(intlLocale.value, { mo
 
 const { data: rawAttendanceData, pending, error, refresh } = await useAsyncData(
   'my-attendance',
-  async () => {
+  async (_app, { signal }) => {
     if (!personalView.value || !employeeId.value) return null
     const year = monthCursor.value.getFullYear()
     const month = monthCursor.value.getMonth() + 1
     const first = new Date(year, month - 1, 1)
     const last = new Date(year, month, 0)
     const [records, summary, corrections] = await Promise.all([
-      api.request<AttendanceRecord[]>(`attendance/employee/${employeeId.value}/calendar`, { query: { year, month } }),
-      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month } }),
-      api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', { query: correctionList.query.value })
+      api.request<AttendanceRecord[]>(`attendance/employee/${employeeId.value}/calendar`, { query: { year, month }, signal }),
+      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month }, signal }),
+      api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', { query: correctionList.query.value, signal })
     ])
     return { records, summary, corrections, first: dateKey(first), last: dateKey(last) }
   },
@@ -62,7 +62,7 @@ const { data: rawAttendanceData, pending, error, refresh } = await useAsyncData(
 const attendanceData = useRetainedData(rawAttendanceData)
 const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refresh: refreshScoped } = await useAsyncData(
   'scoped-attendance',
-  async () => {
+  async (_app, { signal }) => {
     if (personalView.value) return null
     const year = monthCursor.value.getFullYear()
     const month = monthCursor.value.getMonth() + 1
@@ -71,7 +71,8 @@ const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refr
         from_date: `${year}-${String(month).padStart(2, '0')}-01`,
         to_date: dateKey(new Date(year, month, 0)),
         ...list.query.value
-      }
+      },
+      signal
     })
   },
   { watch: [monthKey, personalView, list.query] }
@@ -200,7 +201,14 @@ function formatTime(value?: string | null) {
   const m = Number(minutes)
   if (Number.isNaN(h) || Number.isNaN(m)) return '—'
   const date = new Date(2000, 0, 1, h, m)
-  return new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date)
+  return new Intl.DateTimeFormat(intlLocale.value, { hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+function toTimeInputValue(value?: string | null) {
+  if (!value) return ''
+  const timePart = value.includes('T') ? (value.split('T')[1] || '') : value
+  const match = timePart.match(/^(\d{2}:\d{2})/)
+  return match ? match[1]! : ''
 }
 
 function moveMonth(delta: number) {
@@ -209,8 +217,8 @@ function moveMonth(delta: number) {
 
 function openCorrection(record: AttendanceRecord) {
   correctionRecord.value = record
-  correction.requested_punch_in = record.punch_in?.slice(0, 5) || ''
-  correction.requested_punch_out = record.punch_out?.slice(0, 5) || ''
+  correction.requested_punch_in = toTimeInputValue(record.punch_in)
+  correction.requested_punch_out = toTimeInputValue(record.punch_out)
   correction.reason = ''
 }
 
@@ -239,17 +247,18 @@ async function submitCorrection() {
   }
 }
 
+const recordByIdMap = computed(() => new Map(records.value.map(record => [record.id, record])))
 function hasPendingCorrection(recordId: number) {
-  return records.value.find(item => item.id === recordId)?.has_pending_correction || false
+  return recordByIdMap.value.get(recordId)?.has_pending_correction || false
 }
 </script>
 
 <template>
   <div class="people-page">
     <DataFeedback
-      :pending="pending"
-      :error="error"
-      :has-data="Boolean(attendanceData)"
+      :pending="personalView ? pending : scopedPending"
+      :error="personalView ? error : scopedError"
+      :has-data="personalView ? Boolean(attendanceData) : Boolean(scopedRecords)"
     />
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
@@ -461,7 +470,7 @@ function hasPendingCorrection(recordId: number) {
           </article>
         </div>
         <p class="border-t border-[var(--people-border)] px-5 py-3 text-xs text-muted">
-          Showing up to 100 records for {{ monthLabel }}. Use Reports for aggregated attendance analysis.
+          Showing {{ scopedRecords?.items.length || 0 }} of {{ scopedRecords?.total || 0 }} records for {{ monthLabel }}. Use Reports for aggregated attendance analysis.
         </p>
       </div>
       <div
@@ -703,68 +712,13 @@ function hasPendingCorrection(recordId: number) {
       </section>
     </template>
 
-    <UModal
+    <AttendanceCorrectionModal
+      v-model:correction="correction"
       :open="!!correctionRecord"
-      title="Request attendance correction"
-      description="Correct the punches and explain what happened."
-      @update:open="value => { if (!value) correctionRecord = null }"
-    >
-      <template #body>
-        <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <UFormField label="Correct punch in">
-            <UInput
-              v-model="correction.requested_punch_in"
-              class="w-full"
-              type="time"
-              size="lg"
-            />
-          </UFormField><UFormField label="Correct punch out">
-            <UInput
-              v-model="correction.requested_punch_out"
-              class="w-full"
-              type="time"
-              size="lg"
-            />
-          </UFormField>
-        </div>
-        <UFormField
-          class="mt-4"
-          label="Reason"
-          help="Explain what happened so your approver has enough context."
-          required
-        >
-          <UTextarea
-            v-model="correction.reason"
-            class="w-full"
-            :rows="4"
-            placeholder="For example: I forgot to check out after the client meeting."
-          />
-        </UFormField>
-        <UAlert
-          v-if="correction.reason && correction.reason.trim().length < 5"
-          class="mt-4"
-          color="warning"
-          variant="soft"
-          description="Please add a little more detail."
-        />
-        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <UButton
-            color="neutral"
-            variant="soft"
-            @click="correctionRecord = null"
-          >
-            Cancel
-          </UButton><UButton
-            icon="i-lucide-send"
-            :loading="correctionLoading"
-            :disabled="correctionLoading || correction.reason.trim().length < 5"
-            @click="submitCorrection"
-          >
-            Submit request
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      :loading="correctionLoading"
+      @close="correctionRecord = null"
+      @submit="submitCorrection"
+    />
     <ListPagination
       v-if="!personalView && scopedRecords"
       v-model:page="list.page.value"
@@ -773,35 +727,10 @@ function hasPendingCorrection(recordId: number) {
       :total-pages="scopedRecords?.total_pages"
       :loading="scopedPending"
     />
-    <section
+    <AttendanceCorrectionList
       v-if="personalView && attendanceData?.corrections"
-      class="mt-6"
-    >
-      <h3 class="font-semibold">
-        Correction requests
-      </h3>
-      <UEmpty
-        v-if="!attendanceData.corrections.items.length"
-        title="No correction requests"
-      />
-      <article
-        v-for="item in attendanceData.corrections.items"
-        :key="item.id"
-        class="flex items-center justify-between gap-3 border-b border-default py-3"
-      >
-        <div class="min-w-0">
-          <p class="text-sm font-medium">
-            {{ item.reason }}
-          </p>
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
-          <StatusBadge
-            :status="item.status"
-            :tooltip="item.rejection_reason || (item.requested_at ? `Requested: ${item.requested_at.slice(0, 10)}` : undefined)"
-          />
-        </div>
-      </article>
-    </section>
+      :items="attendanceData.corrections.items"
+    />
     <ListPagination
       v-if="personalView && attendanceData?.corrections"
       v-model:page="correctionList.page.value"

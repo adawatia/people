@@ -20,14 +20,14 @@ import uuid
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
 from core.erp_auth import ErpPrincipal, require_erp_scope
-from core.erp_batch import ErpBatchResult, record_batch
+from core.erp_batch import ErpBatchResult, apply_batch_status, record_batch
 from core.erp_nonce_store import get_global_nonce_store
 from core.settings import get_settings
 from db.models import AttendanceRecord, Employee, ErpOutboxEvent, ErpSyncBatch, LeaveBalance, LeaveType, now_ist
@@ -217,6 +217,7 @@ def _validate_window(from_date: date, to_date: date) -> None:
 )
 async def reconcile_attendance(
     request: AttendanceReconciliationRequest,
+    response: Response,
     principal: Annotated[ErpPrincipal, Depends(require_erp_scope("attendance:write"))],
     session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> ErpReconciliationResult:
@@ -233,8 +234,21 @@ async def reconcile_attendance(
             )
         ).scalars()
     )
+    record_erp_ids = {item.erp_record_id for item in request.records if item.erp_record_id}
+    extra_rows = (
+        list(
+            (
+                await session.execute(
+                    select(AttendanceRecord).where(AttendanceRecord.erp_record_id.in_(record_erp_ids))
+                )
+            ).scalars()
+        )
+        if record_erp_ids
+        else []
+    )
+    all_local_rows = {row.id: row for row in [*local_rows, *extra_rows]}.values()
     all_employee_ids = {item.employee_id for item in request.records if item.employee_id} | {
-        row.employee_id for row in local_rows
+        row.employee_id for row in all_local_rows
     }
     employee_codes = (
         dict(
@@ -258,8 +272,8 @@ async def reconcile_attendance(
             )
         ).all()
     )
-    by_erp_id = {row.erp_record_id: row for row in local_rows if row.erp_record_id}
-    by_key = {(row.employee_id, row.attendance_date): row for row in local_rows}
+    by_erp_id = {row.erp_record_id: row for row in all_local_rows if row.erp_record_id}
+    by_key = {(row.employee_id, row.attendance_date): row for row in all_local_rows}
 
     discrepancies: list[ReconcileDiscrepancy] = []
     seen_ids: set[str] = set()
@@ -351,6 +365,7 @@ async def reconcile_attendance(
         )
         await record_batch(session, applied, client_id=principal.client_id)
         await session.commit()
+        apply_batch_status(response, applied)
         result.applied = applied
     return result
 
@@ -372,6 +387,7 @@ class LeaveBalanceReconciliationRequest(BaseModel):
 )
 async def reconcile_leave_balances(
     request: LeaveBalanceReconciliationRequest,
+    response: Response,
     principal: Annotated[ErpPrincipal, Depends(require_erp_scope("leaves:write"))],
     session: Annotated[AsyncSession, Depends(get_async_session)],
 ) -> ErpReconciliationResult:
@@ -445,6 +461,7 @@ async def reconcile_leave_balances(
         )
         await record_batch(session, applied, client_id=principal.client_id)
         await session.commit()
+        apply_batch_status(response, applied)
         result.applied = applied
     return result
 

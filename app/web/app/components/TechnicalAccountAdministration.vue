@@ -136,15 +136,14 @@ async function copyTemporaryPassword() {
 }
 
 function runAccountSearch() {
-  if (pending.value) return
   const search = searchInput.value.trim()
   searchInput.value = search
   void list.update({ search })
 }
 
 function clearAccountFilters() {
-  searchInput.value = ''
   list.clear()
+  if (searchInput.value) searchInput.value = ''
 }
 </script>
 

@@ -10,19 +10,28 @@ const list = useListState({ sort_order: 'asc' })
 const auth = useAuth()
 const workspace = useWorkspace()
 
-const tab = ref<'attendance' | 'leave'>(auth.hasPermission('reports.attendance') ? 'attendance' : 'leave')
-const month = list.field('month', new Date().toISOString().slice(0, 7))
+const canAttendanceReport = computed(() => auth.hasPermission('reports.attendance'))
+const canLeaveReport = computed(() => auth.hasPermission('reports.leave'))
+const tab = ref<'attendance' | 'leave'>(canAttendanceReport.value ? 'attendance' : 'leave')
+const defaultMonth = localDateKey().slice(0, 7)
+const defaultYear = String(new Date().getFullYear())
+const month = list.field('month', defaultMonth)
 const year = computed({
-  get: () => Number(list.field('year', String(new Date().getFullYear())).value),
+  get: () => Number(list.field('year', defaultYear).value) || new Date().getFullYear(),
   set: (value) => {
-    void list.update({ year: value })
+    const parsed = Number(value)
+    if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) {
+      void list.update({ year: parsed })
+    }
   }
 })
 
-const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}`)
+const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}:${tab.value}`)
 const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, async (_app, { signal }) => {
   if (tab.value === 'attendance') {
-    const [yearValue, monthValue] = month.value.split('-').map(Number)
+    if (!canAttendanceReport.value) return { attendance: null, leave: null }
+    const validMonth = /^\d{4}-\d{2}$/.test(month.value) ? month.value : defaultMonth
+    const [yearValue, monthValue] = validMonth.split('-').map(Number)
     return {
       attendance: await api.request<AttendanceMatrix>('reports/attendance-matrix', {
         signal,
@@ -31,6 +40,7 @@ const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, asy
       leave: null
     }
   }
+  if (!canLeaveReport.value) return { attendance: null, leave: null }
   return {
     attendance: null,
     leave: await api.request<LeaveSummary>('reports/leave-summary', {
@@ -41,9 +51,6 @@ const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, asy
 }, { watch: [tab, month, year, list.query] })
 
 const data = useRetainedData(rawData)
-watch([tab, month, year], () => {
-  list.page.value = 1
-})
 
 const days = computed(() => Array.from({ length: data.value?.attendance?.total_days_in_month || 0 }, (_, index) => index + 1))
 
@@ -418,121 +425,13 @@ const leaveChartOption = computed<ECOption>(() => {
       </div>
     </section>
 
-    <section
+    <ReportsLeaveSummary
       v-else-if="tab === 'leave' && data?.leave"
-      class="people-card mt-5 overflow-hidden border border-[var(--people-border)]"
-    >
-      <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
-        <h3 class="font-semibold">
-          {{ t('reports.leaveChartTitle') }}
-        </h3>
-        <p class="mt-1 text-sm text-muted">
-          {{ t('reports.leaveChartSubtitle', { year }) }}
-        </p>
-        <ClientOnly>
-          <VChart
-            :theme="chartTheme"
-            class="mt-4 h-72 w-full"
-            :option="leaveChartOption"
-            autoresize
-            :aria-label="t('reports.leaveChartLabel')"
-          />
-          <template #fallback>
-            <USkeleton class="mt-4 h-72 w-full" />
-          </template>
-        </ClientOnly>
-      </div>
-
-      <div class="hidden overflow-x-auto md:block">
-        <table class="w-full min-w-[720px] text-left text-sm">
-          <thead class="bg-muted/5 text-xs text-muted">
-            <tr>
-              <th class="px-6 py-3">
-                {{ t('reports.columns.employee') }}
-              </th>
-              <th class="px-4 py-3">
-                {{ t('reports.columns.leaveType') }}
-              </th>
-              <th class="px-4 py-3 text-right">
-                {{ t('reports.columns.allocated') }}
-              </th>
-              <th class="px-4 py-3 text-right">
-                {{ t('reports.columns.used') }}
-              </th>
-              <th class="px-4 py-3 text-right">
-                {{ t('reports.columns.pending') }}
-              </th>
-              <th class="px-6 py-3 text-right">
-                {{ t('reports.columns.available') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[var(--people-border)]">
-            <tr
-              v-for="row in data?.leave?.items"
-              :key="`${row.employee_id}-${row.leave_type_code}`"
-            >
-              <td class="people-leave-emp px-6 py-3">
-                <UTooltip :text="`${row.employee_name} (${row.employee_code})`">
-                  <div class="min-w-0">
-                    <p class="truncate font-semibold">
-                      {{ row.employee_name }}
-                    </p>
-                    <p class="truncate text-xs text-muted">
-                      {{ row.employee_code }}
-                    </p>
-                  </div>
-                </UTooltip>
-              </td>
-              <td class="people-leave-type px-4 py-3">
-                <UTooltip :text="row.leave_type_name">
-                  <span class="block truncate">{{ row.leave_type_name }}</span>
-                </UTooltip>
-              </td>
-              <td class="px-4 py-3 text-right tabular-nums">
-                {{ row.allocated }}
-              </td>
-              <td class="px-4 py-3 text-right tabular-nums">
-                {{ row.used }}
-              </td>
-              <td class="px-4 py-3 text-right tabular-nums">
-                {{ row.pending }}
-              </td>
-              <td class="px-6 py-3 text-right font-semibold tabular-nums">
-                {{ row.available }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="divide-y divide-[var(--people-border)] md:hidden">
-        <article
-          v-for="row in data?.leave?.items"
-          :key="`${row.employee_id}-${row.leave_type_code}`"
-          class="p-4"
-        >
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-semibold">
-                {{ row.employee_name }}
-              </p>
-              <p class="mt-0.5 truncate text-xs text-muted">
-                {{ row.employee_code }} · {{ row.leave_type_name }}
-              </p>
-            </div>
-            <p class="shrink-0 text-xl font-semibold tabular-nums">
-              {{ row.available }}
-            </p>
-          </div>
-          <div class="mt-3 grid grid-cols-3 gap-2 text-xs text-muted tabular-nums">
-            <span>{{ row.allocated }} {{ t('reports.columns.allocated') }}</span>
-            <span>{{ row.used }} {{ t('reports.columns.used') }}</span>
-            <span>{{ row.pending }} {{ t('reports.columns.pending') }}</span>
-          </div>
-        </article>
-      </div>
-    </section>
+      :leave="data.leave"
+      :year="year"
+      :chart-option="leaveChartOption"
+      :chart-theme="chartTheme"
+    />
 
     <ListPagination
       v-if="tab === 'attendance' ? data?.attendance : data?.leave"

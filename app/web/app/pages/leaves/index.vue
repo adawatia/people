@@ -9,12 +9,10 @@ const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
 const toast = useToast()
+const { copyText } = useClipboardToast()
 
 function copyLeaveId(id: number) {
-  if (import.meta.client) {
-    navigator.clipboard?.writeText(String(id))
-    toast.add({ title: `Copied request #${id}`, color: 'success' })
-  }
+  void copyText(id, `Copied request #${id}`)
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
 const managementMode = computed(() => workspace.current.value === 'TEAM' || workspace.current.value === 'HR')
@@ -23,7 +21,7 @@ const submitting = ref(false)
 const cancellingId = ref<number | null>(null)
 const list = useListState({ status: 'ALL', sort_order: 'desc' })
 const filter = list.field('status')
-const today = new Date().toISOString().slice(0, 10)
+const today = localDateKey()
 const form = reactive({ leave_type_id: 0, from_date: today, to_date: today, half_day: false, reason: '' })
 
 const { data: rawData, pending, error, refresh } = await useAsyncData('my-leave', async (_app, { signal }) => {
@@ -47,15 +45,14 @@ function displayPending(balance: LeaveBalance) {
 function displayAvailable(balance: LeaveBalance) {
   return balance.available
 }
-function balanceIsSyncing(_balance: LeaveBalance) {
-  return false
-}
 const selectedBalance = computed(() => data.value?.balances.find(item => item.leave_type_id === form.leave_type_id))
 const estimatedDays = computed(() => {
   const from = new Date(`${form.from_date}T00:00:00`)
+  if (Number.isNaN(from.getTime())) return 0
+  if (form.half_day) return 0.5
   const to = new Date(`${form.to_date}T00:00:00`)
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0
-  return form.half_day ? 0.5 : Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
+  if (Number.isNaN(to.getTime()) || to < from) return 0
+  return Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
 })
 const formValid = computed(() => form.leave_type_id > 0 && estimatedDays.value > 0 && form.reason.trim().length >= 3)
 
@@ -65,10 +62,11 @@ watch(managementMode, () => {
 })
 
 function openApplication() {
+  const currentToday = localDateKey()
   const first = data.value?.balances.find(item => item.available > 0) || data.value?.balances[0]
   form.leave_type_id = first?.leave_type_id || data.value?.types[0]?.id || 0
-  form.from_date = today
-  form.to_date = today
+  form.from_date = currentToday
+  form.to_date = currentToday
   form.half_day = false
   form.reason = ''
   applyOpen.value = true
@@ -129,11 +127,12 @@ function cancelApplication(application: LeaveApplication) {
 async function confirmCancellation() {
   const application = cancelTarget.value
   if (!application) return
-  const leaveHasStarted = application.status === 'APPROVED' && application.from_date <= today && today <= application.to_date
+  const currentToday = localDateKey()
+  const leaveHasStarted = application.status === 'APPROVED' && application.from_date <= currentToday && currentToday <= application.to_date
   let body: { effective_date?: string, reason?: string } | undefined
   if (leaveHasStarted) {
     if (cancelReason.value.trim().length < 3) return
-    body = { effective_date: today, reason: cancelReason.value.trim() }
+    body = { effective_date: currentToday, reason: cancelReason.value.trim() }
   }
   cancellingId.value = application.id
   try {
@@ -258,16 +257,6 @@ async function confirmCancellation() {
             <div class="mt-3 flex justify-between text-xs text-muted">
               <span>{{ balance.used }} used</span><span>{{ displayPending(balance) }} pending</span><span>{{ balance.allocated }} allocated</span>
             </div>
-            <p
-              v-if="balanceIsSyncing(balance)"
-              class="mt-3 flex items-center gap-1.5 text-xs text-primary"
-            >
-              <UIcon
-                name="i-lucide-refresh-cw"
-                class="size-3.5"
-              />
-              Official balance is syncing with ERP
-            </p>
           </article>
         </div>
         <div
@@ -529,15 +518,6 @@ async function confirmCancellation() {
           class="h-14 w-full"
         />
       </div>
-      <UAlert
-        v-if="error"
-        class="m-5"
-        color="warning"
-        variant="soft"
-        title="Requests could not be loaded"
-        description="Refresh to try again."
-        :actions="[{ label: 'Refresh', onClick: () => refresh() }]"
-      />
       <div
         v-if="filteredApplications.length"
         class="divide-y divide-[var(--people-border)]"
@@ -580,113 +560,15 @@ async function confirmCancellation() {
       />
     </section>
 
-    <UModal
+    <LeavesApplyModal
       v-model:open="applyOpen"
-      title="Request leave"
-      description="The final day count is calculated by the leave policy."
-    >
-      <template #body>
-        <div class="mt-6 grid gap-5 sm:grid-cols-2">
-          <UFormField
-            class="sm:col-span-2"
-            label="Leave type"
-            required
-          >
-            <RemoteSelect
-              v-model="form.leave_type_id"
-              endpoint="leaves/types"
-              label="Select leave type"
-              :filters="{ is_active: true }"
-            />
-          </UFormField>
-          <UFormField
-            label="From"
-            required
-          >
-            <UInput
-              v-model="form.from_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="today"
-            />
-          </UFormField>
-          <UFormField
-            label="To"
-            :error="estimatedDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
-            required
-          >
-            <UInput
-              v-model="form.to_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="form.from_date"
-              :disabled="form.half_day"
-            />
-          </UFormField>
-          <label class="sm:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--people-border)] p-4"><UCheckbox v-model="form.half_day" /><span><span class="block text-sm font-semibold">Half-day leave</span><span class="mt-1 block text-xs text-muted">The start date will be used as the half-day date.</span></span></label>
-          <UFormField
-            class="sm:col-span-2"
-            label="Reason"
-            :error="form.reason && form.reason.trim().length < 3 ? 'Enter at least 3 characters.' : undefined"
-            required
-          >
-            <UTextarea
-              v-model="form.reason"
-              class="w-full"
-              :rows="4"
-              placeholder="Give your approver enough context."
-            />
-          </UFormField>
-        </div>
-        <div class="mt-5 grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 text-sm sm:grid-cols-3">
-          <div>
-            <p class="text-xs font-medium text-muted">
-              Estimated request
-            </p><p class="mt-1 font-semibold">
-              {{ estimatedDays }} day{{ estimatedDays === 1 ? '' : 's' }}
-            </p>
-          </div><div>
-            <p class="text-xs font-medium text-muted">
-              Available now
-            </p><p class="mt-1 font-semibold">
-              {{ selectedBalance?.available ?? 0 }} days
-            </p>
-          </div><div>
-            <p class="text-xs font-medium text-muted">
-              After approval
-            </p><p class="mt-1 font-semibold">
-              {{ Math.max(0, (selectedBalance?.available || 0) - estimatedDays) }} days
-            </p>
-          </div>
-        </div>
-        <UAlert
-          v-if="estimatedDays > (selectedBalance?.available || 0)"
-          class="mt-4"
-          color="warning"
-          variant="soft"
-          icon="i-lucide-triangle-alert"
-          description="This estimate exceeds your currently available balance. The server will validate the exact policy-adjusted duration."
-        />
-        <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
-          <UButton
-            color="neutral"
-            variant="soft"
-            @click="applyOpen = false"
-          >
-            Cancel
-          </UButton><UButton
-            icon="i-lucide-send"
-            :loading="submitting"
-            :disabled="submitting || !formValid"
-            @click="submitApplication"
-          >
-            Submit request
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      v-model:form="form"
+      :estimated-days="estimatedDays"
+      :selected-balance="selectedBalance"
+      :form-valid="formValid"
+      :submitting="submitting"
+      @submit="submitApplication"
+    />
     <ListPagination
       v-if="data?.applications"
       v-model:page="list.page.value"
@@ -696,46 +578,12 @@ async function confirmCancellation() {
       :loading="pending"
       label="requests"
     />
-    <UModal
-      :open="!!cancelTarget"
-      title="Cancel request"
-      description="Confirm cancellation. Approved leave that has started requires an early-return decision from your approver."
-      @update:open="value => { if (!value && !cancellingId) cancelTarget = null }"
-    >
-      <template #body>
-        <p class="text-sm text-muted">
-          This changes the request status and may restore unused leave or remove the work arrangement.
-        </p>
-        <UFormField
-          v-if="cancelTarget?.status === 'APPROVED' && cancelTarget.from_date <= today && today <= cancelTarget.to_date"
-          label="Early-return reason"
-          required
-          class="mt-4"
-        >
-          <UTextarea
-            v-model="cancelReason"
-            class="w-full"
-          />
-        </UFormField>
-      </template>
-      <template #footer>
-        <UButton
-          color="neutral"
-          variant="outline"
-          :disabled="!!cancellingId"
-          @click="cancelTarget = null"
-        >
-          Keep request
-        </UButton>
-        <UButton
-          color="error"
-          :loading="!!cancellingId"
-          :disabled="!!cancellingId || (cancelTarget?.status === 'APPROVED' && cancelTarget.from_date <= today && today <= cancelTarget.to_date) && cancelReason.trim().length < 3"
-          @click="confirmCancellation"
-        >
-          Confirm cancellation
-        </UButton>
-      </template>
-    </UModal>
+    <LeavesCancelModal
+      v-model:reason="cancelReason"
+      :target="cancelTarget"
+      :cancelling-id="cancellingId"
+      @close="cancelTarget = null"
+      @confirm="confirmCancellation"
+    />
   </div>
 </template>

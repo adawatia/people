@@ -9,12 +9,10 @@ const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
 const toast = useToast()
+const { copyText } = useClipboardToast()
 
 function copyArrangementId(id: number) {
-  if (import.meta.client) {
-    navigator.clipboard?.writeText(String(id))
-    toast.add({ title: `Copied request #${id}`, color: 'success' })
-  }
+  void copyText(id, `Copied request #${id}`)
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
@@ -23,8 +21,7 @@ const submitting = ref(false)
 const cancellingId = ref<number | null>(null)
 const list = useListState({ status: 'ALL', sort_order: 'desc' })
 const filter = list.field('status')
-const today = new Date().toISOString().slice(0, 10)
-const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
+const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: localDateKey(), to_date: localDateKey(), reason: '', destination_location: '', contact_phone: '' })
 
 const typeConfig: Record<WorkArrangementType, { label: string, description: string, icon: string, tone: string }> = {
   WORK_FROM_HOME: { label: 'Work from home', description: 'Request to work remotely from your residence', icon: 'i-lucide-house-wifi', tone: 'var(--people-forest)' },
@@ -44,13 +41,20 @@ const filtered = computed(() => requests.value?.items || [])
 const requestDays = computed(() => {
   const from = new Date(`${form.from_date}T00:00:00`)
   const to = new Date(`${form.to_date}T00:00:00`)
-  return to >= from ? Math.floor((to.getTime() - from.getTime()) / 86400000) + 1 : 0
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0
+  return Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
 })
+function arrangementDays(item: WorkArrangement): number {
+  const from = new Date(`${item.from_date}T00:00:00`)
+  const to = new Date(`${item.to_date}T00:00:00`)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 1
+  return Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
+}
 const formValid = computed(() => requestDays.value > 0 && form.reason.trim().length >= 5)
 
 watch(selfService, (isSelfService) => {
   requestOpen.value = false
-  filter.value = 'ALL'
+  list.clear()
   if (isSelfService && !employeeId.value) requests.value = null
 })
 
@@ -61,7 +65,8 @@ function formatDate(value?: string | null) {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
 function openRequest() {
-  Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
+  const currentToday = localDateKey()
+  Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: currentToday, to_date: currentToday, reason: '', destination_location: '', contact_phone: '' })
   requestOpen.value = true
 }
 async function submitRequest() {
@@ -251,7 +256,7 @@ async function confirmCancellation() {
                   <h4 class="break-words font-semibold">
                     {{ typeConfig[item.arrangement_type].label }}
                   </h4><p class="mt-1 text-xs text-muted">
-                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ Math.floor((new Date(`${item.to_date}T00:00:00`).getTime() - new Date(`${item.from_date}T00:00:00`).getTime()) / 86400000) + 1 }} day(s)
+                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ arrangementDays(item) }} day(s)
                   </p>
                 </div>
               </div><div class="flex items-center gap-1.5">
@@ -416,81 +421,15 @@ async function confirmCancellation() {
       />
     </section>
 
-    <UModal
+    <WorkArrangementsRequestModal
       v-model:open="requestOpen"
-      title="Request work from home"
-      description="Provide the dates and context for your approver."
-    >
-      <template #body>
-        <div class="mt-6 grid gap-5 sm:grid-cols-2">
-          <UFormField
-            label="From"
-            required
-          >
-            <UInput
-              v-model="form.from_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="today"
-            />
-          </UFormField><UFormField
-            label="To"
-            :error="requestDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
-            required
-          >
-            <UInput
-              v-model="form.to_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="form.from_date"
-            />
-          </UFormField><UFormField
-            class="sm:col-span-2"
-            label="Contact phone"
-            help="Optional number where you can be reached during this arrangement."
-          >
-            <UInput
-              v-model="form.contact_phone"
-              class="w-full"
-              size="xl"
-              type="tel"
-              icon="i-lucide-phone"
-            />
-          </UFormField><UFormField
-            class="sm:col-span-2"
-            label="Reason"
-            :error="form.reason && form.reason.trim().length < 5 ? 'Enter at least 5 characters.' : undefined"
-            required
-          >
-            <UTextarea
-              v-model="form.reason"
-              class="w-full"
-              :rows="4"
-              placeholder="Explain the business or personal context for your approver."
-            />
-          </UFormField>
-        </div><div class="mt-5 rounded-2xl bg-[var(--people-forest)] p-4 text-sm">
-          <span class="font-semibold">{{ requestDays }} day{{ requestDays === 1 ? '' : 's' }}</span><span class="ml-2 text-muted">requested as {{ typeConfig[form.arrangement_type].label.toLowerCase() }}</span>
-        </div><div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
-          <UButton
-            color="neutral"
-            variant="soft"
-            @click="requestOpen = false"
-          >
-            Cancel
-          </UButton><UButton
-            icon="i-lucide-send"
-            :loading="submitting"
-            :disabled="submitting || !formValid"
-            @click="submitRequest"
-          >
-            Submit request
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      v-model:form="form"
+      :type-label="typeConfig[form.arrangement_type].label"
+      :request-days="requestDays"
+      :form-valid="formValid"
+      :submitting="submitting"
+      @submit="submitRequest"
+    />
     <ListPagination
       v-if="requests"
       v-model:page="list.page.value"
@@ -500,35 +439,11 @@ async function confirmCancellation() {
       :loading="pending"
       label="requests"
     />
-    <UModal
+    <WorkArrangementsCancelModal
       :open="!!cancelTarget"
-      title="Cancel request"
-      description="Confirm cancellation. The work arrangement will no longer apply."
-      @update:open="value => { if (!value && !cancellingId) cancelTarget = null }"
-    >
-      <template #body>
-        <p class="text-sm text-muted">
-          This cancels the request and removes any approved work arrangement for its dates.
-        </p>
-      </template>
-      <template #footer>
-        <UButton
-          color="neutral"
-          variant="outline"
-          :disabled="!!cancellingId"
-          @click="cancelTarget = null"
-        >
-          Keep request
-        </UButton>
-        <UButton
-          color="error"
-          :loading="!!cancellingId"
-          :disabled="!!cancellingId"
-          @click="confirmCancellation"
-        >
-          Confirm cancellation
-        </UButton>
-      </template>
-    </UModal>
+      :cancelling-id="cancellingId"
+      @close="cancelTarget = null"
+      @confirm="confirmCancellation"
+    />
   </div>
 </template>

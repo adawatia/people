@@ -91,9 +91,8 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         user: User | None = None
         from sqlalchemy import select as sa_select
 
-        from core.database import get_async_session as _get_session
-
-        async for session in _get_session():
+        session = getattr(self.user_db, "session", None)
+        if session is not None:
             normalized_mobile = None
             try:
                 normalized_mobile = normalize_indian_mobile(login_value)
@@ -105,7 +104,25 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             stmt = sa_select(User).where(or_(*filters))
             result = await session.execute(stmt)
             user = result.scalar_one_or_none()
-            break
+        else:
+            from contextlib import aclosing
+
+            from core.database import get_async_session as _get_session
+
+            async with aclosing(_get_session()) as session_gen:
+                async for fallback_session in session_gen:
+                    normalized_mobile = None
+                    try:
+                        normalized_mobile = normalize_indian_mobile(login_value)
+                    except ValueError:
+                        pass
+                    filters = [User.username == login_value]
+                    if normalized_mobile:
+                        filters.append(User.mobile_number == normalized_mobile)
+                    stmt = sa_select(User).where(or_(*filters))
+                    result = await fallback_session.execute(stmt)
+                    user = result.scalar_one_or_none()
+                    break
 
         if user is None:
             # Run dummy hash to mitigate timing attacks (matching BaseUserManager pattern):
@@ -158,6 +175,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             # The email actually changed: force re-verification so a stale
             # verified flag cannot be carried over to the new address.
             updated_user.is_verified = False
+            await self.user_db.update(updated_user, {"is_verified": False})
 
         return updated_user
 

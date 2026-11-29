@@ -141,17 +141,49 @@ const templateSelectOptions = computed(() => flowsForWorkflow.value.map(flow => 
   value: flow.id
 })))
 
-// Searchable employee options for SPECIFIC_EMPLOYEE steps & simulator
+// Searchable employee options for SPECIFIC_EMPLOYEE steps & simulator (separate search states)
 const employeeSearch = ref('')
+const debouncedEmployeeSearch = ref('')
+let employeeSearchTimer: ReturnType<typeof setTimeout> | null = null
+watch(employeeSearch, (val) => {
+  if (employeeSearchTimer) clearTimeout(employeeSearchTimer)
+  employeeSearchTimer = setTimeout(() => {
+    debouncedEmployeeSearch.value = val.trim()
+  }, 200)
+})
 const { data: employeePage, pending: loadingEmployees } = useLazyAsyncData(
   'workflow-employee-picker',
-  () => api.request<EmployeePage>('employees/', {
-    query: { status: 'ACTIVE', page: 1, page_size: 25, search: employeeSearch.value.trim() || undefined }
+  (_app, { signal }) => api.request<EmployeePage>('employees/', {
+    query: { status: 'ACTIVE', page: 1, page_size: 25, search: debouncedEmployeeSearch.value || undefined },
+    signal
   }),
-  { watch: [employeeSearch] }
+  { watch: [debouncedEmployeeSearch] }
 )
 
 const employeeOptions = computed(() => (employeePage.value?.items || []).map(emp => ({
+  id: emp.id,
+  label: `${emp.full_name || `${emp.first_name} ${emp.last_name || ''}`.trim()} (${emp.employee_code})`
+})))
+
+const simulatorEmployeeSearch = ref('')
+const debouncedSimSearch = ref('')
+let simSearchTimer: ReturnType<typeof setTimeout> | null = null
+watch(simulatorEmployeeSearch, (val) => {
+  if (simSearchTimer) clearTimeout(simSearchTimer)
+  simSearchTimer = setTimeout(() => {
+    debouncedSimSearch.value = val.trim()
+  }, 200)
+})
+const { data: simulatorEmployeePage, pending: loadingSimulatorEmployees } = useLazyAsyncData(
+  'workflow-simulator-employee-picker',
+  (_app, { signal }) => api.request<EmployeePage>('employees/', {
+    query: { status: 'ACTIVE', page: 1, page_size: 25, search: debouncedSimSearch.value || undefined },
+    signal
+  }),
+  { watch: [debouncedSimSearch] }
+)
+
+const simulatorEmployeeOptions = computed(() => (simulatorEmployeePage.value?.items || []).map(emp => ({
   id: emp.id,
   label: `${emp.full_name || `${emp.first_name} ${emp.last_name || ''}`.trim()} (${emp.employee_code})`
 })))
@@ -304,6 +336,9 @@ function startEditFlow(flow: ApprovalFlow) {
   form.description = flow.description || ''
   form.scope_type = flow.scope_type
   form.scope_id = flow.scope_id || 0
+  form.unit_filter = 0
+  form.requester_role = 'ANY'
+  form.template_only = false
   form.steps = flow.steps.map(step => ({
     uid: nextUid(),
     approver_type: step.approver_type,
@@ -312,6 +347,16 @@ function startEditFlow(flow: ApprovalFlow) {
   }))
   studioTab.value = 'builder'
 }
+
+watch(() => form.unit_filter, () => {
+  if (form.scope_type === 'DEPARTMENT') {
+    form.scope_id = 0
+  }
+})
+
+watch(() => assignForm.unit_filter, () => {
+  assignForm.scope_ids = []
+})
 
 function openFlowFromRule(rule: ApprovalFlowAssignment) {
   const match = (flows.value || []).find(f => f.id === rule.flow_id)
@@ -466,23 +511,34 @@ async function deleteFlow(flow: ApprovalFlow) {
 // Live Flow Simulator
 const simulatorEmployeeId = ref<number | undefined>(undefined)
 const previewLoading = ref(false)
+const previewError = ref('')
 const previewResult = ref<ApprovalFlowPreviewResponse | null>(null)
+let previewAbort: AbortController | null = null
 
 async function runPreview() {
   if (!simulatorEmployeeId.value) return
+  previewAbort?.abort()
+  previewAbort = new AbortController()
+  const { signal } = previewAbort
   previewLoading.value = true
+  previewError.value = ''
   try {
     previewResult.value = await api.request<ApprovalFlowPreviewResponse>('approval-flows/preview', {
       method: 'POST',
+      signal,
       body: {
         workflow_type: activeWorkflow.value,
         employee_id: simulatorEmployeeId.value
       }
     })
-  } catch {
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') return
     previewResult.value = null
+    previewError.value = extractApiError(err, t('workflows.loadError'))
   } finally {
-    previewLoading.value = false
+    if (!signal.aborted) {
+      previewLoading.value = false
+    }
   }
 }
 
@@ -981,6 +1037,7 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
                         v-model="step.approver_type"
                         :items="approverOptions"
                         class="w-full"
+                        @update:model-value="step.approver_type !== 'SPECIFIC_EMPLOYEE' && (step.specific_employee_id = undefined)"
                       />
                     </UFormField>
                     <UFormField :label="t('workflows.fields.stepLabel')">
@@ -1051,80 +1108,15 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
         </section>
 
         <div class="space-y-5">
-          <section class="people-card space-y-4 p-5">
-            <div>
-              <h2 class="text-base font-semibold">
-                {{ t('workflows.simulatorHeading') }}
-              </h2>
-              <p class="mt-0.5 text-xs text-muted">
-                {{ t('workflows.simulatorSubtitle') }}
-              </p>
-            </div>
-            <UFormField :label="t('workflows.fields.testEmployee')">
-              <USelectMenu
-                v-model="simulatorEmployeeId"
-                v-model:search-term="employeeSearch"
-                :items="employeeOptions"
-                value-key="id"
-                label-key="label"
-                :loading="loadingEmployees"
-                :placeholder="t('workflows.fields.selectEmployee')"
-                class="w-full"
-              />
-            </UFormField>
-
-            <div
-              v-if="previewLoading"
-              class="space-y-2"
-            >
-              <USkeleton class="h-12 rounded-xl" />
-              <USkeleton class="h-12 rounded-xl" />
-            </div>
-
-            <div
-              v-else-if="previewResult"
-              class="space-y-2.5"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--people-canvas)] px-3 py-2">
-                <span class="text-xs font-semibold">{{ previewResult.flow_name }}</span>
-                <UBadge
-                  :label="previewResult.scope_type === 'BUILTIN_DEFAULT' ? 'Default' : t(`workflows.scopes.${previewResult.scope_type}`)"
-                  color="primary"
-                  variant="soft"
-                  size="xs"
-                />
-              </div>
-              <p
-                v-if="previewResult.matched_rule_summary"
-                class="text-xs text-muted"
-              >
-                <span class="font-semibold">{{ t('workflows.matchedRuleLabel') }}:</span>
-                {{ previewResult.matched_rule_summary }}
-              </p>
-              <ol class="space-y-2">
-                <li
-                  v-for="pstep in previewResult.steps"
-                  :key="pstep.step_order"
-                  class="flex items-start justify-between gap-2 rounded-xl border border-[var(--people-border)] px-3 py-2 text-xs"
-                >
-                  <div>
-                    <p class="font-semibold">
-                      {{ pstep.step_order }}. {{ pstep.label || t(`workflow.approverTypes.${pstep.approver_type}`) }}
-                    </p>
-                    <p class="mt-0.5 text-muted">
-                      <template v-if="pstep.resolved_employee_name">
-                        {{ pstep.resolved_employee_name }}<span v-if="pstep.resolved_employee_code"> ({{ pstep.resolved_employee_code }})</span>
-                      </template>
-                      <template v-else-if="pstep.reason">
-                        {{ pstep.reason }}
-                      </template>
-                    </p>
-                  </div>
-                  <StatusBadge :status="pstep.status" />
-                </li>
-              </ol>
-            </div>
-          </section>
+          <WorkflowsFlowSimulator
+            v-model:employee-id="simulatorEmployeeId"
+            v-model:search-term="simulatorEmployeeSearch"
+            :employee-options="simulatorEmployeeOptions"
+            :loading-employees="loadingSimulatorEmployees"
+            :preview-loading="previewLoading"
+            :preview-error="previewError"
+            :preview-result="previewResult"
+          />
 
           <section class="people-card space-y-4 p-5">
             <div class="flex items-center justify-between gap-2">
@@ -1229,123 +1221,18 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
       </div>
     </template>
 
-    <!-- Guided Multi-Department + Role Assignment Modal -->
-    <UModal
+    <WorkflowsAssignModal
       v-model:open="assignModalOpen"
-      :title="t('workflows.assignHeading')"
-      :description="t('workflows.assignSubtitle')"
-    >
-      <template #body>
-        <div class="space-y-4">
-          <UAlert
-            v-if="flowsForWorkflow.length === 0"
-            color="warning"
-            variant="soft"
-            icon="i-lucide-info"
-            :title="t('workflows.noFlowsTitle')"
-            :description="t('workflows.noFlowsDescription')"
-          >
-            <template #actions>
-              <UButton
-                size="xs"
-                @click="assignModalOpen = false; studioTab = 'builder'"
-              >
-                {{ t('workflows.createHeading') }}
-              </UButton>
-            </template>
-          </UAlert>
-
-          <UFormField
-            :label="t('workflows.fields.flowTemplate')"
-            required
-          >
-            <USelect
-              v-model="assignForm.flow_id"
-              :items="templateSelectOptions"
-              :placeholder="t('workflows.fields.selectTemplate')"
-              class="w-full"
-            />
-          </UFormField>
-
-          <div class="grid gap-3 sm:grid-cols-2">
-            <UFormField :label="t('workflows.fields.scope')">
-              <USelect
-                v-model="assignForm.scope_type"
-                :items="scopeOptions"
-                class="w-full"
-                @update:model-value="assignForm.scope_ids = []"
-              />
-            </UFormField>
-            <UFormField :label="t('workflows.fields.requesterRole')">
-              <USelect
-                v-model="assignForm.requester_role"
-                :items="roleOptions"
-                class="w-full"
-              />
-            </UFormField>
-          </div>
-
-          <UFormField
-            v-if="assignForm.scope_type === 'UNIT'"
-            :label="t('workflows.fields.units')"
-            required
-          >
-            <USelectMenu
-              v-model="assignForm.scope_ids"
-              :items="unitMenuOptions"
-              value-key="id"
-              label-key="label"
-              multiple
-              :placeholder="t('workflows.fields.selectUnits')"
-              class="w-full"
-            />
-          </UFormField>
-
-          <template v-if="assignForm.scope_type === 'DEPARTMENT'">
-            <UFormField :label="t('workflows.fields.unit')">
-              <RemoteSelect
-                v-model="assignForm.unit_filter"
-                endpoint="org/units"
-                :label="t('workflows.fields.allUnits')"
-                clearable
-              />
-            </UFormField>
-            <UFormField
-              :label="t('workflows.fields.departments')"
-              required
-            >
-              <USelectMenu
-                v-model="assignForm.scope_ids"
-                :items="departmentMenuOptions"
-                value-key="id"
-                label-key="label"
-                multiple
-                :placeholder="t('workflows.fields.selectDepartments')"
-                class="w-full"
-              />
-            </UFormField>
-          </template>
-        </div>
-      </template>
-      <template #footer>
-        <div class="flex justify-end gap-2">
-          <UButton
-            color="neutral"
-            variant="ghost"
-            @click="assignModalOpen = false"
-          >
-            {{ t('common.cancel') }}
-          </UButton>
-          <UButton
-            icon="i-lucide-check"
-            :loading="assigning"
-            :disabled="assigning || flowsForWorkflow.length === 0"
-            @click="submitAssignment"
-          >
-            {{ t('workflows.applyAssignment') }}
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      v-model:assign-form="assignForm"
+      :flows-count="flowsForWorkflow.length"
+      :template-select-options="templateSelectOptions"
+      :scope-options="scopeOptions"
+      :role-options="roleOptions"
+      :unit-menu-options="unitMenuOptions"
+      :department-menu-options="departmentMenuOptions"
+      :assigning="assigning"
+      @open-builder="studioTab = 'builder'"
+      @submit="submitAssignment"
+    />
   </div>
 </template>

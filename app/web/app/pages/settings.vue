@@ -11,6 +11,9 @@ const pageTitle = computed(() => isTechnicalAdmin.value ? t('nav.systemAdministr
 useSeoMeta({ title: () => pageTitle.value })
 
 const username = ref(auth.user.value?.username || '')
+watch(() => auth.user.value?.username, (next) => {
+  if (next && !usernamePassword.value) username.value = next
+})
 const usernamePassword = ref('')
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -176,6 +179,9 @@ async function disableMfa() {
   try {
     await api.request('auth/mfa/disable', { method: 'POST', body: { current_password: mfaPassword.value } })
     mfaPassword.value = ''
+    mfaCode.value = ''
+    pendingEnrollment.value = null
+    regeneratedCodes.value = []
     await loadMfaStatus()
     toast.add({ title: 'Authenticator removed', color: 'success' })
   } catch (error) {
@@ -223,8 +229,9 @@ async function revokeAllSessions() {
   revokingSession.value = 'all'
   try {
     await api.request('auth/sessions', { method: 'DELETE' })
+    const redirectTarget = isTechnicalAdmin.value ? '/admin/login?notice=password-changed' : '/login'
     auth.clear()
-    await navigateTo('/login')
+    await navigateTo(redirectTarget)
   } catch (error) {
     toast.add({ title: 'Could not sign out everywhere', description: message(error), color: 'error' })
   } finally {
@@ -232,7 +239,6 @@ async function revokeAllSessions() {
   }
 }
 
-const deviceLabel = (session: SessionSummary) => formatDeviceLabel(session.user_agent)
 const shortTime = (value: string | null | undefined) => value ? new Date(value).toLocaleString() : '—'
 
 onMounted(async () => {
@@ -368,7 +374,7 @@ onMounted(async () => {
         <UInput
           v-model="username"
           :aria-invalid="Boolean(usernameError)"
-          aria-describedby="username-save-error"
+          :aria-describedby="usernameError ? 'username-save-error' : undefined"
           class="w-full max-w-md"
           icon="i-lucide-user-round-cog"
           placeholder="Enter username"
@@ -382,7 +388,7 @@ onMounted(async () => {
         <AuthPasswordInput
           v-model="usernamePassword"
           :aria-invalid="Boolean(usernameError)"
-          aria-describedby="username-save-error"
+          :aria-describedby="usernameError ? 'username-save-error' : undefined"
           class="w-full max-w-md"
 
           icon="i-lucide-lock-keyhole"
@@ -425,7 +431,7 @@ onMounted(async () => {
           <AuthPasswordInput
             id="current-password"
             v-model="currentPassword"
-            aria-describedby="password-save-error"
+            :aria-describedby="passwordError ? 'password-save-error' : undefined"
             class="mt-2 w-full"
 
             icon="i-lucide-lock-keyhole"
@@ -444,7 +450,7 @@ onMounted(async () => {
 
             icon="i-lucide-key-round"
             autocomplete="new-password"
-            aria-describedby="new-password-help password-save-error"
+            :aria-describedby="passwordError ? 'new-password-help password-save-error' : 'new-password-help'"
           />
           <p
             id="new-password-help"
@@ -572,7 +578,7 @@ onMounted(async () => {
           <UButton
             variant="ghost"
             :disabled="busyMfa"
-            @click="pendingEnrollment = null"
+            @click="pendingEnrollment = null; mfaPassword = ''; mfaCode = ''"
           >
             Cancel
           </UButton>
@@ -649,84 +655,14 @@ onMounted(async () => {
       </template>
     </section>
 
-    <section class="people-card space-y-4 p-5 sm:p-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="font-semibold">
-            Signed-in devices
-          </h3>
-          <p class="mt-1 text-sm text-muted">
-            Sessions currently able to act as you. Revoke anything you do not recognise.
-          </p>
-        </div>
-        <UButton
-          v-if="sessions.length > 1"
-          color="error"
-          variant="soft"
-          size="sm"
-          icon="i-lucide-log-out"
-          :loading="revokingSession === 'all'"
-          :disabled="revokingSession !== null || loadingSessions"
-          @click="revokeAllSessions"
-        >
-          Sign out everywhere
-        </UButton>
-      </div>
-      <p
-        v-if="loadingSessions"
-        role="status"
-        class="text-sm text-muted"
-      >
-        Loading signed-in devices…
-      </p>
-      <UAlert
-        v-if="sessionsError"
-        color="error"
-        title="Devices could not be loaded"
-        :description="sessionsError"
-        :actions="[{ label: 'Retry', onClick: loadSessions }]"
-      />
-      <ul class="divide-y divide-[var(--people-border)]">
-        <li
-          v-for="device in sessions"
-          :key="device.id"
-          class="flex flex-wrap items-center justify-between gap-3 py-3"
-        >
-          <div class="min-w-0">
-            <p class="break-words text-sm font-medium">
-              {{ deviceLabel(device) }}
-              <UBadge
-                v-if="device.is_current"
-                size="sm"
-                variant="soft"
-                class="ml-2"
-              >
-                This device
-              </UBadge>
-            </p>
-            <p class="mt-1 text-xs text-muted">
-              Last used {{ shortTime(device.last_used_at || device.created_at) }} · {{ device.ip_address || 'unknown address' }}
-            </p>
-          </div>
-          <UButton
-            v-if="!device.is_current"
-            size="sm"
-            variant="ghost"
-            color="error"
-            :loading="revokingSession === device.id"
-            :disabled="revokingSession !== null || loadingSessions"
-            @click="revokeSession(device.id)"
-          >
-            Revoke
-          </UButton>
-        </li>
-        <li
-          v-if="!loadingSessions && !sessionsError && !sessions.length"
-          class="py-3 text-sm text-muted"
-        >
-          No active sessions found.
-        </li>
-      </ul>
-    </section>
+    <SettingsSessionsCard
+      :sessions="sessions"
+      :loading="loadingSessions"
+      :error="sessionsError"
+      :revoking-session="revokingSession"
+      @reload="loadSessions"
+      @revoke="revokeSession"
+      @revoke-all="revokeAllSessions"
+    />
   </div>
 </template>

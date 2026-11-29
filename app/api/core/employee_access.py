@@ -77,6 +77,11 @@ class EmployeeAccessScope:
         """
         return not (self.organization or self.unit_ids or self.department_ids)
 
+    @property
+    def is_empty(self) -> bool:
+        """True when the scope grants no access at all (not even self)."""
+        return not (self.organization or self.unit_ids or self.department_ids or self.employee_ids)
+
 
 async def get_current_employee(user: User, session: AsyncSession) -> Employee:
     """Return the Employee profile linked to this login, or 403 if none."""
