@@ -71,7 +71,7 @@ test('shifts loads the selected tab and keeps its filters independent', async ({
   await expect(page.getByText('Preview shift', { exact: true })).toBeVisible()
   expect(requests.some(path => path.includes('/assignments'))).toBe(false)
   requests.length = 0
-  await page.getByRole('button', { name: 'Assignments', exact: true }).click()
+  await page.getByRole('tab', { name: 'Assignments', exact: true }).click()
   await expect(page.getByText('Preview Employee', { exact: true }).first()).toBeVisible()
   expect(requests.some(path => path === '/api/hrms/shifts/')).toBe(false)
   requests.length = 0
@@ -128,7 +128,7 @@ for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 7
 test('frontend search clear/reset and optional selection', async ({ page }) => {
   await setup(page)
   await visit(page, 'Employees')
-  const search = page.getByRole('textbox', { name: 'Search', exact: true })
+  const search = page.getByRole('searchbox', { name: 'Search', exact: true })
   await search.fill('Preview')
   await page.getByRole('button', { name: 'Clear search', exact: true }).click()
   await expect(search).toHaveValue('')
@@ -140,6 +140,23 @@ test('frontend search clear/reset and optional selection', async ({ page }) => {
   await search.fill('Preview')
   await page.getByRole('button', { name: 'Reset filters' }).click()
   await expect(search).toHaveValue('')
+})
+test('mobile filter bar gives search full width without placeholder cropping and hides empty pagination', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setup(page)
+  await page.route('**/api/hrms/overtime**', r => r.fulfill({ json: { items: [], total: 0, page: 1, page_size: 25, total_pages: 1, has_next: false, has_prev: false } }))
+  await visit(page, 'Approvals')
+  const search = page.getByRole('searchbox', { name: 'Search', exact: true })
+  await expect(search).toBeVisible()
+  const box = await search.boundingBox()
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(260)
+  const filtersBtn = page.getByRole('button', { name: /Filters/i })
+  await expect(filtersBtn).toBeVisible()
+  await filtersBtn.click()
+  await expect(page.getByRole('button', { name: /Hide/i })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(1)
+  await page.getByRole('button', { name: /Overtime/i }).click()
+  await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(0)
 })
 test('executive validation, clear/reset and exception pagination', async ({ page }) => {
   await setup(page, 'EXECUTIVE', { business_role: 'ORGANIZATION_OWNER', scope_type: 'ORGANIZATION', permissions: [...permissions, 'dashboard.view_organization'] })
