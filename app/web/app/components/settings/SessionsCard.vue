@@ -42,13 +42,18 @@ const shortTime = (value: string | null | undefined) => value ? new Date(value).
         Sign out everywhere
       </UButton>
     </div>
-    <p
+    <div
       v-if="loading"
+      class="space-y-3"
       role="status"
-      class="text-sm text-muted"
     >
-      Loading signed-in devices…
-    </p>
+      <span class="sr-only">Loading signed-in devices…</span>
+      <USkeleton
+        v-for="i in 3"
+        :key="i"
+        class="h-14 w-full rounded-xl"
+      />
+    </div>
     <UAlert
       v-if="error"
       color="error"

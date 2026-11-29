@@ -55,7 +55,7 @@ const data = useRetainedData(rawData)
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
       :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search name, code or email"
+      search-placeholder="Search name, code, email"
       @clear="list.clear"
     >
       <UFormField label="Unit">
@@ -101,16 +101,11 @@ const data = useRetainedData(rawData)
           Page {{ data?.page || 1 }} of {{ data?.total_pages || 1 }}
         </p>
       </div>
-      <div
+      <ListSkeleton
         v-if="pending && !data"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="i in 7"
-          :key="i"
-          class="h-16 w-full"
-        />
-      </div>
+        variant="table"
+        :count="6"
+      />
       <ListEmptyState
         v-else-if="!error && !data?.items.length"
         title="No employees found"
@@ -119,7 +114,10 @@ const data = useRetainedData(rawData)
         icon="i-lucide-users-round"
         @reset="list.clear"
       />
-      <div v-else-if="data?.items.length">
+      <div
+        v-else-if="data?.items.length"
+        :class="{ 'people-refetching': pending }"
+      >
         <div class="divide-y divide-[var(--people-border)] md:hidden">
           <NuxtLink
             v-for="item in data.items"

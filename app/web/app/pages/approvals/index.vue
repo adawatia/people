@@ -305,7 +305,7 @@ async function rejectRequest() {
       :active="leaveList.active.value"
       :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
       label="Filter leave approvals"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
       @clear="leaveList.clear"
     />
     <ListControls
@@ -316,7 +316,7 @@ async function rejectRequest() {
       :active="workList.active.value"
       :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
       label="Filter work arrangement approvals"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
       @clear="workList.clear"
     />
     <ListControls
@@ -327,7 +327,7 @@ async function rejectRequest() {
       :active="overtimeList.active.value"
       :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
       label="Filter overtime approvals"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
       @clear="overtimeList.clear"
     />
 
@@ -351,22 +351,16 @@ async function rejectRequest() {
       :actions="[{ label: 'Refresh approvals', onClick: () => activeTab === 'leave' ? leaveQueue.refresh() : activeTab === 'work' ? workQueue.refresh() : overtimeQueue.refresh() }]"
     />
 
-    <div
+    <ListSkeleton
       v-if="activePending && !(activeTab === 'leave' ? leaveQueueData : activeTab === 'work' ? workQueueData : overtimeQueueData)"
-      class="mt-6 grid gap-4 xl:grid-cols-2"
-    >
-      <div
-        v-for="index in 4"
-        :key="index"
-        class="people-card p-6"
-      >
-        <USkeleton class="h-5 w-40" /><USkeleton class="mt-4 h-24 w-full" /><USkeleton class="mt-5 h-10 w-full" />
-      </div>
-    </div>
+      variant="cards"
+      :count="4"
+    />
 
     <div
       v-else-if="activeTab === 'leave' && leaveQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
+      :class="{ 'people-refetching': activePending }"
     >
       <ApprovalsLeaveCard
         v-for="item in leaveQueueData?.items"
@@ -386,6 +380,7 @@ async function rejectRequest() {
     <div
       v-else-if="activeTab === 'work' && workQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
+      :class="{ 'people-refetching': activePending }"
     >
       <ApprovalsWorkArrangementCard
         v-for="item in workQueueData?.items"
@@ -404,6 +399,7 @@ async function rejectRequest() {
     <section
       v-else-if="activeTab === 'overtime' && overtimeQueueData?.items.length"
       class="mt-6 grid gap-4 xl:grid-cols-2"
+      :class="{ 'people-refetching': activePending }"
     >
       <ApprovalsOvertimeCard
         v-for="item in overtimeQueueData.items"

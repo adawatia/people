@@ -45,12 +45,12 @@ const emit = defineEmits<{
           v-if="props.pending"
           class="space-y-3"
         >
-          <p
+          <span
+            class="sr-only"
             role="status"
-            class="dashboard-sync"
           >
             Loading employees…
-          </p>
+          </span>
           <USkeleton
             v-for="i in 3"
             :key="i"

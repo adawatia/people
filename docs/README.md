@@ -1,6 +1,6 @@
-# People HRMS Documentation Hub
+# HR365° HRMS Documentation Hub
 
-Welcome to the central technical documentation directory for **People HRMS (Emploi)**.
+Welcome to the central technical documentation directory for **HR365° HRMS**.
 
 All documentation is structured into specialized categories below.
 

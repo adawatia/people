@@ -87,7 +87,7 @@ test('MFA supports recovery codes, errors and cancellation', async ({ page }) =>
   await page.getByRole('button', { name: 'Verify and sign in' }).click()
   await expect(page.getByRole('alert')).toContainText('That code was not accepted.')
   await page.getByRole('button', { name: 'Back to sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Sign in to Emploi' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Sign in to HR365°' })).toBeVisible()
 })
 
 test('MFA enrollment requires desktop screen and provides recovery key download on desktop', async ({ page }) => {

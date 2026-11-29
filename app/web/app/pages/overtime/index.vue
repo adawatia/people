@@ -173,7 +173,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
           :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
-          :search-placeholder="selfService ? 'Search overtime records' : 'Search employee name or code'"
+          :search-placeholder="selfService ? 'Search overtime' : 'Search name or code'"
           @clear="list.clear"
         >
           <template #quick>
@@ -190,16 +190,11 @@ const overtimeChartOption = computed<ECOption>(() => ({
             </UButton>
           </template>
         </ListControls>
-        <div
+        <ListSkeleton
           v-if="pending && !data"
-          class="space-y-3 p-5"
-        >
-          <USkeleton
-            v-for="i in 4"
-            :key="i"
-            class="h-16 w-full"
-          />
-        </div>
+          variant="rows"
+          :count="4"
+        />
         <ListEmptyState
           v-else-if="!error && !filtered.length"
           title="No overtime records"
@@ -211,6 +206,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
         <div
           v-else-if="filtered.length"
           class="divide-y divide-(--people-border)"
+          :class="{ 'people-refetching': pending }"
         >
           <article
             v-for="item in filtered"

@@ -444,5 +444,38 @@
       "setupKey": "सेटअप कुंजी",
       "setupKeyInstructions": "अपने ऑथेंटिकेटर ऐप में “सेटअप कुंजी दर्ज करें” चुनें और समय-आधारित विकल्प चुनें।"
     }
+  },
+  "pwa": {
+    "updateTitle": "नया अपडेट उपलब्ध है",
+    "updateDescription": "HR365° का नया संस्करण तैयार है। अपडेट लागू करने के लिए रीलोड करें।",
+    "reload": "रीलोड करें",
+    "later": "बाद में",
+    "installTitle": "HR365° इंस्टॉल करें",
+    "installDescription": "तेज़ लॉन्च और ऐप जैसे अनुभव के लिए HR365° को अपने डिवाइस में जोड़ें।",
+    "installAction": "ऐप इंस्टॉल करें",
+    "notNow": "अभी नहीं",
+    "iosInstallDescription": "Safari में Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।"
+  },
+  "notificationsCenter": {
+    "view": "देखें",
+    "enableDesktop": "डेस्कटॉप अलर्ट",
+    "desktopOn": "अलर्ट चालू",
+    "desktopEnabledTitle": "डेस्कटॉप अलर्ट सक्षम हैं",
+    "desktopEnabledDesc": "नई सूचनाएँ आने पर आपको पॉप-अप अलर्ट मिलेंगे।",
+    "desktopBlockedTitle": "सूचनाएँ अवरुद्ध हैं",
+    "desktopBlockedDesc": "डेस्कटॉप अलर्ट सक्षम करने के लिए ब्राउज़र सेटिंग में इस साइट के लिए सूचनाओं की अनुमति दें।",
+    "emptyTitle": "कोई हालिया सूचना नहीं",
+    "emptyDesc": "नए अपडेट और अनुमोदन अलर्ट यहाँ दिखाई देंगे।",
+    "viewAll": "सभी सूचनाएँ देखें"
+  },
+  "banners": {
+    "regionLabel": "सिस्टम बैनर",
+    "offlineTitle": "आप ऑफ़लाइन हैं",
+    "offlineDescription": "कनेक्शन बहाल होने तक बदलाव सहेजे नहीं जा सकते।",
+    "onlineTitle": "वापस ऑनलाइन",
+    "mfaTitle": "दो-चरणीय सत्यापन से अपना खाता सुरक्षित करें",
+    "mfaDescription": "बेहतर साइन-इन सुरक्षा के लिए सेटिंग्स में ऑथेंटिकेटर ऐप सक्षम करें।",
+    "reviewSecurity": "सुरक्षा देखें",
+    "dismiss": "खारिज करें"
   }
 }

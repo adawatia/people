@@ -114,13 +114,10 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
         title="Technical metrics could not be loaded"
         :actions="[{ label: 'Retry', onClick: () => refreshTechnical() }]"
       />
-      <p
-        v-if="technicalPending"
-        class="dashboard-sync"
-        role="status"
-      >
-        {{ technicalMetrics ? 'Updating technical metrics…' : 'Loading technical metrics…' }}
-      </p>
+      <DataFeedback
+        :pending="technicalPending"
+        :has-data="Boolean(technicalMetrics)"
+      />
       <DashboardSummary
         :items="technicalStats"
         variant="technical"
@@ -171,13 +168,10 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
         description="Please try again. Any displayed results are from the last successful update."
         :actions="[{ label: 'Refresh dashboard', onClick: () => refresh() }]"
       />
-      <p
-        v-if="pending"
-        class="dashboard-sync"
-        role="status"
-      >
-        {{ data ? 'Updating dashboard…' : 'Loading dashboard…' }}
-      </p>
+      <DataFeedback
+        :pending="pending"
+        :has-data="Boolean(data)"
+      />
       <DashboardSummary
         :items="stats"
         :pending="pending"

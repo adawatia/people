@@ -210,7 +210,7 @@ async function confirmCancellation() {
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
           :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-          search-placeholder="Search work arrangements"
+          search-placeholder="Search requests"
           @clear="list.clear"
         >
           <template #quick>
@@ -227,19 +227,16 @@ async function confirmCancellation() {
             </UButton>
           </template>
         </ListControls>
-        <div
+        <ListSkeleton
           v-if="pending && !requests"
-          class="grid gap-4 p-5 sm:grid-cols-2"
-        >
-          <USkeleton
-            v-for="index in 4"
-            :key="index"
-            class="h-40 rounded-2xl"
-          />
-        </div>
+          variant="cards"
+          :count="4"
+          class="p-5 !mt-0"
+        />
         <div
           v-if="filtered.length"
           class="grid gap-0 divide-y divide-[var(--people-border)] lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+          :class="{ 'people-refetching': pending }"
         >
           <article
             v-for="item in filtered"
@@ -331,7 +328,7 @@ async function confirmCancellation() {
         v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
         :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-        search-placeholder="Search employee name or code"
+        search-placeholder="Search name or code"
         @clear="list.clear"
       >
         <template #quick>
@@ -348,16 +345,11 @@ async function confirmCancellation() {
           </UButton>
         </template>
       </ListControls>
-      <div
+      <ListSkeleton
         v-if="pending && !requests"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="index in 5"
-          :key="index"
-          class="h-14 w-full"
-        />
-      </div>
+        variant="rows"
+        :count="5"
+      />
       <UAlert
         v-if="error"
         class="m-5"

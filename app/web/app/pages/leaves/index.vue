@@ -491,7 +491,7 @@ async function confirmCancellation() {
         v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
         :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
-        search-placeholder="Search employee name or code"
+        search-placeholder="Search name or code"
         @clear="list.clear"
       >
         <template #quick>
@@ -508,19 +508,15 @@ async function confirmCancellation() {
           </UButton>
         </template>
       </ListControls>
-      <div
+      <ListSkeleton
         v-if="pending && !data"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="index in 5"
-          :key="index"
-          class="h-14 w-full"
-        />
-      </div>
+        variant="rows"
+        :count="5"
+      />
       <div
         v-if="filteredApplications.length"
         class="divide-y divide-[var(--people-border)]"
+        :class="{ 'people-refetching': pending }"
       >
         <article
           v-for="application in filteredApplications"

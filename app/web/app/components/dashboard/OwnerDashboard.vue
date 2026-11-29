@@ -199,13 +199,12 @@ const trendOption = computed<ECOption>(() => {
         >
           Reset filters
         </UButton>
-        <span
-          v-if="pending"
-          class="dashboard-sync"
-          role="status"
-        >{{ data ? 'Updating analytics…' : 'Loading analytics…' }}</span>
       </div>
     </div>
+    <DataFeedback
+      :pending="pending"
+      :has-data="Boolean(data)"
+    />
     <p class="dashboard-sync">
       ERP attendance last synced: {{ data?.attendance_last_synced_at ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(data.attendance_last_synced_at)) : data ? 'No sync timestamp available' : 'Unavailable' }}
     </p>
@@ -221,6 +220,7 @@ const trendOption = computed<ECOption>(() => {
       variant="executive"
       :pending="pending"
       :unavailable="!data"
+      :class="{ 'people-refetching': pending && data }"
     />
     <div class="dashboard-columns dashboard-columns--owner">
       <section

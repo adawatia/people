@@ -21,8 +21,8 @@ async function clearSearch() {
     type="search"
     :placeholder="placeholder"
     autocomplete="off"
-    class="w-full"
-    :ui="{ trailing: 'pe-0' }"
+    class="min-w-0 w-full"
+    :ui="{ base: 'text-ellipsis', trailing: 'pe-0' }"
   >
     <template
       v-if="model"

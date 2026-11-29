@@ -1,6 +1,6 @@
-# People HRMS (Emploi)
+# HR365° HRMS
 
-A modern, high-performance Human Resource Management System (HRMS) built for enterprises. Designed around a strict ERP ownership boundary, separation between workforce self-service and technical administration, cookie-backed BFF session security, and multi-tenant organizational scoping.
+A modern, high-performance Human Resource Management System (HRMS) built for enterprises by Datlabs (`hr365` / `datlabs.in`). Designed around a strict ERP ownership boundary, separation between workforce self-service and technical administration, cookie-backed BFF session security, and multi-tenant organizational scoping.
 
 ---
 
