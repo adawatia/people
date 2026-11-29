@@ -13,9 +13,9 @@ from sqlalchemy import select
 from core.database import async_session_maker
 from core.erp_auth import ErpPrincipal
 from db.models import AttendanceRecord, Employee, LeaveBalance, LeaveType
-from routers.erp_attendance import sync_records
-from routers.erp_leaves import ErpLeaveBalance
-from routers.erp_operations import (
+from routers.erp.attendance import sync_records
+from routers.erp.leaves import ErpLeaveBalance
+from routers.erp.operations import (
     AttendanceReconciliationRequest,
     LeaveBalanceReconciliationRequest,
     get_sync_status,

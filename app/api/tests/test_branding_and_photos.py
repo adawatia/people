@@ -14,7 +14,7 @@ from core.auth import get_jwt_strategy, get_user_db, get_user_manager
 from core.database import async_session_maker, auth_engine
 from db.models import Department, Employee, Organization, Unit, User
 from main import app
-from routers.erp_employees import _apply_employee_upsert
+from routers.erp.employees import _apply_employee_upsert
 from schemas.employees import EmployeeUpsert
 from utils.image_validation import validate_image_source
 

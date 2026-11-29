@@ -17,8 +17,8 @@ from fastapi import Response
 
 from core.database import async_session_maker
 from core.erp_auth import ErpPrincipal
-from routers.erp_employees import upsert_employees_bulk
-from routers.erp_master_data import upsert_designations_bulk, upsert_units_bulk
+from routers.erp.employees import upsert_employees_bulk
+from routers.erp.master_data import upsert_designations_bulk, upsert_units_bulk
 from schemas.employees import EmployeeBulkUpsert, EmployeeBulkUpsertItem
 from schemas.erp_bulk import (
     ErpDesignationBulkUpsert,

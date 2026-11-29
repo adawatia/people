@@ -217,14 +217,6 @@ from routers import (
     dashboard,
     designations,
     employees,
-    erp_attendance,
-    erp_employees,
-    erp_holidays,
-    erp_leaves,
-    erp_master_data,
-    erp_operations,
-    erp_overtime,
-    erp_shifts,
     holidays,
     leaves,
     notifications,
@@ -234,6 +226,30 @@ from routers import (
     shifts,
     users,
     work_arrangements,
+)
+from routers.erp import (
+    attendance_router as erp_attendance_router,
+)
+from routers.erp import (
+    employees_router as erp_employees_router,
+)
+from routers.erp import (
+    holidays_router as erp_holidays_router,
+)
+from routers.erp import (
+    leaves_router as erp_leaves_router,
+)
+from routers.erp import (
+    master_data_router as erp_master_data_router,
+)
+from routers.erp import (
+    operations_router as erp_operations_router,
+)
+from routers.erp import (
+    overtime_router as erp_overtime_router,
+)
+from routers.erp import (
+    shifts_router as erp_shifts_router,
 )
 
 api_router = APIRouter(prefix="/api/v1")
@@ -252,14 +268,14 @@ api_router.include_router(employees.router)
 api_router.include_router(shifts.router)
 api_router.include_router(holidays.router)
 api_router.include_router(attendance.router)
-api_router.include_router(erp_attendance.router)
-api_router.include_router(erp_shifts.router)
-api_router.include_router(erp_leaves.router)
-api_router.include_router(erp_holidays.router)
-api_router.include_router(erp_overtime.router)
-api_router.include_router(erp_employees.router)
-api_router.include_router(erp_master_data.router)
-api_router.include_router(erp_operations.router)
+api_router.include_router(erp_attendance_router)
+api_router.include_router(erp_shifts_router)
+api_router.include_router(erp_leaves_router)
+api_router.include_router(erp_holidays_router)
+api_router.include_router(erp_overtime_router)
+api_router.include_router(erp_employees_router)
+api_router.include_router(erp_master_data_router)
+api_router.include_router(erp_operations_router)
 api_router.include_router(leaves.router)
 api_router.include_router(overtime.router)
 api_router.include_router(work_arrangements.router)
