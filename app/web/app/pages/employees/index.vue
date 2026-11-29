@@ -21,7 +21,7 @@ const unitId = computed({ get: () => Number(list.field('unit_id').value), set: (
 const departmentId = computed({ get: () => Number(list.field('department_id').value), set: (value) => {
   void list.update({ department_id: value })
 } })
-const { data: rawData, pending, error, refresh } = useLazyAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
+const { data: rawData, pending, error, refresh } = await useAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
 const data = useRetainedData(rawData)
 // Employee records are provisioned and maintained in ERP; this page is read-only.
 </script>

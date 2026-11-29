@@ -41,10 +41,10 @@
 .platform-icon-button[aria-current=page] { color: var(--people-forest-ink); background: var(--people-forest); }
 .platform-shell .platform-search-trigger { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; gap: 8px; padding: 0; }
 .platform-search-label, .platform-search-shortcut { display: none; }
-.platform-content { width: 100%; max-width: 1440px; margin: 0 auto; padding: 20px 16px 96px; min-width: 0; }
+.platform-content { width: 100%; max-width: 1536px; margin: 0 auto; padding: 16px 14px calc(104px + env(safe-area-inset-bottom)); min-width: 0; }
 .platform-search { padding: 4px; }
-.platform-mobile-nav { position: fixed; inset: auto 0 0; z-index: 40; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--people-border); background: var(--people-surface); }
-.platform-mobile-nav a[aria-current=page] { color: var(--people-forest-ink); background: var(--people-forest); }
+.platform-mobile-nav { position: fixed; inset: auto 0 0; z-index: 40; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--people-border); background: var(--people-surface); }
+.platform-mobile-nav a[aria-current=page], .platform-mobile-nav button[data-selected=true] { color: var(--people-forest-ink); background: var(--people-forest); font-weight: 600; }
 .platform-mobile-links { display: grid; gap: 4px; }
 .platform-mobile-brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .platform-mobile-brand .platform-brand-symbol { width: 32px; height: 32px; }
@@ -60,7 +60,8 @@
   .platform-search-shortcut { margin-left: auto; }
   .platform-content { padding: 24px; }
 }
-@media (min-width: 1280px) { .platform-search-shortcut { display: block; padding: 2px 5px; border: 1px solid var(--people-border); border-radius: 4px; color: var(--people-muted); font-family: inherit; font-size: 10px; } }
+@media (min-width: 1280px) { .platform-search-shortcut { display: block; padding: 2px 5px; border: 1px solid var(--people-border); border-radius: 4px; color: var(--people-muted); font-family: inherit; font-size: 10px; } .platform-content { padding: 28px 32px; } }
+@media (min-width: 1600px) { .platform-content { max-width: 1640px; } }
 @media (max-width: 479px) { .platform-header { gap: 6px; padding: 0 12px; } .platform-header-actions { gap: 0; } .platform-content { padding-inline: 14px; } }
 @media (prefers-reduced-motion: no-preference) { .platform-nav-link, .platform-profile { transition: background-color 160ms ease-out, color 160ms ease-out; } }
 

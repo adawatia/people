@@ -16,7 +16,7 @@
 .people-page [role=tab] { min-height: 44px; }
 .people-remote-select { display: flex; gap: 4px; width: 100%; min-width: 0; align-items: center; }
 .people-data-feedback { margin-block: 12px; color: var(--people-muted); font-size: 13px; line-height: 1.6; }
-.people-page .md\:hidden > a, .people-page .md\:hidden > article { min-height: 60px; }
+.people-page .md\:hidden > a, .people-page .md\:hidden > article, .people-page .md\:hidden > div { min-height: 60px; }
 .people-page .md\:hidden p { white-space: normal; }
 @media (max-width: 767px) {
   .people-page { width: 100%; }
@@ -25,6 +25,7 @@
   .people-page input[type=checkbox], .people-page input[type=radio] { min-height: auto; }
   .people-page table tbody tr { height: 56px; }
   .people-page .min-w-44 { min-width: 0; }
+  .people-page .md\:hidden > a, .people-page .md\:hidden > article { padding: 14px 16px; }
 }
 
 /* The operational pages share the dashboard's flat, compact rhythm. */

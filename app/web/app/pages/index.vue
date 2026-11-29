@@ -27,7 +27,7 @@ const greeting = computed(() => {
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 })
 const formattedToday = computed(() => new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(nowIso.value)))
-const { data: response, pending, error, refresh } = useLazyAsyncData('dashboard-metrics', () => api.request<DashboardMetrics>('dashboard/metrics'), { immediate: !isTechnicalAdmin.value && !isExecutiveWorkspace.value })
+const { data: response, pending, error, refresh } = await useAsyncData('dashboard-metrics', () => api.request<DashboardMetrics>('dashboard/metrics'), { immediate: !isTechnicalAdmin.value && !isExecutiveWorkspace.value })
 watch(() => workspace.current.value, () => {
   if (!isTechnicalAdmin.value && !isExecutiveWorkspace.value) void refresh()
 })
@@ -36,31 +36,31 @@ watch(response, (value) => {
   if (value) lastData.value = value
 }, { immediate: true })
 const data = computed(() => response.value || lastData.value)
-const { data: technicalResponse, pending: technicalPending, error: technicalError, refresh: refreshTechnical } = useLazyAsyncData('technical-admin-metrics', () => api.request<{ users: number, employees: number, units: number, departments: number, designations: number }>('dashboard/technical-metrics'), { immediate: isTechnicalAdmin.value })
+const { data: technicalResponse, pending: technicalPending, error: technicalError, refresh: refreshTechnical } = await useAsyncData('technical-admin-metrics', () => api.request<{ users: number, employees: number, units: number, departments: number, designations: number }>('dashboard/technical-metrics'), { immediate: isTechnicalAdmin.value })
 const lastTechnical = shallowRef<typeof technicalResponse.value>()
 watch(technicalResponse, (value) => {
   if (value) lastTechnical.value = value
 }, { immediate: true })
 const technicalMetrics = computed(() => technicalResponse.value || lastTechnical.value)
 const technicalStats = computed(() => [
-  { label: 'Users', value: technicalMetrics.value?.users ?? 0, icon: 'i-lucide-users-round' },
-  { label: 'Employees', value: technicalMetrics.value?.employees ?? 0, icon: 'i-lucide-user-round' },
-  { label: 'Units', value: technicalMetrics.value?.units ?? 0, icon: 'i-lucide-building-2' },
-  { label: 'Departments', value: technicalMetrics.value?.departments ?? 0, icon: 'i-lucide-network' },
-  { label: 'Designations', value: technicalMetrics.value?.designations ?? 0, icon: 'i-lucide-badge' }
+  { label: 'Users', value: technicalMetrics.value?.users ?? 0, icon: 'i-lucide-users-round', tone: 'blue' as const, to: '/settings' },
+  { label: 'Employees', value: technicalMetrics.value?.employees ?? 0, icon: 'i-lucide-user-round', tone: 'mint' as const, to: '/organization' },
+  { label: 'Units', value: technicalMetrics.value?.units ?? 0, icon: 'i-lucide-building-2', tone: 'forest' as const, to: '/organization' },
+  { label: 'Departments', value: technicalMetrics.value?.departments ?? 0, icon: 'i-lucide-network', tone: 'peach' as const, to: '/organization' },
+  { label: 'Designations', value: technicalMetrics.value?.designations ?? 0, icon: 'i-lucide-badge', tone: 'yellow' as const, to: '/organization' }
 ])
 const stats = computed(() => hasTeamScope.value
   ? [
-      { label: teamLabel.value, value: data.value?.unitMetrics.totalHeadcount ?? 0, icon: 'i-lucide-users-round' },
-      { label: 'Present today', value: data.value?.unitMetrics.presentCount ?? 0, icon: 'i-lucide-circle-check-big' },
-      { label: 'On leave', value: data.value?.unitMetrics.leaveCount ?? 0, icon: 'i-lucide-calendar-heart' },
-      { label: 'Needs attention', value: (data.value?.unitMetrics.pendingLeaves ?? 0) + (data.value?.unitMetrics.pendingCorrections ?? 0), icon: 'i-lucide-inbox' }
+      { label: teamLabel.value, value: data.value?.unitMetrics.totalHeadcount ?? 0, icon: 'i-lucide-users-round', tone: 'blue' as const, to: '/employees' },
+      { label: 'Present today', value: data.value?.unitMetrics.presentCount ?? 0, icon: 'i-lucide-circle-check-big', tone: 'mint' as const, to: '/attendance' },
+      { label: 'On leave', value: data.value?.unitMetrics.leaveCount ?? 0, icon: 'i-lucide-calendar-heart', tone: 'forest' as const, to: '/leaves' },
+      { label: 'Needs attention', value: (data.value?.unitMetrics.pendingLeaves ?? 0) + (data.value?.unitMetrics.pendingCorrections ?? 0), icon: 'i-lucide-inbox', tone: 'yellow' as const, to: canReviewApprovals.value ? '/approvals' : undefined }
     ]
   : [
-      { label: 'Present this month', value: data.value?.employeeMetrics.monthlyPresent ?? 0, icon: 'i-lucide-circle-check-big' },
-      { label: 'Absent this month', value: data.value?.employeeMetrics.monthlyAbsent ?? 0, icon: 'i-lucide-calendar-x-2' },
-      { label: 'Leave days', value: data.value?.employeeMetrics.monthlyLeave ?? 0, icon: 'i-lucide-calendar-heart' },
-      { label: 'Overtime', value: `${data.value?.employeeMetrics.overtimeHours ?? 0}h`, icon: 'i-lucide-timer' }
+      { label: 'Present this month', value: data.value?.employeeMetrics.monthlyPresent ?? 0, icon: 'i-lucide-circle-check-big', tone: 'mint' as const, to: '/attendance' },
+      { label: 'Absent this month', value: data.value?.employeeMetrics.monthlyAbsent ?? 0, icon: 'i-lucide-calendar-x-2', tone: 'rose' as const, to: '/attendance' },
+      { label: 'Leave days', value: data.value?.employeeMetrics.monthlyLeave ?? 0, icon: 'i-lucide-calendar-heart', tone: 'forest' as const, to: '/leaves' },
+      { label: 'Overtime', value: `${data.value?.employeeMetrics.overtimeHours ?? 0}h`, icon: 'i-lucide-timer', tone: 'peach' as const, to: '/overtime' }
     ])
 
 const formatShiftTime = (value?: string) => {

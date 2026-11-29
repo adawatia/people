@@ -62,7 +62,28 @@ const companyLogoBroken = ref(false)
 watch(organizationLogo, () => {
   companyLogoBroken.value = false
 })
-const assignedApprovalCount = ref(0)
+const { data: approvalCountsData } = await useAsyncData(
+  'shell-pending-approval-count',
+  async () => {
+    if (isTechnicalAdmin.value || !auth.user.value?.employee_id) return 0
+    try {
+      const counts = await api.request<{ total: number }>('approval-flows/my-pending-counts')
+      return counts.total || 0
+    } catch {
+      return 0
+    }
+  },
+  { watch: [() => auth.user.value?.id], default: () => 0 }
+)
+const assignedApprovalCount = computed(() => approvalCountsData.value ?? 0)
+await useAsyncData(
+  'shell-org-branding',
+  async () => {
+    if (!orgBranding.value.loaded) await refreshBranding()
+    return orgBranding.value
+  },
+  { default: () => orgBranding.value }
+)
 const navByWorkspace = computed<Record<string, NavItem[]>>(() => ({
   MY: [
     { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/', iconTone: 'people-icon--blue' },
@@ -193,22 +214,7 @@ watch(() => route.fullPath, () => {
   mobileOpen.value = false
   globalSearchOpen.value = false
 })
-function refreshAssignedApprovalCount() {
-  if (isTechnicalAdmin.value || !auth.user.value?.employee_id) {
-    assignedApprovalCount.value = 0
-    return
-  }
-  api.request<{ total: number }>('approval-flows/my-pending-counts')
-    .then((counts) => { assignedApprovalCount.value = counts.total || 0 })
-    .catch(() => { assignedApprovalCount.value = 0 })
-}
-watch(() => auth.user.value?.id, () => {
-  refreshAssignedApprovalCount()
-})
 onMounted(() => {
-  void refreshBranding()
-  refreshAssignedApprovalCount()
-
   const desktop = window.matchMedia('(min-width: 1024px)')
   const closeOnDesktop = () => {
     if (desktop.matches) mobileOpen.value = false

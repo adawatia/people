@@ -40,25 +40,25 @@ const { t } = useI18n()
         icon="i-lucide-house"
         variant="ghost"
         color="neutral"
-        class="min-h-12 flex-1 flex-col text-xs"
+        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] leading-tight"
         :aria-label="t('shell.home')"
         :aria-current="route.path === '/' ? 'page' : undefined"
       >
-        {{ t('shell.home') }}
+        <span class="truncate">{{ t('shell.home') }}</span>
       </UButton>
       <UButton
         v-if="props.availableWorkspaces.length > 1"
         icon="i-lucide-layout-grid"
         variant="ghost"
         color="neutral"
-        class="min-h-12 flex-1 flex-col text-xs"
+        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] leading-tight"
         :aria-label="`${t('shell.workspace')}: ${props.workspaceLabel(props.currentWorkspace)}`"
         aria-haspopup="dialog"
         :aria-expanded="open && props.mobileGroup === 'Workspace'"
         :data-selected="open && props.mobileGroup === 'Workspace'"
         @click="emit('openGroup', 'Workspace')"
       >
-        {{ t('shell.workspace') }}
+        <span class="truncate">{{ t('shell.workspace') }}</span>
       </UButton>
       <UButton
         v-for="item in props.mobileTabs"
@@ -68,23 +68,23 @@ const { t } = useI18n()
         :aria-current="route.path === item.to || route.path.startsWith(`${item.to}/`) ? 'page' : undefined"
         variant="ghost"
         color="neutral"
-        class="min-h-12 flex-1 flex-col text-xs leading-tight"
+        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] leading-tight"
       >
-        {{ item.label }}
+        <span class="truncate">{{ item.label }}</span>
       </UButton>
       <UButton
         icon="i-lucide-menu"
         color="neutral"
         variant="ghost"
         size="sm"
-        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 px-1 py-2 text-xs"
+        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] leading-tight"
         :aria-label="t('shell.more')"
         aria-haspopup="dialog"
         :aria-expanded="open && props.mobileGroup === 'More'"
         :data-selected="(open && props.mobileGroup === 'More') || props.mobileSheetItems.some(item => route.path === item.to || route.path.startsWith(`${item.to}/`))"
         @click="emit('openGroup', 'More')"
       >
-        {{ t('shell.more') }}
+        <span class="truncate">{{ t('shell.more') }}</span>
       </UButton>
     </div>
   </nav>

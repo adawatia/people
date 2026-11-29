@@ -27,7 +27,7 @@ const year = computed({
 })
 
 const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}:${tab.value}`)
-const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, async (_app, { signal }) => {
+const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, async (_app, { signal }) => {
   if (tab.value === 'attendance') {
     if (!canAttendanceReport.value) return { attendance: null, leave: null }
     const validMonth = /^\d{4}-\d{2}$/.test(month.value) ? month.value : defaultMonth
@@ -102,7 +102,7 @@ const leaveChartOption = computed<ECOption>(() => {
   return {
     backgroundColor: 'transparent',
     animation: false,
-    textStyle: { color: chartTheme.value ? '#beb2ce' : '#665e70' },
+    textStyle: { color: chartTheme.value ? '#a6adc8' : '#665e70' },
     tooltip: { confine: true, trigger: 'axis' },
     legend: { bottom: 0 },
     grid: { top: 28, right: 20, bottom: 48, left: 42 },
@@ -113,19 +113,19 @@ const leaveChartOption = computed<ECOption>(() => {
         name: t('reports.columns.allocated'),
         type: 'bar',
         data: types.map(type => totals.get(type)?.allocated || 0),
-        itemStyle: { color: chartTheme.value ? '#c9b2ff' : '#5637a5' }
+        itemStyle: { color: chartTheme.value ? '#cba6f7' : '#5637a5' }
       },
       {
         name: t('reports.columns.used'),
         type: 'bar',
         data: types.map(type => totals.get(type)?.used || 0),
-        itemStyle: { color: chartTheme.value ? '#94d8b4' : '#226747' }
+        itemStyle: { color: chartTheme.value ? '#a6e3a1' : '#226747' }
       },
       {
         name: t('reports.columns.pending'),
         type: 'bar',
         data: types.map(type => totals.get(type)?.pending || 0),
-        itemStyle: { color: chartTheme.value ? '#efd184' : '#805900' }
+        itemStyle: { color: chartTheme.value ? '#f9e2af' : '#805900' }
       }
     ]
   }

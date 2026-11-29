@@ -35,7 +35,7 @@ watch([fromDate, toDate, unitId], () => {
 function resetFilters() {
   ownerFilters.clear()
 }
-const { data: response, pending, error, refresh } = useLazyAsyncData(
+const { data: response, pending, error, refresh } = await useAsyncData(
   'owner-dashboard',
   (_app, { signal }) => api.request<OwnerDashboard>('dashboard/owner', { signal, query: { from_date: applied.value.from, to_date: applied.value.to, unit_id: applied.value.unit || undefined } }),
   { watch: [applied] }
@@ -87,16 +87,16 @@ watch(showExceptions, async (open) => {
 })
 const exceptionLabels = { absent: 'Absent employees', late_or_missed_punch: 'Late or missed punches', on_leave: 'Employees on leave', pending_request: 'Pending requests', late: 'Late employees', missed_punch: 'Missed punches' }
 const metrics = computed(() => [
-  { label: 'Active workforce', value: data.value?.summary.active_headcount ?? 0, icon: 'i-lucide-users-round' },
-  { label: `Present on ${selectedDayLabel.value}`, value: data.value?.summary.present ?? 0, icon: 'i-lucide-circle-check-big' },
-  { label: `Absent on ${selectedDayLabel.value}`, value: data.value?.summary.absent ?? 0, icon: 'i-lucide-calendar-x-2' },
-  { label: 'On leave', value: data.value?.summary.on_leave ?? 0, icon: 'i-lucide-calendar-heart' },
-  { label: 'Attendance rate', value: `${data.value?.summary.attendance_rate ?? 0}%`, icon: 'i-lucide-chart-no-axes-combined' },
-  { label: 'Open exceptions', value: data.value?.summary.late_or_missed_punches ?? 0, icon: 'i-lucide-triangle-alert' }
+  { label: 'Active workforce', value: data.value?.summary.active_headcount ?? 0, icon: 'i-lucide-users-round', tone: 'blue' as const },
+  { label: `Present on ${selectedDayLabel.value}`, value: data.value?.summary.present ?? 0, icon: 'i-lucide-circle-check-big', tone: 'mint' as const },
+  { label: `Absent on ${selectedDayLabel.value}`, value: data.value?.summary.absent ?? 0, icon: 'i-lucide-calendar-x-2', tone: 'rose' as const },
+  { label: 'On leave', value: data.value?.summary.on_leave ?? 0, icon: 'i-lucide-calendar-heart', tone: 'forest' as const },
+  { label: 'Attendance rate', value: `${data.value?.summary.attendance_rate ?? 0}%`, icon: 'i-lucide-chart-no-axes-combined', tone: 'peach' as const },
+  { label: 'Open exceptions', value: data.value?.summary.late_or_missed_punches ?? 0, icon: 'i-lucide-triangle-alert', tone: 'yellow' as const }
 ])
 const trendOption = computed<ECOption>(() => {
   const dark = mode.value === 'dark'
-  const text = dark ? '#afc0b3' : '#617168'
+  const text = dark ? '#a6adc8' : '#617168'
   return {
     animation: false,
     backgroundColor: 'transparent',
@@ -105,12 +105,12 @@ const trendOption = computed<ECOption>(() => {
     legend: { bottom: 0, textStyle: { color: text }, itemWidth: 12, itemHeight: 12 },
     grid: { left: 36, right: 12, top: 16, bottom: 76, containLabel: true },
     xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => formatShortDate(item.date)) || [] },
-    yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#37483b' : '#d7e0d9' } } },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#45475a' : '#d7e0d9' } } },
     series: [
-      { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#8ad5a4' : '#1d613a' } },
-      { name: 'Absent', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.absent) || [], itemStyle: { color: dark ? '#fda4af' : '#b42336' } },
-      { name: 'On leave', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.on_leave) || [], itemStyle: { color: dark ? '#b4e6c3' : '#287448' } },
-      { name: 'Off / holiday', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.weekly_off_or_holiday) || [], itemStyle: { color: text } }
+      { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#a6e3a1' : '#1d613a' } },
+      { name: 'Absent', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.absent) || [], itemStyle: { color: dark ? '#f38ba8' : '#b42336' } },
+      { name: 'On leave', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.on_leave) || [], itemStyle: { color: dark ? '#94e2d5' : '#287448' } },
+      { name: 'Off / holiday', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.weekly_off_or_holiday) || [], itemStyle: { color: dark ? '#6c7086' : text } }
     ]
   }
 })

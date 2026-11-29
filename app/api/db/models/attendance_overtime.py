@@ -159,6 +159,16 @@ class OvertimeApproval(Base):
 # Date-first lookups power organization dashboards, while the existing unique
 # employee/date index remains optimal for one employee's calendar.
 Index("ix_attendance_records_date_employee", AttendanceRecord.attendance_date, AttendanceRecord.employee_id)
+Index("ix_attendance_records_date_status", AttendanceRecord.attendance_date, AttendanceRecord.status)
+Index("ix_attendance_records_emp_date", AttendanceRecord.employee_id, AttendanceRecord.attendance_date)
+Index(
+    "ix_attendance_corrections_status_req",
+    AttendanceCorrectionRequest.status,
+    AttendanceCorrectionRequest.requested_at,
+)
+Index("ix_attendance_corrections_record_id", AttendanceCorrectionRequest.attendance_record_id)
+Index("ix_overtime_records_status_emp", OvertimeRecord.status, OvertimeRecord.employee_id)
+Index("ix_overtime_records_record_id", OvertimeRecord.attendance_record_id)
 Index(
     "ix_attendance_punches_employee_time_type",
     AttendancePunch.employee_id,
