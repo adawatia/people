@@ -49,7 +49,7 @@ async def test_expired_rotated_refresh_token_triggers_reuse_detection():
         stolen_raw = f"stolen-{suffix}"
         expired_rotated = AuthSession(
             user_id=user.id,
-            refresh_token_hash=hash_refresh_token(stolen_raw),
+            token_hash=hash_refresh_token(stolen_raw),
             token_fingerprint="0" * 16,
             expires_at=now_ist() - timedelta(minutes=5),
             absolute_expires_at=now_ist() + timedelta(hours=1),

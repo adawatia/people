@@ -4,6 +4,7 @@ import re
 
 from fastapi import HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
+from fastapi_users.exceptions import InvalidPasswordException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -254,13 +255,17 @@ async def _reset_password(
     *,
     request: Request | None,
     source: str,
+    actor: User | None = None,
 ):
     if employee.user_id is None:
         raise HTTPException(status_code=404, detail="Employee has no login account")
     user = await session.get(User, employee.user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="Login account not found")
-    await manager.validate_password(payload.temporary_password, user)
+    try:
+        await manager.validate_password(payload.temporary_password, user)
+    except InvalidPasswordException as exc:
+        raise HTTPException(status_code=400, detail=exc.reason) from exc
     user.hashed_password = manager.password_helper.hash(payload.temporary_password)
     user.must_change_password = True
     service = AuthService(session)
@@ -268,6 +273,7 @@ async def _reset_password(
         user,
         reason=f"password_reset:{source}",
         action=AuditAction.PASSWORD_RESET,
+        actor=actor,
         ip_address=client_ip(request),
         request_id=request_id(request),
     )

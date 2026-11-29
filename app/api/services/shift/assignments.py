@@ -58,12 +58,6 @@ class ShiftAssignmentsMixin:
         if shift.unit_id is not None and emp.unit_id != shift.unit_id:
             raise HTTPException(status_code=400, detail="Shift unit does not match the employee's unit")
 
-        if data.effective_to and data.effective_to < data.effective_from:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="effective_to date must be greater than or equal to effective_from",
-            )
-
         # Overlap check: an employee may hold only one shift assignment at a
         # time — two active windows would make punch resolution ambiguous.
         overlap = await self.repo.find_overlapping_assignment(
@@ -166,12 +160,14 @@ class ShiftAssignmentsMixin:
         if shift.unit_id is not None and employee.unit_id != shift.unit_id:
             raise HTTPException(status_code=400, detail="Shift unit does not match every selected employee")
 
-        overlap = await self.repo.find_overlapping_assignment(
-            employee_id=employee.id,
-            effective_from=data.effective_from,
-            effective_to=data.effective_to,
-        )
-        if overlap:
+        while True:
+            overlap = await self.repo.find_overlapping_assignment(
+                employee_id=employee.id,
+                effective_from=data.effective_from,
+                effective_to=data.effective_to,
+            )
+            if not overlap:
+                break
             if overlap.effective_from < data.effective_from:
                 # Existing assignment started earlier: end it the day before
                 # the new one begins, preserving its history.
@@ -180,6 +176,7 @@ class ShiftAssignmentsMixin:
                 # Existing assignment starts inside the new period: deactivate
                 # it entirely in favour of the new shift.
                 overlap.status = "INACTIVE"
+            await self.session.flush()
 
         assignment = ShiftAssignment(
             employee_id=employee.id,
@@ -260,7 +257,7 @@ class ShiftAssignmentsMixin:
                 detail=f"Shift assignment with ID {assignment_id} not found",
             )
         assignment.status = "CANCELLED"
-        assignment.effective_to = now_ist().date()
+        assignment.effective_to = max(assignment.effective_from, now_ist().date())
         await self.session.commit()
         refreshed = await self.repo.get_assignment_by_id(assignment_id)
         return self.to_assignment_read(refreshed)

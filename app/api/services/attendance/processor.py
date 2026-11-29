@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 
 from db.models import (
+    IST,
     AttendanceRecord,
     Employee,
     LeaveApplication,
@@ -46,18 +47,20 @@ class AttendanceProcessorMixin:
         if not shift and employee.shift_id:
             shift = await self.shift_service.repo.get_by_id(employee.shift_id)
 
-        # 2. Gather Punches
+        # 2. Gather Punches (use IST-aware bounds for TIMESTAMPTZ comparison)
         if shift:
             window = self.shift_service.get_shift_window(shift, target_date)
+            from_time = window.actual_start if window.actual_start.tzinfo else window.actual_start.replace(tzinfo=IST)
+            to_time = window.actual_end if window.actual_end.tzinfo else window.actual_end.replace(tzinfo=IST)
             punches = await self.punch_repo.list_punches(
                 employee_id=employee.id,
-                from_time=window.actual_start,
-                to_time=window.actual_end,
+                from_time=from_time,
+                to_time=to_time,
             )
         else:
             window = None
-            day_start = datetime.combine(target_date, time(0, 0, 0))
-            day_end = datetime.combine(target_date, time(23, 59, 59))
+            day_start = datetime.combine(target_date, time(0, 0, 0), tzinfo=IST)
+            day_end = datetime.combine(target_date, time(23, 59, 59), tzinfo=IST)
             punches = await self.punch_repo.list_punches(
                 employee_id=employee.id,
                 from_time=day_start,
@@ -231,11 +234,19 @@ class AttendanceProcessorMixin:
             if emp:
                 employees = [emp]
         else:
-            employees = await self.employee_repo.list_employees(
-                unit_id=req.unit_id,
-                status="ACTIVE",
-                page_size=1000,
-            )
+            page = 1
+            page_size = 500
+            while True:
+                batch = await self.employee_repo.list_employees(
+                    unit_id=req.unit_id,
+                    status="ACTIVE",
+                    page=page,
+                    page_size=page_size,
+                )
+                employees.extend(batch)
+                if len(batch) < page_size:
+                    break
+                page += 1
 
         total_processed = 0
         created_count = 0

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from datetime import date, timedelta
 from decimal import Decimal
 
@@ -10,12 +11,20 @@ from core.pagination import PaginatedResponse
 from db.models import (
     AttendanceRecord,
     LeaveLedgerEntry,
-    now_ist,
+)
+from db.models import (
+    now_ist as _default_now_ist,
 )
 from schemas.leaves import (
     LeaveApplicationRead,
 )
 from services.erp_outbox import enqueue_leave_event
+
+
+def now_ist():
+    leave_mod = sys.modules.get("services.leave_service")
+    fn = getattr(leave_mod, "now_ist", None) if leave_mod is not None else None
+    return (fn or _default_now_ist)()
 
 
 class LeaveQueriesMixin:

@@ -4,6 +4,7 @@ from datetime import datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from db.models import (
     AttendancePunch,
@@ -76,7 +77,18 @@ class AttendancePunchesMixin:
             shift_end=shift_window.shift_end if shift_window else None,
             is_processed=False,
         )
-        created = await self.punch_repo.create(punch)
+        try:
+            async with self.session.begin_nested():
+                created = await self.punch_repo.create(punch)
+                await self.session.flush()
+        except IntegrityError:
+            if data.erp_event_id:
+                existing = await self.session.scalar(
+                    select(AttendancePunch).where(AttendancePunch.erp_event_id == data.erp_event_id)
+                )
+                if existing is not None:
+                    return AttendancePunchRead.model_validate(existing)
+            raise
         await self.session.commit()
         await self.session.refresh(created)
         return AttendancePunchRead.model_validate(created)

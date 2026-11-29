@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -44,8 +44,8 @@ class AttendanceCorrectionsMixin:
         requested_out = parse_str_time(data.requested_punch_out)
         if requested_in is None and requested_out is None:
             raise HTTPException(status_code=400, detail="At least one corrected punch time is required")
-        if requested_in and requested_out and requested_out <= requested_in:
-            raise HTTPException(status_code=400, detail="Punch-out time must be later than punch-in time")
+        if requested_in and requested_out and requested_out == requested_in:
+            raise HTTPException(status_code=400, detail="Punch-out time cannot equal punch-in time")
 
         existing = await self.session.scalar(
             select(AttendanceCorrectionRequest).where(
@@ -109,12 +109,11 @@ class AttendanceCorrectionsMixin:
             if record.punch_in and record.punch_out:
                 start_dt = datetime.combine(record.attendance_date, record.punch_in)
                 end_dt = datetime.combine(record.attendance_date, record.punch_out)
-                if end_dt > start_dt:
-                    total_min = int((end_dt - start_dt).total_seconds() / 60)
-                    record.worked_minutes = max(0, total_min)
-                    record.status = "PRESENT"
-                else:
-                    record.status = "PRESENT"
+                if end_dt <= start_dt:
+                    end_dt += timedelta(days=1)
+                total_min = int((end_dt - start_dt).total_seconds() / 60)
+                record.worked_minutes = max(0, total_min)
+                record.status = "PRESENT"
             else:
                 record.status = "PRESENT"
 
