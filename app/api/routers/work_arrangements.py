@@ -184,10 +184,12 @@ async def cancel_work_arrangement(
     service = WorkArrangementService(session)
     request = await service.get_request(req_id)
     employee = await service.employee_repo.get_by_id(request.employee_id)
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
     await require_employee_access(
         current_user,
         employee,
-        "work_arrangement.cancel",
+        "work_arrangement.manage",
         session,
         allow_self=True,
     )

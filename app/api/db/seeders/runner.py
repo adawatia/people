@@ -37,7 +37,7 @@ if _APP_API_DIR not in sys.path:
     sys.path.insert(0, _APP_API_DIR)
 
 
-from core.database import async_session_maker, sync_engine
+from core.database import async_session_maker, get_engine
 from core.settings import get_settings
 from db.seeders.activity import seed_activity
 from db.seeders.cleanup import clean_application_tables
@@ -51,7 +51,7 @@ DEV_PASSWORD = "HrmsDev@2026!"
 async def seed_indian_data(*, clean: bool = False, **_kwargs) -> dict[str, int]:
     settings = get_settings()
     if clean:
-        clean_application_tables(sync_engine)
+        clean_application_tables(get_engine())
 
     async with async_session_maker() as session:
         master = await seed_master_data(session, settings)

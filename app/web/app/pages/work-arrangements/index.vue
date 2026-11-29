@@ -29,6 +29,8 @@ const typeConfig: Record<WorkArrangementType, { label: string, description: stri
   FIELD_WORK: { label: 'Field work', description: 'Work at a client or field location', icon: 'i-lucide-map-pin', tone: 'var(--people-peach)' },
   OFFICE: { label: 'Office', description: 'Temporary office-based arrangement', icon: 'i-lucide-briefcase-business', tone: 'var(--people-mint)' }
 }
+const configFor = (type: WorkArrangementType | string) =>
+  typeConfig[type as WorkArrangementType] ?? typeConfig.WORK_FROM_HOME
 
 const { data: rawRequests, pending, error, refresh } = await useAsyncData('my-work-arrangements', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
@@ -248,13 +250,13 @@ async function confirmCancellation() {
               <div class="flex min-w-0 items-center gap-3">
                 <span
                   class="grid size-10 shrink-0 place-items-center rounded-xl"
-                  :style="{ background: typeConfig[item.arrangement_type].tone }"
+                  :style="{ background: configFor(item.arrangement_type).tone }"
                 ><UIcon
-                  :name="typeConfig[item.arrangement_type].icon"
+                  :name="configFor(item.arrangement_type).icon"
                   class="size-5"
                 /></span><div class="min-w-0">
                   <h4 class="break-words font-semibold">
-                    {{ typeConfig[item.arrangement_type].label }}
+                    {{ configFor(item.arrangement_type).label }}
                   </h4><p class="mt-1 text-xs text-muted">
                     {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ arrangementDays(item) }} day(s)
                   </p>
@@ -383,7 +385,7 @@ async function confirmCancellation() {
               {{ item.employee_name || `Employee #${item.employee_id}` }}
             </p>
             <p class="text-xs text-muted">
-              {{ typeConfig[item.arrangement_type].label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
+              {{ configFor(item.arrangement_type).label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
             </p>
             <p class="mt-1 text-sm text-muted">
               {{ item.reason }}

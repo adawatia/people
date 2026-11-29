@@ -8,12 +8,20 @@ const api = useHrmsApi()
 const list = useListState({ sort_order: 'desc' })
 const employeeId = computed(() => Number(route.params.id))
 const { data: rawData, pending, error, refresh } = await useAsyncData(`employee-${employeeId.value}`, async () => {
+  if (!Number.isInteger(employeeId.value) || employeeId.value <= 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Employee not found' })
+  }
   const [employee, history] = await Promise.all([api.request<Employee>(`employees/${employeeId.value}`), api.request<PaginatedResponse<EmployeeWorkHistory>>(`employees/${employeeId.value}/work-history`, { query: list.query.value })])
   return { employee, history }
 }, { watch: [list.query, employeeId] })
 const data = useRetainedData(rawData)
 useSeoMeta({ title: () => data.value?.employee.full_name || 'Employee profile' })
-const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`)) : '—'
+const formatDate = (value?: string | null) => {
+  if (!value) return '—'
+  const parsed = new Date(value.includes('T') ? value : `${value}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed)
+}
 </script>
 
 <template>

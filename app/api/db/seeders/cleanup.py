@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from sqlalchemy import Engine, inspect
 
-PRESERVED_TABLES = frozenset({"alembic_version"})
+PRESERVED_TABLES = frozenset({"alembic_version", "users"})
 
 
 def clean_application_tables(engine: Engine, schema: str = "public") -> None:

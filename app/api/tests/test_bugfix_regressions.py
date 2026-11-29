@@ -5,12 +5,26 @@ from datetime import time, timedelta
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from core.database import async_session_maker
 from core.employee_access import EmployeeAccessScope
 from core.tokens import hash_refresh_token
-from db.models import AuthSession, Employee, LeaveType, Shift, ShiftAssignment, User, now_ist
+from db.models import (
+    AuthSession,
+    Department,
+    Employee,
+    LeaveApplication,
+    LeaveType,
+    Organization,
+    Shift,
+    ShiftAssignment,
+    Unit,
+    User,
+    now_ist,
+)
+from main import app
 from schemas.leaves import LeaveApplicationCreate, LeaveTypeCreate
 from services.auth_service import AuthService
 from services.leave_service import LeaveService
@@ -138,3 +152,144 @@ async def test_cancel_future_shift_assignment_clamps_effective_to():
         assert cancelled.status == "CANCELLED"
         assert cancelled.effective_to is not None
         assert cancelled.effective_to >= future_start
+
+
+def test_indian_seeder_imports_and_preserves_users_table():
+    from db.seeders.cleanup import PRESERVED_TABLES
+    from db.seeders.runner import seed_indian_data
+
+    assert callable(seed_indian_data)
+    assert {"alembic_version", "users"} <= PRESERVED_TABLES
+
+
+@pytest.mark.asyncio
+async def test_attendance_calendar_and_summary_validate_month_and_year():
+    suffix = uuid.uuid4().hex[:8]
+    async with async_session_maker() as session:
+        user = User(
+            username=f"att_val_{suffix}",
+            email=f"att_val_{suffix}@example.com",
+            hashed_password="x",
+            is_active=True,
+            is_verified=True,
+        )
+        session.add(user)
+        await session.flush()
+        emp = Employee(employee_code=f"AV{suffix[:6]}", first_name="Att", status="ACTIVE", user_id=user.id)
+        session.add(emp)
+        await session.commit()
+        issued = await AuthService(session).issue_session(user, user_agent="pytest", ip_address="127.0.0.1")
+        token = issued.access_token
+        emp_id = emp.id
+
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {token}"}
+        for endpoint in ("calendar", "summary"):
+            res_bad_month = client.get(
+                f"/api/v1/attendance/employee/{emp_id}/{endpoint}?year=2026&month=13",
+                headers=headers,
+            )
+            assert res_bad_month.status_code == 422
+            res_bad_year = client.get(
+                f"/api/v1/attendance/employee/{emp_id}/{endpoint}?year=0&month=1",
+                headers=headers,
+            )
+            assert res_bad_year.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_manager_cannot_apply_or_cancel_leave_for_another_employee():
+    suffix = uuid.uuid4().hex[:8]
+    async with async_session_maker() as session:
+        org = await session.scalar(select(Organization).order_by(Organization.id.asc()))
+        if org is None:
+            org = Organization(name=f"Org {suffix}")
+            session.add(org)
+            await session.flush()
+        unit = Unit(organization_id=org.id, name=f"Unit {suffix}", code=f"U{suffix[:6]}", is_active=True)
+        session.add(unit)
+        await session.flush()
+        dept = Department(name=f"Dept {suffix}", code=f"D{suffix[:6]}", unit_id=unit.id, is_active=True)
+        session.add(dept)
+        await session.flush()
+
+        mgr_user = User(
+            username=f"mgr_{suffix}",
+            email=f"mgr_{suffix}@example.com",
+            hashed_password="x",
+            is_active=True,
+            is_verified=True,
+        )
+        sub_user = User(
+            username=f"sub_{suffix}",
+            email=f"sub_{suffix}@example.com",
+            hashed_password="x",
+            is_active=True,
+            is_verified=True,
+        )
+        session.add_all([mgr_user, sub_user])
+        await session.flush()
+
+        mgr_emp = Employee(
+            employee_code=f"MG{suffix[:6]}",
+            first_name="Manager",
+            status="ACTIVE",
+            user_id=mgr_user.id,
+            unit_id=unit.id,
+            department_id=dept.id,
+            business_role="DEPARTMENT_MANAGER",
+            access_scope="DEPARTMENT",
+            access_scope_id=dept.id,
+        )
+        sub_emp = Employee(
+            employee_code=f"SB{suffix[:6]}",
+            first_name="Sub",
+            status="ACTIVE",
+            user_id=sub_user.id,
+            unit_id=unit.id,
+            department_id=dept.id,
+        )
+        lt = LeaveType(name=f"Casual {suffix}", code=f"CL{suffix[:4].upper()}", is_active=True)
+        session.add_all([mgr_emp, sub_emp, lt])
+        await session.flush()
+
+        today_ist = now_ist().date()
+        leave_app = LeaveApplication(
+            employee_id=sub_emp.id,
+            leave_type_id=lt.id,
+            from_date=today_ist + timedelta(days=2),
+            to_date=today_ist + timedelta(days=2),
+            days_count=1.0,
+            reason="Personal errand",
+            status="PENDING",
+        )
+        session.add(leave_app)
+        await session.commit()
+
+        issued = await AuthService(session).issue_session(mgr_user, user_agent="pytest", ip_address="127.0.0.1")
+        mgr_token = issued.access_token
+        sub_id = sub_emp.id
+        lt_id = lt.id
+        app_id = leave_app.id
+
+    with TestClient(app) as client:
+        headers = {"Authorization": f"Bearer {mgr_token}"}
+        apply_res = client.post(
+            "/api/v1/leaves/",
+            headers=headers,
+            json={
+                "employee_id": sub_id,
+                "leave_type_id": lt_id,
+                "from_date": str(today_ist + timedelta(days=5)),
+                "to_date": str(today_ist + timedelta(days=5)),
+                "reason": "Applying on behalf of subordinate",
+            },
+        )
+        assert apply_res.status_code == 403
+
+        cancel_res = client.patch(
+            f"/api/v1/leaves/{app_id}/cancel",
+            headers=headers,
+            json={"reason": "Cancelling someone else"},
+        )
+        assert cancel_res.status_code == 403

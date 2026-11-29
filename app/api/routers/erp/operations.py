@@ -363,9 +363,9 @@ async def reconcile_attendance(
         applied = await sync_records(
             request.records, session, batch_id=batch_id, client_id=principal.client_id
         )
-        await record_batch(session, applied, client_id=principal.client_id)
-        await session.commit()
         apply_batch_status(response, applied)
+        await record_batch(session, applied, client_id=principal.client_id, http_status=response.status_code)
+        await session.commit()
         result.applied = applied
     return result
 
@@ -459,9 +459,9 @@ async def reconcile_leave_balances(
         applied = await sync_leave_balances(
             request.balances, session, batch_id=batch_id, client_id=principal.client_id
         )
-        await record_batch(session, applied, client_id=principal.client_id)
-        await session.commit()
         apply_batch_status(response, applied)
+        await record_batch(session, applied, client_id=principal.client_id, http_status=response.status_code)
+        await session.commit()
         result.applied = applied
     return result
 

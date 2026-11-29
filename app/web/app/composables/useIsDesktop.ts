@@ -1,9 +1,5 @@
 export function useIsDesktop() {
-  const isDesktop = ref(
-    import.meta.client && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1024px)').matches
-      : true
-  )
+  const isDesktop = ref(true)
 
   onMounted(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return

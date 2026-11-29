@@ -5,8 +5,10 @@ const chartTheme = useChartTheme()
 const mode = useColorMode()
 const api = useHrmsApi()
 const { intlLocale } = useFormatting()
-const today = localDateKey()
-const rangeStart = localDateKey(new Date(Date.now() - 29 * 86_400_000))
+const todayState = useState('owner-dashboard-today', () => localDateKey())
+const rangeStartState = useState('owner-dashboard-range-start', () => localDateKey(new Date(Date.now() - 29 * 86_400_000)))
+const today = todayState.value
+const rangeStart = rangeStartState.value
 const ownerFilters = useListState({ from_date: rangeStart, to_date: today, unit_id: '0' }, 'owner_')
 const fromDate = ownerFilters.field('from_date')
 const toDate = ownerFilters.field('to_date')
@@ -48,7 +50,13 @@ watch(response, (value) => {
 }, { immediate: true })
 const data = computed(() => response.value || lastData.value)
 const performanceRows = computed(() => (loadedUnit.value ? data.value?.departments : data.value?.units) || [])
-const selectedDayLabel = computed(() => new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short' }).format(new Date(`${data.value?.to_date || applied.value.to}T00:00:00`)))
+const formatShortDate = (value?: string | null) => {
+  if (!value) return '—'
+  const parsed = new Date(value.includes('T') ? value : `${value}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short' }).format(parsed)
+}
+const selectedDayLabel = computed(() => formatShortDate(data.value?.to_date || applied.value.to))
 const formatHours = (minutes: number) => `${(minutes / 60).toFixed(1)}h`
 const exceptionKind = ref<'absent' | 'late' | 'late_or_missed_punch' | 'missed_punch' | 'on_leave' | 'pending_request'>('absent')
 const exceptionPage = ref(1)
@@ -96,7 +104,7 @@ const trendOption = computed<ECOption>(() => {
     tooltip: { confine: true, trigger: 'axis' },
     legend: { bottom: 0, textStyle: { color: text }, itemWidth: 12, itemHeight: 12 },
     grid: { left: 36, right: 12, top: 16, bottom: 76, containLabel: true },
-    xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(new Date(`${item.date}T00:00:00`))) || [] },
+    xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => formatShortDate(item.date)) || [] },
     yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#37483b' : '#d7e0d9' } } },
     series: [
       { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#8ad5a4' : '#1d613a' } },

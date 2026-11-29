@@ -106,9 +106,9 @@ async def get_leave_balance(
     employee = await service.employee_repo.get_by_id(emp_id)
     if employee is None:
         raise HTTPException(status_code=404, detail="Employee not found")
-    # Employees may read their own ERP-synchronized balance with leave.apply;
-    # leave.manage remains reserved for HR-level management access.
-    await require_employee_access(current_user, employee, "leave.apply", session, allow_self=True)
+    # Employees may read their own ERP-synchronized balance; management/approvers
+    # may read balances within their assigned scope.
+    await require_employee_access(current_user, employee, LEAVE_MANAGEMENT_PERMISSIONS, session, allow_self=True)
     return await service.get_employee_leave_balances(emp_id, for_date=for_date)
 
 
@@ -200,8 +200,8 @@ async def apply_leave(
     employee = await service.employee_repo.get_by_id(data.employee_id)
     if employee is None:
         raise HTTPException(status_code=404, detail="Employee not found")
-    # Applying leave is a self-service employee capability.
-    await require_employee_access(current_user, employee, "leave.apply", session, allow_self=True)
+    # Applying leave is a self-service employee capability (or HR with leave.manage).
+    await require_employee_access(current_user, employee, "leave.manage", session, allow_self=True)
     return await service.apply_leave(data)
 
 
@@ -257,7 +257,7 @@ async def cancel_leave(
     application = await service.repo.get_application_by_id(app_id)
     if application is None:
         raise HTTPException(status_code=404, detail="Leave application not found")
-    await require_employee_access(current_user, application.employee, "leave.cancel", session, allow_self=True)
+    await require_employee_access(current_user, application.employee, "leave.manage", session, allow_self=True)
     return await service.request_leave_cancellation(
         app_id,
         current_user.id,

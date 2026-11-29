@@ -260,9 +260,9 @@ class ApprovalFlowExecutionMixin:
             else:
                 notify_employees = await self._find_role_candidates(
                     next_step.approver_type,
+                    entity_type,
                     requester.unit_id,
                     requester.department_id,
-                    entity_type,
                     exclude_employee_id=requester.id,
                 )
             for target_emp in notify_employees:

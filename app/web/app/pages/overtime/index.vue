@@ -21,7 +21,6 @@ const selfService = computed(() => workspace.current.value === 'MY')
 const list = useListState({ month: new Date().toISOString().slice(0, 7), status: 'ALL', sort_order: 'desc' })
 const selectedMonth = list.field('month')
 const statusFilter = list.field('status')
-const page = list.page
 const search = list.search
 const { data: rawData, pending, error, refresh } = useLazyAsyncData('my-overtime', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
@@ -265,32 +264,6 @@ const overtimeChartOption = computed<ECOption>(() => ({
               {{ item.rejection_reason }}
             </p>
           </article>
-        </div>
-        <div
-          v-if="data?.records"
-          class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--people-border)] p-5"
-        >
-          <p class="text-sm text-muted">
-            {{ data.records.total }} records · Page {{ data.records.page }} of {{ data.records.total_pages }}
-          </p>
-          <div class="flex gap-2">
-            <UButton
-              color="neutral"
-              variant="soft"
-              :disabled="pending || !data.records.has_prev"
-              @click="page -= 1"
-            >
-              Previous
-            </UButton>
-            <UButton
-              color="neutral"
-              variant="soft"
-              :disabled="pending || !data.records.has_next"
-              @click="page += 1"
-            >
-              Next
-            </UButton>
-          </div>
         </div>
       </section>
     </template>

@@ -23,7 +23,7 @@ interface MfaVerifyPayload {
  * cannot begin a session — possession of the password is still required.
  */
 export default defineEventHandler(async (event): Promise<CurrentUser> => {
-  const payload = await readBody<MfaVerifyPayload>(event)
+  const payload = (await readBody<MfaVerifyPayload>(event)) ?? {}
   if (!payload.mfa_token || !payload.code?.trim()) {
     throw createError({ statusCode: 400, statusMessage: 'Enter the code from your authenticator app.' })
   }

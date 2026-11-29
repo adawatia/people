@@ -17,7 +17,12 @@ const counts = useRetainedData(rawCounts)
 const visible = computed(() => notifications.value?.items || [])
 const unread = computed(() => counts.value?.unread_count || 0)
 const iconFor = (type: string) => type.includes('leave') ? 'i-lucide-calendar-days' : type.includes('attendance') ? 'i-lucide-calendar-check-2' : type.includes('overtime') ? 'i-lucide-timer' : 'i-lucide-bell'
-const timeAgo = (value: string) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - new Date(value).getTime()) / 3600000)), 'hour')
+const timeAgo = (value?: string | null) => {
+  if (!value) return '—'
+  const ts = new Date(value).getTime()
+  if (!Number.isFinite(ts)) return '—'
+  return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - ts) / 3600000)), 'hour')
+}
 async function markRead(item: HrmsNotification) {
   if (item.is_read || markingAll.value || workingId.value !== null) return
   workingId.value = item.notification_id

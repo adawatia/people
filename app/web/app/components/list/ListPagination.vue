@@ -7,7 +7,7 @@ const pages = computed(() => Math.max(1, props.totalPages ?? Math.ceil(props.tot
 const start = computed(() => props.total ? (page.value - 1) * pageSize.value + 1 : 0)
 const end = computed(() => Math.min(page.value * pageSize.value, props.total))
 watch(pageSize, () => {
-  page.value = 1
+  if (page.value !== 1) page.value = 1
 })
 watch([() => props.total, () => props.loading], () => {
   if (!props.loading && page.value > pages.value) page.value = pages.value
