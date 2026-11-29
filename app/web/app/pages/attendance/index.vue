@@ -143,13 +143,13 @@ const summaryCards = computed(() => {
 const statusSegments = computed(() => {
   const summary = attendanceData.value?.summary
   return [
-    { label: 'Present', value: summary?.total_present ?? 0, color: chartTheme.value ? '#8ad5a4' : '#1d613a' },
-    { label: 'Half day', value: summary?.total_half_day ?? 0, color: chartTheme.value ? '#fdba74' : '#9a4f0a' },
-    { label: 'On leave', value: summary?.total_leave ?? 0, color: chartTheme.value ? '#b4e6c3' : '#287448' },
-    { label: 'Absent', value: summary?.total_absent ?? 0, color: chartTheme.value ? '#fda4af' : '#b42336' },
-    { label: 'Missed punch', value: summary?.total_missed_punch ?? 0, color: chartTheme.value ? '#fcd34d' : '#925d07' },
-    { label: 'Weekly off', value: summary?.total_weekly_off ?? 0, color: chartTheme.value ? '#afc0b3' : '#617168' },
-    { label: 'Public holiday', value: summary?.total_holiday ?? 0, color: chartTheme.value ? '#9bc9da' : '#336b83' }
+    { label: 'Present', value: summary?.total_present ?? 0, color: chartTheme.value ? '#a6e3a1' : '#1d613a' },
+    { label: 'Half day', value: summary?.total_half_day ?? 0, color: chartTheme.value ? '#fab387' : '#9a4f0a' },
+    { label: 'On leave', value: summary?.total_leave ?? 0, color: chartTheme.value ? '#94e2d5' : '#287448' },
+    { label: 'Absent', value: summary?.total_absent ?? 0, color: chartTheme.value ? '#f38ba8' : '#b42336' },
+    { label: 'Missed punch', value: summary?.total_missed_punch ?? 0, color: chartTheme.value ? '#f9e2af' : '#925d07' },
+    { label: 'Weekly off', value: summary?.total_weekly_off ?? 0, color: chartTheme.value ? '#7f849c' : '#617168' },
+    { label: 'Public holiday', value: summary?.total_holiday ?? 0, color: chartTheme.value ? '#89b4fa' : '#336b83' }
   ].filter(segment => segment.value > 0)
 })
 
@@ -167,8 +167,8 @@ const attendanceChartOption = computed<ECOption>(() => ({
     subtext: 'recorded days',
     left: 'center',
     top: 'center',
-    textStyle: { fontSize: 22, fontWeight: 700, color: chartTheme.value ? '#edf5ee' : '#1b2820' },
-    subtextStyle: { fontSize: 11, color: chartTheme.value ? '#afc0b3' : '#617168' }
+    textStyle: { fontSize: 22, fontWeight: 700, color: chartTheme.value ? '#cdd6f4' : '#1b2820' },
+    subtextStyle: { fontSize: 11, color: chartTheme.value ? '#a6adc8' : '#617168' }
   },
   series: [{
     name: 'Attendance status',

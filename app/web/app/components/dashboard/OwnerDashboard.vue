@@ -96,7 +96,7 @@ const metrics = computed(() => [
 ])
 const trendOption = computed<ECOption>(() => {
   const dark = mode.value === 'dark'
-  const text = dark ? '#afc0b3' : '#617168'
+  const text = dark ? '#a6adc8' : '#617168'
   return {
     animation: false,
     backgroundColor: 'transparent',
@@ -105,12 +105,12 @@ const trendOption = computed<ECOption>(() => {
     legend: { bottom: 0, textStyle: { color: text }, itemWidth: 12, itemHeight: 12 },
     grid: { left: 36, right: 12, top: 16, bottom: 76, containLabel: true },
     xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => formatShortDate(item.date)) || [] },
-    yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#37483b' : '#d7e0d9' } } },
+    yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#45475a' : '#d7e0d9' } } },
     series: [
-      { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#8ad5a4' : '#1d613a' } },
-      { name: 'Absent', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.absent) || [], itemStyle: { color: dark ? '#fda4af' : '#b42336' } },
-      { name: 'On leave', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.on_leave) || [], itemStyle: { color: dark ? '#b4e6c3' : '#287448' } },
-      { name: 'Off / holiday', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.weekly_off_or_holiday) || [], itemStyle: { color: text } }
+      { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#a6e3a1' : '#1d613a' } },
+      { name: 'Absent', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.absent) || [], itemStyle: { color: dark ? '#f38ba8' : '#b42336' } },
+      { name: 'On leave', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.on_leave) || [], itemStyle: { color: dark ? '#94e2d5' : '#287448' } },
+      { name: 'Off / holiday', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.weekly_off_or_holiday) || [], itemStyle: { color: dark ? '#6c7086' : text } }
     ]
   }
 })

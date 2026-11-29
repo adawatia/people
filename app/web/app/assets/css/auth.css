@@ -35,13 +35,14 @@
   scrollbar-color: var(--auth-muted) var(--auth-paper);
 }
 .dark .auth-shell {
-  --auth-paper: #111a14;
-  --auth-ink: #edf5ee;
-  --auth-muted: #afc0b3;
-  --auth-primary: #8ad5a4;
-  --auth-panel: #1c3b28;
-  --auth-line: #37483b;
+  --auth-paper: #181825;
+  --auth-ink: #cdd6f4;
+  --auth-muted: #a6adc8;
+  --auth-primary: #a6e3a1;
+  --auth-panel: #1e1e2e;
+  --auth-line: #45475a;
 }
+.dark .auth-story { border: 1px solid var(--auth-line); }
 .auth-header, .auth-footer { width: 100%; max-width: 1600px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .auth-header { min-height: 88px; flex-shrink: 0; }
 .auth-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
