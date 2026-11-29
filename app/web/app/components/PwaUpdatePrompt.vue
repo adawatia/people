@@ -84,15 +84,15 @@ function dismissInstall() {
 <template>
   <div
     v-if="showUpdatePrompt"
-    class="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-4 sm:w-96"
+    class="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] shadow-xl sm:inset-x-auto sm:right-4 sm:w-96"
     role="alert"
     aria-live="polite"
   >
     <UAlert
       color="primary"
-      variant="subtle"
+      variant="outline"
       icon="i-lucide-sparkles"
-      class="shadow-lg"
+      class="border-0 bg-[var(--people-surface)]"
       :title="t('pwa.updateTitle')"
       :description="t('pwa.updateDescription')"
       :actions="[
@@ -104,15 +104,15 @@ function dismissInstall() {
 
   <div
     v-else-if="showNativeInstall"
-    class="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-4 sm:w-96"
+    class="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] shadow-xl sm:inset-x-auto sm:right-4 sm:w-96"
     role="region"
     :aria-label="t('pwa.installTitle')"
   >
     <UAlert
       color="primary"
-      variant="subtle"
+      variant="outline"
       icon="i-lucide-download"
-      class="shadow-lg"
+      class="border-0 bg-[var(--people-surface)]"
       :title="t('pwa.installTitle')"
       :description="t('pwa.installDescription')"
       :actions="[
@@ -124,15 +124,15 @@ function dismissInstall() {
 
   <div
     v-else-if="showIosInstall"
-    class="fixed inset-x-4 bottom-4 z-50 sm:inset-x-auto sm:right-4 sm:w-96"
+    class="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] shadow-xl sm:inset-x-auto sm:right-4 sm:w-96"
     role="region"
     :aria-label="t('pwa.installTitle')"
   >
     <UAlert
       color="neutral"
-      variant="subtle"
+      variant="outline"
       icon="i-lucide-smartphone"
-      class="shadow-lg"
+      class="border-0 bg-[var(--people-surface)]"
       :title="t('pwa.installTitle')"
       :description="t('pwa.iosInstallDescription')"
       :actions="[

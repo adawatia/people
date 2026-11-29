@@ -70,7 +70,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @utility people-card {
   border: 1px solid var(--people-border);
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--people-surface) 96%, transparent);
+  background: var(--people-surface);
 }
 
 @utility people-icon {
@@ -136,6 +136,48 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 @utility people-remote-select { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 @utility people-data-feedback { margin-block: 12px; color: var(--people-muted); font-size: 13px; line-height: 1.6; }
 @utility people-refetching { opacity: 0.6; transition: opacity 200ms ease; pointer-events: none; }
+
+@utility people-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+
+  & thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--people-canvas);
+    border-bottom: 1px solid var(--people-border);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--people-muted);
+    white-space: nowrap;
+  }
+
+  & tbody tr {
+    border-bottom: 1px solid var(--people-border);
+    transition: background-color 120ms ease;
+  }
+
+  & tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  & tbody tr:hover {
+    background: color-mix(in srgb, var(--people-forest) 28%, transparent);
+  }
+
+  & tbody td {
+    padding: 0.625rem 0.875rem;
+    vertical-align: middle;
+  }
+}
 
 @keyframes people-indeterminate {
   0% { transform: translateX(-100%) scaleX(0.35); }

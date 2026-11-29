@@ -492,6 +492,7 @@ async function confirmCancellation() {
         :active="list.active.value"
         :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
         search-placeholder="Search name or code"
+        table-sorted
         @clear="list.clear"
       >
         <template #quick>
@@ -515,37 +516,109 @@ async function confirmCancellation() {
       />
       <div
         v-if="filteredApplications.length"
-        class="divide-y divide-[var(--people-border)]"
         :class="{ 'people-refetching': pending }"
       >
-        <article
-          v-for="application in filteredApplications"
-          :key="application.id"
-          class="flex flex-wrap items-center gap-3 p-5 sm:px-6"
-        >
-          <div class="min-w-0 flex-1">
-            <p class="font-semibold">
-              {{ application.employee_name || `Employee #${application.employee_id}` }} <span class="font-normal text-muted">· {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}</span>
-            </p>
-            <p class="mt-1 text-sm text-muted">
-              {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} day(s)
-            </p>
-          </div>
-          <UBadge
-            :label="application.status"
-            :color="statusConfig(application.status).color"
-            variant="soft"
-          />
-          <UButton
-            v-if="['PENDING', 'CANCELLATION_PENDING'].includes(application.status)"
-            :to="workspace.link('/approvals')"
-            size="sm"
-            color="neutral"
-            variant="soft"
+        <div class="divide-y divide-[var(--people-border)] md:hidden">
+          <article
+            v-for="application in filteredApplications"
+            :key="application.id"
+            class="flex flex-wrap items-center gap-3 p-4"
           >
-            Review
-          </UButton>
-        </article>
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold">
+                {{ application.employee_name || `Employee #${application.employee_id}` }} <span class="font-normal text-muted">· {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}</span>
+              </p>
+              <p class="mt-1 text-sm text-muted">
+                {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span> · {{ application.days_count }} day(s)
+              </p>
+            </div>
+            <UBadge
+              :label="application.status"
+              :color="statusConfig(application.status).color"
+              variant="soft"
+            />
+            <UButton
+              v-if="['PENDING', 'CANCELLATION_PENDING'].includes(application.status)"
+              :to="workspace.link('/approvals')"
+              size="sm"
+              color="neutral"
+              variant="soft"
+            >
+              Review
+            </UButton>
+          </article>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="people-table min-w-[740px]">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Leave type</th>
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Dates"
+                  column="applied_at"
+                />
+                <th class="text-right">
+                  Days
+                </th>
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Status"
+                  column="status"
+                />
+                <th class="text-right">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="application in filteredApplications"
+                :key="application.id"
+              >
+                <td class="font-semibold">
+                  {{ application.employee_name || `Employee #${application.employee_id}` }}
+                </td>
+                <td>
+                  {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}
+                </td>
+                <td>
+                  {{ formatDate(application.from_date) }}<span v-if="application.to_date !== application.from_date"> – {{ formatDate(application.to_date) }}</span>
+                </td>
+                <td class="text-right">
+                  {{ application.days_count }}
+                </td>
+                <td>
+                  <UBadge
+                    :label="application.status"
+                    :color="statusConfig(application.status).color"
+                    variant="soft"
+                    size="sm"
+                  />
+                </td>
+                <td class="text-right">
+                  <UButton
+                    v-if="['PENDING', 'CANCELLATION_PENDING'].includes(application.status)"
+                    :to="workspace.link('/approvals')"
+                    size="xs"
+                    color="neutral"
+                    variant="soft"
+                  >
+                    Review
+                  </UButton>
+                  <span
+                    v-else
+                    class="text-xs text-muted"
+                  >—</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <ListEmptyState
         v-else-if="!pending && !error"

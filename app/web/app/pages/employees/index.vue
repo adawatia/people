@@ -56,6 +56,7 @@ const data = useRetainedData(rawData)
       :active="list.active.value"
       :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }, { label: 'Status', value: 'status' }]"
       search-placeholder="Search name, code, email"
+      table-sorted
       @clear="list.clear"
     >
       <UFormField label="Unit">
@@ -138,40 +139,51 @@ const data = useRetainedData(rawData)
           tabindex="0"
           aria-label="Scrollable comparison table"
         >
-          <table class="w-full min-w-[780px] text-left text-sm">
-            <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
+          <table class="people-table min-w-[780px]">
+            <thead>
               <tr>
-                <th class="px-6 py-3">
-                  Employee
-                </th><th class="px-4 py-3">
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Employee"
+                  column="name"
+                />
+                <th>
                   Role
-                </th><th class="px-4 py-3">
-                  Organization
-                </th><th class="px-4 py-3">
-                  Type
-                </th><th class="px-6 py-3 text-right">
-                  Status
                 </th>
+                <th>
+                  Organization
+                </th>
+                <th>
+                  Type
+                </th>
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Status"
+                  column="status"
+                  align="right"
+                />
               </tr>
-            </thead><tbody class="divide-y divide-[var(--people-border)]">
+            </thead>
+            <tbody>
               <tr
                 v-for="item in data.items"
                 :key="item.id"
-                class="hover:bg-muted/5"
               >
-                <td class="px-6 py-4">
+                <td>
                   <NuxtLink
                     :to="`/employees/${item.id}`"
-                    class="flex items-center gap-3"
+                    class="flex items-center gap-2.5"
                   ><EmployeeAvatar
                     :src="item.photo_url"
                     :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
                   /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || 'No email' }}</span></span></NuxtLink>
-                </td><td class="px-4 py-4">
+                </td><td>
                   {{ item.designation_name || '—' }}
-                </td><td class="px-4 py-4">
+                </td><td>
                   <span class="block">{{ item.department_name || '—' }}</span><span class="text-xs text-muted">{{ item.unit_name }}</span>
-                </td><td class="px-4 py-4">
+                </td><td>
                   {{ item.employment_type }}
                 </td><td class="px-6 py-4 text-right">
                   <div class="inline-flex items-center justify-end gap-1.5">
