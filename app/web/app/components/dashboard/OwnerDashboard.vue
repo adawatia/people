@@ -4,8 +4,11 @@ import type { OwnerDashboard, OwnerExceptionResponse } from '#shared/types/dashb
 const chartTheme = useChartTheme()
 const mode = useColorMode()
 const api = useHrmsApi()
-const today = new Date().toISOString().slice(0, 10)
-const rangeStart = new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)
+const { intlLocale } = useFormatting()
+const todayState = useState('owner-dashboard-today', () => localDateKey())
+const rangeStartState = useState('owner-dashboard-range-start', () => localDateKey(new Date(Date.now() - 29 * 86_400_000)))
+const today = todayState.value
+const rangeStart = rangeStartState.value
 const ownerFilters = useListState({ from_date: rangeStart, to_date: today, unit_id: '0' }, 'owner_')
 const fromDate = ownerFilters.field('from_date')
 const toDate = ownerFilters.field('to_date')
@@ -34,7 +37,7 @@ function resetFilters() {
 }
 const { data: response, pending, error, refresh } = useLazyAsyncData(
   'owner-dashboard',
-  () => api.request<OwnerDashboard>('dashboard/owner', { query: { from_date: applied.value.from, to_date: applied.value.to, unit_id: applied.value.unit || undefined } }),
+  (_app, { signal }) => api.request<OwnerDashboard>('dashboard/owner', { signal, query: { from_date: applied.value.from, to_date: applied.value.to, unit_id: applied.value.unit || undefined } }),
   { watch: [applied] }
 )
 const lastData = shallowRef<OwnerDashboard>()
@@ -47,7 +50,13 @@ watch(response, (value) => {
 }, { immediate: true })
 const data = computed(() => response.value || lastData.value)
 const performanceRows = computed(() => (loadedUnit.value ? data.value?.departments : data.value?.units) || [])
-const selectedDayLabel = computed(() => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(new Date(`${data.value?.to_date || applied.value.to}T00:00:00`)))
+const formatShortDate = (value?: string | null) => {
+  if (!value) return '—'
+  const parsed = new Date(value.includes('T') ? value : `${value}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short' }).format(parsed)
+}
+const selectedDayLabel = computed(() => formatShortDate(data.value?.to_date || applied.value.to))
 const formatHours = (minutes: number) => `${(minutes / 60).toFixed(1)}h`
 const exceptionKind = ref<'absent' | 'late' | 'late_or_missed_punch' | 'missed_punch' | 'on_leave' | 'pending_request'>('absent')
 const exceptionPage = ref(1)
@@ -55,7 +64,7 @@ const showExceptions = ref(false)
 const exceptionTrigger = shallowRef<HTMLElement>()
 const { data: exceptions, pending: exceptionsPending, error: exceptionsError, refresh: refreshExceptions } = useLazyAsyncData(
   'owner-dashboard-exceptions',
-  () => api.request<OwnerExceptionResponse>('dashboard/owner/exceptions', { query: { kind: exceptionKind.value, target_date: data.value?.to_date || applied.value.to, unit_id: loadedUnit.value || undefined, page: exceptionPage.value } }),
+  (_app, { signal }) => api.request<OwnerExceptionResponse>('dashboard/owner/exceptions', { signal, query: { kind: exceptionKind.value, target_date: data.value?.to_date || applied.value.to, unit_id: loadedUnit.value || undefined, page: exceptionPage.value } }),
   { immediate: false }
 )
 async function openExceptions(kind: typeof exceptionKind.value, event: MouseEvent) {
@@ -95,7 +104,7 @@ const trendOption = computed<ECOption>(() => {
     tooltip: { confine: true, trigger: 'axis' },
     legend: { bottom: 0, textStyle: { color: text }, itemWidth: 12, itemHeight: 12 },
     grid: { left: 36, right: 12, top: 16, bottom: 76, containLabel: true },
-    xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' }).format(new Date(`${item.date}T00:00:00`))) || [] },
+    xAxis: { type: 'category', axisLabel: { color: text, hideOverlap: true }, data: data.value?.trend.map(item => formatShortDate(item.date)) || [] },
     yAxis: { type: 'value', minInterval: 1, axisLabel: { color: text }, splitLine: { lineStyle: { color: dark ? '#37483b' : '#d7e0d9' } } },
     series: [
       { name: 'Present', type: 'bar', stack: 'attendance', data: data.value?.trend.map(item => item.present) || [], itemStyle: { color: dark ? '#8ad5a4' : '#1d613a' } },
@@ -125,7 +134,7 @@ const trendOption = computed<ECOption>(() => {
           type="date"
           aria-label="Analytics start date"
           :aria-invalid="Boolean(dateError)"
-          aria-describedby="analytics-date-error"
+          :aria-describedby="dateError ? 'analytics-date-error' : undefined"
           class="w-full"
         />
       </UFormField>
@@ -135,7 +144,7 @@ const trendOption = computed<ECOption>(() => {
           type="date"
           aria-label="Analytics end date"
           :aria-invalid="Boolean(dateError)"
-          aria-describedby="analytics-date-error"
+          :aria-describedby="dateError ? 'analytics-date-error' : undefined"
           class="w-full"
         />
       </UFormField>
@@ -383,87 +392,16 @@ const trendOption = computed<ECOption>(() => {
         </tbody>
       </table>
     </section>
-    <UModal
+    <DashboardOwnerExceptionsModal
       v-model:open="showExceptions"
       :title="exceptionLabels[exceptionKind]"
-      :description="`Employee exception drill-down · ${selectedDayLabel}`"
-      close
-      :ui="{ close: 'min-h-11 min-w-11', body: 'max-h-[70dvh] overflow-y-auto' }"
-    >
-      <template #close>
-        <UButton
-          icon="i-lucide-x"
-          color="neutral"
-          variant="ghost"
-          aria-label="Close exceptions"
-          class="min-h-11 min-w-11"
-          @click="showExceptions = false"
-        />
-      </template>
-      <template #body>
-        <div
-          class="dashboard-exceptions"
-          :aria-busy="exceptionsPending"
-        >
-          <div
-            v-if="exceptionsPending"
-            class="space-y-3"
-          >
-            <p
-              role="status"
-              class="dashboard-sync"
-            >
-              Loading employees…
-            </p><USkeleton
-              v-for="i in 3"
-              :key="i"
-              class="h-16 w-full"
-            />
-          </div>
-          <UAlert
-            v-else-if="exceptionsError"
-            title="Employee exceptions could not be loaded"
-            color="error"
-            :actions="[{ label: 'Retry exceptions', onClick: () => refreshExceptions() }]"
-          />
-          <div
-            v-else-if="!exceptions?.items.length"
-            class="dashboard-empty"
-          >
-            <p>No employees match this exception.</p>
-          </div>
-          <template v-else>
-            <NuxtLink
-              v-for="employee in exceptions.items"
-              :key="employee.id"
-              :to="`/employees/${employee.id}`"
-              class="dashboard-exception-link"
-            ><p>{{ employee.full_name || `${employee.first_name} ${employee.last_name || ''}` }}</p><small>{{ employee.employee_code }} · {{ employee.department_name || 'No department' }} · {{ employee.unit_name || 'No unit' }}</small></NuxtLink>
-          </template>
-          <div
-            v-if="exceptions && !exceptionsError"
-            class="dashboard-pagination"
-          >
-            <p>Page {{ exceptions.page }} of {{ exceptions.total_pages || 1 }} · {{ exceptions.total }} employees</p><div>
-              <UButton
-                color="neutral"
-                variant="outline"
-                :disabled="exceptionsPending || exceptionPage <= 1"
-                @click="changeExceptionPage(-1)"
-              >
-                Previous
-              </UButton><UButton
-                color="neutral"
-                variant="outline"
-                :disabled="exceptionsPending || exceptionPage >= exceptions.total_pages"
-                @click="changeExceptionPage(1)"
-              >
-                Next
-              </UButton>
-            </div>
-          </div>
-        </div>
-      </template>
-    </UModal>
+      :selected-day-label="selectedDayLabel"
+      :exceptions="exceptions"
+      :pending="exceptionsPending"
+      :error="exceptionsError"
+      :page="exceptionPage"
+      @retry="refreshExceptions()"
+      @change-page="changeExceptionPage"
+    />
   </section>
 </template>

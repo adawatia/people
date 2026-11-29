@@ -1,6 +1,13 @@
 <script setup lang="ts">
+import { en, hi } from '@nuxt/ui/locale'
+
+const { locale } = useI18n()
+const nuxtUiLocale = computed(() => locale.value === 'hi' ? hi : en)
+
 useHead({
-  htmlAttrs: { lang: 'en' },
+  htmlAttrs: {
+    lang: () => locale.value || 'en'
+  },
   meta: [
     { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
     { name: 'theme-color', content: '#1d613a' }
@@ -13,10 +20,10 @@ useHead({
 })
 
 useSeoMeta({
-  titleTemplate: title => title ? `${title} · Emploi` : 'Emploi · HRMS',
-  description: 'Emploi is the calm, modern workspace for attendance, leave and employee operations.',
-  ogTitle: 'Emploi — HR made calm',
-  ogDescription: 'Emploi is the calm, modern workspace for attendance, leave and employee operations.',
+  titleTemplate: title => title ? `${title} · HR365°` : 'HR365° · HRMS',
+  description: 'HR365° is the calm, modern workspace for attendance, leave and employee operations.',
+  ogTitle: 'HR365° — HR made calm',
+  ogDescription: 'HR365° is the calm, modern workspace for attendance, leave and employee operations.',
   ogImage: '/og-image.png',
   twitterCard: 'summary_large_image',
   twitterImage: '/og-image.png'
@@ -24,7 +31,7 @@ useSeoMeta({
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="nuxtUiLocale">
     <NuxtLoadingIndicator />
     <NuxtLayout>
       <NuxtPage />

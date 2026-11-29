@@ -3,7 +3,7 @@ import type { FormError, FormErrorEvent } from '@nuxt/ui'
 import type { MfaChallenge } from '#shared/types/auth'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Technical sign-in · Emploi' })
+useSeoMeta({ title: 'Technical sign-in · HR365°' })
 
 /**
  * Super Admin sign-in. Deliberately a different route from /login: the technical

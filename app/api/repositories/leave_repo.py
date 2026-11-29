@@ -275,6 +275,8 @@ class LeaveRepository:
         to_date: date | None = None,
         unit_ids: set[int] | None = None,
         department_ids: set[int] | None = None,
+        extra_ids: list[int] | None = None,
+        only_ids: list[int] | None = None,
         search: str | None = None,
         sort_by: str | None = None,
         sort_order: str = "desc",
@@ -290,15 +292,21 @@ class LeaveRepository:
             )
             .order_by(LeaveApplication.applied_at.desc())
         )
-        if employee_id is not None:
+        if only_ids is not None:
+            if not only_ids:
+                return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 1}
+            stmt = stmt.where(LeaveApplication.id.in_(only_ids))
+        elif employee_id is not None:
             stmt = stmt.where(LeaveApplication.employee_id == employee_id)
-        elif unit_ids or department_ids:
+        elif unit_ids or department_ids or extra_ids:
             stmt = stmt.join(Employee, LeaveApplication.employee_id == Employee.id)
             filters = []
             if unit_ids:
                 filters.append(Employee.unit_id.in_(unit_ids))
             if department_ids:
                 filters.append(Employee.department_id.in_(department_ids))
+            if extra_ids:
+                filters.append(LeaveApplication.id.in_(extra_ids))
             stmt = stmt.where(or_(*filters))
         if status is not None:
             stmt = stmt.where(LeaveApplication.status.in_([value.strip().upper() for value in status.split(",")]))

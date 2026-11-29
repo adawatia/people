@@ -3,7 +3,7 @@ import type { FormError, FormErrorEvent } from '@nuxt/ui'
 import type { MfaChallenge } from '#shared/types/auth'
 
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Sign in · Emploi' })
+useSeoMeta({ title: 'Sign in · HR365°' })
 const route = useRoute()
 const auth = useAuth()
 const form = reactive({ identity: '', password: '' })
@@ -50,7 +50,7 @@ function startCountdown(seconds: number) {
 onMounted(() => {
   if (import.meta.client) {
     try {
-      const saved = localStorage.getItem('emploi_remembered_identity')
+      const saved = localStorage.getItem('hr365_remembered_identity') || localStorage.getItem('emploi_remembered_identity')
       if (saved) {
         form.identity = saved
         rememberMe.value = true
@@ -116,8 +116,10 @@ async function submit() {
     if (import.meta.client) {
       try {
         if (rememberMe.value && form.identity.trim()) {
-          localStorage.setItem('emploi_remembered_identity', form.identity.trim())
+          localStorage.setItem('hr365_remembered_identity', form.identity.trim())
+          localStorage.removeItem('emploi_remembered_identity')
         } else {
+          localStorage.removeItem('hr365_remembered_identity')
           localStorage.removeItem('emploi_remembered_identity')
         }
       } catch {
@@ -167,7 +169,7 @@ async function afterMfa() {
       @cancelled="challenge = null"
     />
     <template v-else>
-      <h1>Sign in to Emploi</h1>
+      <h1>Sign in to HR365°</h1>
       <UForm
         ref="formRef"
         :state="form"

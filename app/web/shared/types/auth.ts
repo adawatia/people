@@ -30,6 +30,7 @@ export interface CurrentUser {
   permissions?: string[]
   employee_id?: number | null
   employee_code?: string | null
+  photo_url?: string | null
 }
 
 export interface LoginPayload {

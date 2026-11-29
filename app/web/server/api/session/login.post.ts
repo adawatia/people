@@ -25,7 +25,7 @@ interface UpstreamLoginResponse {
  * resolved afterwards from `/users/me`.
  */
 export default defineEventHandler(async (event): Promise<LoginResult> => {
-  const payload = await readBody<LoginPayload>(event)
+  const payload = (await readBody<LoginPayload>(event)) ?? {}
   if (!payload.identity?.trim() && !payload.password) {
     throw createError({ statusCode: 400, statusMessage: 'Enter your mobile number or username and password.' })
   }

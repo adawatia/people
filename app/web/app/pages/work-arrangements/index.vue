@@ -3,11 +3,17 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { WorkArrangement, WorkArrangementType } from '#shared/types/work-arrangement'
 
-useSeoMeta({ title: 'Work arrangements' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.workArrangements') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
 const toast = useToast()
+const { copyText } = useClipboardToast()
+
+function copyArrangementId(id: number) {
+  void copyText(id, `Copied request #${id}`)
+}
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
 const requestOpen = ref(false)
@@ -15,8 +21,7 @@ const submitting = ref(false)
 const cancellingId = ref<number | null>(null)
 const list = useListState({ status: 'ALL', sort_order: 'desc' })
 const filter = list.field('status')
-const today = new Date().toISOString().slice(0, 10)
-const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
+const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: localDateKey(), to_date: localDateKey(), reason: '', destination_location: '', contact_phone: '' })
 
 const typeConfig: Record<WorkArrangementType, { label: string, description: string, icon: string, tone: string }> = {
   WORK_FROM_HOME: { label: 'Work from home', description: 'Request to work remotely from your residence', icon: 'i-lucide-house-wifi', tone: 'var(--people-forest)' },
@@ -24,6 +29,8 @@ const typeConfig: Record<WorkArrangementType, { label: string, description: stri
   FIELD_WORK: { label: 'Field work', description: 'Work at a client or field location', icon: 'i-lucide-map-pin', tone: 'var(--people-peach)' },
   OFFICE: { label: 'Office', description: 'Temporary office-based arrangement', icon: 'i-lucide-briefcase-business', tone: 'var(--people-mint)' }
 }
+const configFor = (type: WorkArrangementType | string) =>
+  typeConfig[type as WorkArrangementType] ?? typeConfig.WORK_FROM_HOME
 
 const { data: rawRequests, pending, error, refresh } = await useAsyncData('my-work-arrangements', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
@@ -36,13 +43,20 @@ const filtered = computed(() => requests.value?.items || [])
 const requestDays = computed(() => {
   const from = new Date(`${form.from_date}T00:00:00`)
   const to = new Date(`${form.to_date}T00:00:00`)
-  return to >= from ? Math.floor((to.getTime() - from.getTime()) / 86400000) + 1 : 0
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 0
+  return Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
 })
+function arrangementDays(item: WorkArrangement): number {
+  const from = new Date(`${item.from_date}T00:00:00`)
+  const to = new Date(`${item.to_date}T00:00:00`)
+  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime()) || to < from) return 1
+  return Math.floor((to.getTime() - from.getTime()) / 86400000) + 1
+}
 const formValid = computed(() => requestDays.value > 0 && form.reason.trim().length >= 5)
 
 watch(selfService, (isSelfService) => {
   requestOpen.value = false
-  filter.value = 'ALL'
+  list.clear()
   if (isSelfService && !employeeId.value) requests.value = null
 })
 
@@ -52,12 +66,9 @@ function formatDate(value?: string | null) {
   if (Number.isNaN(date.getTime())) return '—'
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
 }
-function statusColor(status?: string | null): 'warning' | 'success' | 'error' | 'neutral' {
-  const norm = status?.toUpperCase() || ''
-  return norm === 'PENDING' ? 'warning' : norm === 'APPROVED' ? 'success' : norm === 'REJECTED' ? 'error' : 'neutral'
-}
 function openRequest() {
-  Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: today, to_date: today, reason: '', destination_location: '', contact_phone: '' })
+  const currentToday = localDateKey()
+  Object.assign(form, { arrangement_type: 'WORK_FROM_HOME', from_date: currentToday, to_date: currentToday, reason: '', destination_location: '', contact_phone: '' })
   requestOpen.value = true
 }
 async function submitRequest() {
@@ -239,22 +250,40 @@ async function confirmCancellation() {
               <div class="flex min-w-0 items-center gap-3">
                 <span
                   class="grid size-10 shrink-0 place-items-center rounded-xl"
-                  :style="{ background: typeConfig[item.arrangement_type].tone }"
+                  :style="{ background: configFor(item.arrangement_type).tone }"
                 ><UIcon
-                  :name="typeConfig[item.arrangement_type].icon"
+                  :name="configFor(item.arrangement_type).icon"
                   class="size-5"
                 /></span><div class="min-w-0">
                   <h4 class="break-words font-semibold">
-                    {{ typeConfig[item.arrangement_type].label }}
+                    {{ configFor(item.arrangement_type).label }}
                   </h4><p class="mt-1 text-xs text-muted">
-                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ Math.floor((new Date(`${item.to_date}T00:00:00`).getTime() - new Date(`${item.from_date}T00:00:00`).getTime()) / 86400000) + 1 }} day(s)
+                    {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span> · {{ arrangementDays(item) }} day(s)
                   </p>
                 </div>
-              </div><UBadge
-                :label="item.status.charAt(0) + item.status.slice(1).toLowerCase()"
-                :color="statusColor(item.status)"
-                variant="soft"
-              />
+              </div><div class="flex items-center gap-1.5">
+                <StatusBadge :status="item.status" />
+                <ApprovalTrail :summary="item.approval_summary" />
+                <UDropdownMenu
+                  :items="[
+                    ...(['PENDING', 'APPROVED'].includes(item.status)
+                      ? [[{ label: 'Cancel request', icon: 'i-lucide-undo-2', disabled: cancellingId === item.id, onSelect: () => cancelRequest(item) }]]
+                      : []),
+                    [{ label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }]
+                  ]"
+                  :content="{ align: 'end' }"
+                >
+                  <UTooltip :text="t('workflow.actions.moreOptions')">
+                    <UButton
+                      icon="i-lucide-ellipsis-vertical"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      :aria-label="t('workflow.actions.moreOptions')"
+                    />
+                  </UTooltip>
+                </UDropdownMenu>
+              </div>
             </div><p class="mt-4 text-sm leading-6 text-muted">
               {{ item.reason }}
             </p><div
@@ -347,23 +376,42 @@ async function confirmCancellation() {
           :key="item.id"
           class="flex flex-wrap items-center gap-3 p-5 sm:px-6"
         >
-          <UAvatar :text="(item.employee_name || `E${item.employee_id}`).split(/\s+/).map(part => part[0]).join('').slice(0, 2)" />
+          <EmployeeAvatar
+            :src="item.employee_photo_url"
+            :name="item.employee_name || `Employee #${item.employee_id}`"
+          />
           <div class="min-w-0 flex-1">
             <p class="font-semibold">
               {{ item.employee_name || `Employee #${item.employee_id}` }}
             </p>
             <p class="text-xs text-muted">
-              {{ typeConfig[item.arrangement_type].label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
+              {{ configFor(item.arrangement_type).label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
             </p>
             <p class="mt-1 text-sm text-muted">
               {{ item.reason }}
             </p>
           </div>
-          <UBadge
-            :label="item.status"
-            :color="statusColor(item.status)"
-            variant="soft"
-          />
+          <div class="flex items-center gap-1.5">
+            <StatusBadge :status="item.status" />
+            <ApprovalTrail :summary="item.approval_summary" />
+            <UDropdownMenu
+              :items="[[
+                { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
+                { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
+              ]]"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip :text="t('workflow.actions.moreOptions')">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  :aria-label="t('workflow.actions.moreOptions')"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
         </article>
       </div>
       <ListEmptyState
@@ -375,81 +423,15 @@ async function confirmCancellation() {
       />
     </section>
 
-    <UModal
+    <WorkArrangementsRequestModal
       v-model:open="requestOpen"
-      title="Request work from home"
-      description="Provide the dates and context for your approver."
-    >
-      <template #body>
-        <div class="mt-6 grid gap-5 sm:grid-cols-2">
-          <UFormField
-            label="From"
-            required
-          >
-            <UInput
-              v-model="form.from_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="today"
-            />
-          </UFormField><UFormField
-            label="To"
-            :error="requestDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
-            required
-          >
-            <UInput
-              v-model="form.to_date"
-              class="w-full"
-              type="date"
-              size="xl"
-              :min="form.from_date"
-            />
-          </UFormField><UFormField
-            class="sm:col-span-2"
-            label="Contact phone"
-            help="Optional number where you can be reached during this arrangement."
-          >
-            <UInput
-              v-model="form.contact_phone"
-              class="w-full"
-              size="xl"
-              type="tel"
-              icon="i-lucide-phone"
-            />
-          </UFormField><UFormField
-            class="sm:col-span-2"
-            label="Reason"
-            :error="form.reason && form.reason.trim().length < 5 ? 'Enter at least 5 characters.' : undefined"
-            required
-          >
-            <UTextarea
-              v-model="form.reason"
-              class="w-full"
-              :rows="4"
-              placeholder="Explain the business or personal context for your approver."
-            />
-          </UFormField>
-        </div><div class="mt-5 rounded-2xl bg-[var(--people-forest)] p-4 text-sm">
-          <span class="font-semibold">{{ requestDays }} day{{ requestDays === 1 ? '' : 's' }}</span><span class="ml-2 text-muted">requested as {{ typeConfig[form.arrangement_type].label.toLowerCase() }}</span>
-        </div><div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
-          <UButton
-            color="neutral"
-            variant="soft"
-            @click="requestOpen = false"
-          >
-            Cancel
-          </UButton><UButton
-            icon="i-lucide-send"
-            :loading="submitting"
-            :disabled="submitting || !formValid"
-            @click="submitRequest"
-          >
-            Submit request
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      v-model:form="form"
+      :type-label="typeConfig[form.arrangement_type].label"
+      :request-days="requestDays"
+      :form-valid="formValid"
+      :submitting="submitting"
+      @submit="submitRequest"
+    />
     <ListPagination
       v-if="requests"
       v-model:page="list.page.value"
@@ -459,35 +441,11 @@ async function confirmCancellation() {
       :loading="pending"
       label="requests"
     />
-    <UModal
+    <WorkArrangementsCancelModal
       :open="!!cancelTarget"
-      title="Cancel request"
-      description="Confirm cancellation. The work arrangement will no longer apply."
-      @update:open="value => { if (!value && !cancellingId) cancelTarget = null }"
-    >
-      <template #body>
-        <p class="text-sm text-muted">
-          This cancels the request and removes any approved work arrangement for its dates.
-        </p>
-      </template>
-      <template #footer>
-        <UButton
-          color="neutral"
-          variant="outline"
-          :disabled="!!cancellingId"
-          @click="cancelTarget = null"
-        >
-          Keep request
-        </UButton>
-        <UButton
-          color="error"
-          :loading="!!cancellingId"
-          :disabled="!!cancellingId"
-          @click="confirmCancellation"
-        >
-          Confirm cancellation
-        </UButton>
-      </template>
-    </UModal>
+      :cancelling-id="cancellingId"
+      @close="cancelTarget = null"
+      @confirm="confirmCancellation"
+    />
   </div>
 </template>

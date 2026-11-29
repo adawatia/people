@@ -1,16 +1,13 @@
 .people-page { min-width: 0; }
-.people-page h1 { font-size: clamp(24px, 2.4vw, 32px); font-weight: 600; line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; }
+.people-page h1 { font-size: clamp(22px, 2vw, 28px); font-weight: 600; line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; }
 .people-page h2, .people-page h3 { line-height: 1.4; }
 .people-page p, .people-page dd { overflow-wrap: anywhere; }
-.people-page :is(button, input, select, [role=combobox]), .people-page a:has(> [data-slot=leadingIcon]), .people-page [data-slot=base]:is(a) { min-height: 44px; }
-.people-page input[type=checkbox], .people-page input[type=radio] { min-height: auto; }
-.people-page [data-slot=base]:is(textarea) { min-height: 96px; }
-.people-page :is(button, a, input, select, textarea, [role=combobox]):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+.people-page [data-slot=base]:is(textarea) { min-height: 84px; }
 .people-page :is(button, a, input, textarea, select, [role=combobox]) { scroll-margin-block: 100px; }
-.people-page .people-card, .people-page [data-slot=root]:has(> [data-slot=body]) { border-radius: 12px; background: var(--people-surface); box-shadow: none; }
+.people-page .people-card, .people-page [data-slot=root]:has(> [data-slot=body]) { border-radius: 10px; background: var(--people-surface); box-shadow: none; }
 .people-page .people-icon { background: var(--people-forest); color: var(--people-forest-ink); border-radius: 8px; }
-.people-page :is(table) { font-size: 13px; line-height: 1.6; }
-.people-page table tbody tr { height: 52px; }
+.people-page :is(table) { font-size: 13px; line-height: 1.5; }
+.people-page table tbody tr { height: 44px; }
 .people-page table tbody :is(td, th) { white-space: normal; overflow-wrap: anywhere; }
 .people-page table thead th { background: var(--people-canvas); font-size: 12px; text-transform: none; letter-spacing: 0; }
 .people-page .overflow-x-auto { max-width: 100%; }
@@ -24,7 +21,9 @@
 @media (max-width: 767px) {
   .people-page { width: 100%; }
   .people-page > .flex { flex-wrap: wrap; }
-  .people-page table tbody tr { height: 60px; }
+  .people-page :is(button, input, select, [role=combobox]), .people-page a:has(> [data-slot=leadingIcon]), .people-page [data-slot=base]:is(a), .people-page [role=tab] { min-height: 44px; }
+  .people-page input[type=checkbox], .people-page input[type=radio] { min-height: auto; }
+  .people-page table tbody tr { height: 56px; }
   .people-page .min-w-44 { min-width: 0; }
 }
 
@@ -54,7 +53,7 @@
 .people-page input[type=search]::-webkit-search-cancel-button { appearance: none; }
 .people-page :is(h1,h2,h3,h4,td,th,li) { overflow-wrap: anywhere; }
 .people-page :is(button,a)[aria-disabled=true], .people-page button:disabled { cursor: not-allowed; }
-.people-page [role=region][tabindex="0"]:focus-visible, .people-page .overflow-x-auto[tabindex="0"]:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; }
+.people-page [role=region][tabindex="0"]:focus-visible, .people-page .overflow-x-auto[tabindex="0"]:focus-visible { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 @media (max-width: 767px) {
   .people-page :is(input,textarea,select), [role=dialog] :is(input,textarea,select) { font-size: 16px; }
   .people-page :is(td,th) { min-width: 80px; }

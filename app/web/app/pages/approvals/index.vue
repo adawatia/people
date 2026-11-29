@@ -4,18 +4,40 @@ import type { PaginatedResponse } from '#shared/types/pagination'
 import type { LeaveApplication } from '#shared/types/leave'
 import type { WorkArrangement } from '#shared/types/work-arrangement'
 import type { OvertimePage, OvertimeRecord } from '#shared/types/overtime'
+import type { PendingApprovalCounts } from '#shared/types/approval-flow'
 
 type ApprovalTab = 'leave' | 'work' | 'overtime'
 
-useSeoMeta({ title: 'Approvals' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.approvals') })
 const api = useHrmsApi()
 const auth = useAuth()
 const toast = useToast()
-const canLeave = computed(() => auth.hasPermission('leave.approve'))
-const canRejectLeave = computed(() => auth.hasPermission('leave.reject'))
-const canWork = computed(() => auth.hasPermission('work_arrangement.approve'))
-const canOvertime = computed(() => auth.hasPermission('overtime.approve'))
+const { intlLocale } = useFormatting()
+const assignedCounts = ref<PendingApprovalCounts>({ total: 0, leave: 0, work_arrangement: 0, overtime: 0 })
+function refreshAssignedCounts() {
+  api.request<PendingApprovalCounts>('approval-flows/my-pending-counts')
+    .then((counts) => { assignedCounts.value = counts })
+    .catch(() => {})
+}
+onMounted(() => {
+  refreshAssignedCounts()
+})
+const hasLeavePerm = computed(() => auth.hasPermission('leave.approve'))
+const hasWorkPerm = computed(() => auth.hasPermission('work_arrangement.approve'))
+const hasOvertimePerm = computed(() => auth.hasPermission('overtime.approve'))
+const canLeave = computed(() => hasLeavePerm.value || assignedCounts.value.leave > 0)
+const canRejectLeave = computed(() => auth.hasPermission('leave.reject') || assignedCounts.value.leave > 0)
+const canWork = computed(() => hasWorkPerm.value || assignedCounts.value.work_arrangement > 0)
+const canOvertime = computed(() => hasOvertimePerm.value || assignedCounts.value.overtime > 0)
 const activeTab = ref<ApprovalTab>(canLeave.value ? 'leave' : canWork.value ? 'work' : 'overtime')
+watch([canLeave, canWork, canOvertime], () => {
+  if (activeTab.value === 'leave' && !canLeave.value) activeTab.value = canWork.value ? 'work' : 'overtime'
+  if (activeTab.value === 'work' && !canWork.value) activeTab.value = canLeave.value ? 'leave' : 'overtime'
+  if (activeTab.value === 'overtime' && !canOvertime.value && (canLeave.value || canWork.value)) {
+    activeTab.value = canLeave.value ? 'leave' : 'work'
+  }
+})
 const actionKey = ref('')
 const leaveReject = ref<LeaveApplication | null>(null)
 const workReject = ref<WorkArrangement | null>(null)
@@ -26,16 +48,81 @@ const workList = useListState({}, 'work_')
 const overtimeList = useListState({}, 'overtime_')
 const leaveQueue = useAsyncData('leave-approval-queue', async (_app, { signal }) => {
   if (!canLeave.value) return null
-  return api.request<PaginatedResponse<LeaveApplication>>('leaves/', { signal, query: { ...leaveList.query.value, status: 'PENDING,CANCELLATION_PENDING' } })
-}, { watch: [leaveList.query] })
+  return api.request<PaginatedResponse<LeaveApplication>>('leaves/', {
+    signal,
+    query: { ...leaveList.query.value, status: 'PENDING,CANCELLATION_PENDING', actionable_only: !hasLeavePerm.value }
+  })
+}, { watch: [leaveList.query, canLeave] })
 const workQueue = useAsyncData('work-arrangement-approval-queue', async (_app, { signal }) => {
   if (!canWork.value) return null
-  return api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', { signal, query: { ...workList.query.value, status: 'PENDING' } })
-}, { watch: [workList.query] })
+  return api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', {
+    signal,
+    query: { ...workList.query.value, status: 'PENDING', actionable_only: !hasWorkPerm.value }
+  })
+}, { watch: [workList.query, canWork] })
 const overtimeQueue = useAsyncData('overtime-approval-queue', async (_app, { signal }) => {
   if (!canOvertime.value) return null
-  return api.request<OvertimePage>('overtime/', { signal, query: { ...overtimeList.query.value, status: 'PENDING' } })
-}, { watch: [overtimeList.query] })
+  return api.request<OvertimePage>('overtime/', {
+    signal,
+    query: { ...overtimeList.query.value, status: 'PENDING', actionable_only: !hasOvertimePerm.value }
+  })
+}, { watch: [overtimeList.query, canOvertime] })
+
+function canActOnItem(item: { approval_summary?: { can_current_user_act?: boolean } | null }) {
+  return item.approval_summary ? item.approval_summary.can_current_user_act !== false : true
+}
+
+function leaveCardMenu(item: LeaveApplication) {
+  const actable = canActOnItem(item)
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      {
+        label: item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave',
+        icon: 'i-lucide-check',
+        disabled: !actable || actionKey.value === `leave-${item.id}`,
+        onSelect: () => approveLeave(item)
+      },
+      ...(canRejectLeave.value
+        ? [{
+            label: 'Reject',
+            icon: 'i-lucide-x',
+            disabled: !actable,
+            onSelect: () => startReject(item, 'leave')
+          }]
+        : [])
+    ]
+  ]
+}
+
+function workCardMenu(item: WorkArrangement) {
+  const actable = canActOnItem(item)
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      { label: 'Approve arrangement', icon: 'i-lucide-check', disabled: !actable || actionKey.value === `work-${item.id}`, onSelect: () => approveWork(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: !actable, onSelect: () => startReject(item, 'work') }
+    ]
+  ]
+}
+
+function overtimeCardMenu(item: OvertimeRecord) {
+  const actable = canActOnItem(item)
+  const busy = actionKey.value === `overtime-${item.id}`
+  return [
+    [
+      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }
+    ],
+    [
+      { label: 'Approve overtime', icon: 'i-lucide-check', disabled: busy || !actable || item.calculated_minutes <= 0, onSelect: () => approveOvertime(item) },
+      { label: 'Reject', icon: 'i-lucide-x', disabled: busy || !actable, onSelect: () => startReject(item, 'overtime') }
+    ]
+  ]
+}
 const leaveQueueData = useRetainedData(leaveQueue.data)
 const workQueueData = useRetainedData(workQueue.data)
 const overtimeQueueData = useRetainedData(overtimeQueue.data)
@@ -47,17 +134,18 @@ function formatDate(value?: string | null) {
   if (!value) return 'Unknown date'
   const date = new Date(value.includes('T') ? value : `${value}T00:00:00`)
   if (Number.isNaN(date.getTime())) return 'Unknown date'
-  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
+  return new Intl.DateTimeFormat(intlLocale.value, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
 }
 function dateRange(item: LeaveApplication) {
   const start = formatDate(item.from_date)
   return item.from_date === item.to_date ? start : `${start} – ${formatDate(item.to_date)}`
 }
 function requestError(error: unknown, fallback: string) {
-  return (error as { data?: { statusMessage?: string } }).data?.statusMessage || fallback
+  return extractApiError(error, fallback)
 }
 
 async function approveLeave(item: LeaveApplication) {
+  if (actionKey.value) return
   actionKey.value = `leave-${item.id}`
   try {
     const isCancellation = item.status === 'CANCELLATION_PENDING'
@@ -71,6 +159,7 @@ async function approveLeave(item: LeaveApplication) {
       icon: 'i-lucide-circle-check'
     })
     await leaveQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -79,11 +168,13 @@ async function approveLeave(item: LeaveApplication) {
 }
 
 async function approveWork(item: WorkArrangement) {
+  if (actionKey.value) return
   actionKey.value = `work-${item.id}`
   try {
     await api.request(`work-arrangements/${item.id}/approve`, { method: 'PATCH' })
     toast.add({ title: 'Work arrangement approved', color: 'success', icon: 'i-lucide-circle-check' })
     await workQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -92,11 +183,13 @@ async function approveWork(item: WorkArrangement) {
 }
 
 async function approveOvertime(item: OvertimeRecord) {
+  if (actionKey.value) return
   actionKey.value = `overtime-${item.id}`
   try {
     await api.request(`overtime/${item.id}/approve`, { method: 'PATCH', body: { approved_minutes: item.calculated_minutes } })
     toast.add({ title: 'Overtime approved', description: `${item.calculated_minutes} minutes approved.`, color: 'success', icon: 'i-lucide-circle-check' })
     await overtimeQueue.refresh()
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Approval failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -136,6 +229,7 @@ async function rejectRequest() {
     toast.add({ title: type === 'leave' ? 'Leave rejected' : type === 'work' ? 'Work arrangement rejected' : 'Overtime rejected', color: 'neutral', icon: 'i-lucide-circle-x' })
     closeReject()
     await (type === 'leave' ? leaveQueue.refresh() : type === 'work' ? workQueue.refresh() : overtimeQueue.refresh())
+    refreshAssignedCounts()
   } catch (error) {
     toast.add({ title: 'Rejection failed', description: requestError(error, 'Please try again.'), color: 'error' })
   } finally {
@@ -274,220 +368,53 @@ async function rejectRequest() {
       v-else-if="activeTab === 'leave' && leaveQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsLeaveCard
         v-for="item in leaveQueueData?.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <UAvatar
-            :text="(item.employee_name || `E${item.employee_id}`).split(/\s+/).map(part => part[0]).join('').slice(0, 2)"
-            size="lg"
-          /><div class="min-w-0 flex-1">
-            <h3 class="break-words font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </h3><p class="mt-1 text-sm text-muted">
-              {{ item.employee_code || `Employee ID ${item.employee_id}` }}
-            </p>
-          </div><UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 sm:grid-cols-3">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Leave type
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.leave_type_name || `Leave #${item.leave_type_id}` }}
-              </p>
-            </div><div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Dates
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ dateRange(item) }}
-              </p>
-            </div><div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Duration
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.days_count }} day{{ item.days_count === 1 ? '' : 's' }}
-              </p>
-            </div>
-          </div><div class="mt-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              {{ item.status === 'CANCELLATION_PENDING' ? 'Early-return reason' : 'Employee’s reason' }}
-            </p><p class="mt-2 text-sm leading-6">
-              {{ item.status === 'CANCELLATION_PENDING' ? item.cancellation_reason : (item.reason || 'No reason provided.') }}
-            </p>
-            <p
-              v-if="item.status === 'CANCELLATION_PENDING'"
-              class="mt-2 text-sm text-muted"
-            >
-              Requested early return from {{ formatDate(item.cancellation_effective_date) }}. Leave already taken remains recorded.
-            </p>
-          </div><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              v-if="canRejectLeave"
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'leave')"
-            >
-              Reject
-            </UButton><UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `leave-${item.id}`"
-              :disabled="actionKey === `leave-${item.id}`"
-              @click="approveLeave(item)"
-            >
-              {{ item.status === 'CANCELLATION_PENDING' ? 'Approve early return' : 'Approve leave' }}
-            </UButton>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :can-reject="canRejectLeave"
+        :busy="actionKey === `leave-${item.id}`"
+        :menu-items="leaveCardMenu(item)"
+        :date-range-text="dateRange(item)"
+        :cancellation-date-text="formatDate(item.cancellation_effective_date)"
+        @approve="approveLeave"
+        @reject="target => startReject(target, 'leave')"
+      />
     </div>
 
     <div
       v-else-if="activeTab === 'work' && workQueueData?.total"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsWorkArrangementCard
         v-for="item in workQueueData?.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--people-blue)]"><UIcon
-            name="i-lucide-briefcase-business"
-            class="size-5"
-          /></span>
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold">
-              Employee #{{ item.employee_id }}
-            </h3><p class="mt-1 text-sm capitalize text-muted">
-              {{ item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
-            </p>
-          </div>
-          <UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Dates
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
-              </p>
-            </div><div v-if="item.destination_location">
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Destination
-              </p><p class="mt-2 text-sm font-semibold">
-                {{ item.destination_location }}
-              </p>
-            </div>
-          </div>
-          <div class="mt-4">
-            <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-              Employee’s reason
-            </p><p class="mt-2 text-sm leading-6">
-              {{ item.reason }}
-            </p>
-          </div>
-          <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'work')"
-            >
-              Reject
-            </UButton><UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `work-${item.id}`"
-              :disabled="actionKey === `work-${item.id}`"
-              @click="approveWork(item)"
-            >
-              Approve arrangement
-            </UButton>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :busy="actionKey === `work-${item.id}`"
+        :menu-items="workCardMenu(item)"
+        :from-date-text="formatDate(item.from_date)"
+        :to-date-text="formatDate(item.to_date)"
+        @approve="approveWork"
+        @reject="target => startReject(target, 'work')"
+      />
     </div>
 
     <section
       v-else-if="activeTab === 'overtime' && overtimeQueueData?.items.length"
       class="mt-6 grid gap-4 xl:grid-cols-2"
     >
-      <article
+      <ApprovalsOvertimeCard
         v-for="item in overtimeQueueData.items"
         :key="item.id"
-        class="people-card overflow-hidden"
-      >
-        <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-          <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--people-yellow)]"><UIcon
-            name="i-lucide-timer"
-            class="size-5"
-          /></span>
-          <div class="min-w-0 flex-1">
-            <h3 class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </h3>
-            <p class="mt-1 text-sm text-muted">
-              {{ item.employee_code }} · {{ item.attendance_date }}
-            </p>
-          </div>
-          <UBadge
-            label="Pending"
-            color="warning"
-            variant="soft"
-          />
-        </div>
-        <div class="p-5 sm:p-6">
-          <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
-            <div>
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Calculated overtime
-              </p>
-              <p class="mt-2 text-sm font-semibold">
-                {{ item.calculated_minutes }} minutes
-              </p>
-            </div>
-            <div v-if="item.overtime_start || item.overtime_end">
-              <p class="text-xs font-semibold uppercase tracking-wide text-muted">
-                Time window
-              </p>
-              <p class="mt-2 text-sm font-semibold">
-                {{ item.overtime_start || '—' }} – {{ item.overtime_end || '—' }}
-              </p>
-            </div>
-          </div>
-          <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              icon="i-lucide-x"
-              @click="startReject(item, 'overtime')"
-            >
-              Reject
-            </UButton>
-            <UButton
-              icon="i-lucide-check"
-              :loading="actionKey === `overtime-${item.id}`"
-              :disabled="item.calculated_minutes <= 0"
-              @click="approveOvertime(item)"
-            >
-              {{ item.calculated_minutes > 0 ? `Approve ${item.calculated_minutes} minutes` : 'No minutes to approve' }}
-            </UButton>
-          </div>
-        </div>
-      </article>
+        :item="item"
+        :can-act="canActOnItem(item)"
+        :busy="actionKey === `overtime-${item.id}`"
+        :menu-items="overtimeCardMenu(item)"
+        @approve="approveOvertime"
+        @reject="target => startReject(target, 'overtime')"
+      />
     </section>
 
     <div
@@ -504,63 +431,14 @@ async function rejectRequest() {
       </p>
     </div>
 
-    <UModal
+    <ApprovalsRejectModal
+      v-model:reason="rejectionReason"
       :open="!!(leaveReject || workReject || overtimeReject)"
-      title="Reject request"
-      description="Give a clear reason for rejecting this request."
-      @update:open="value => { if (!value) closeReject() }"
-    >
-      <template #body>
-        <section class="w-full space-y-4">
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <p class="text-sm font-semibold text-rose-600">
-                Reject {{ leaveReject ? 'leave request' : workReject ? 'work arrangement' : 'overtime request' }}
-              </p><h3 class="mt-1 text-xl font-semibold">
-                Add a clear reason
-              </h3>
-            </div><UButton
-              icon="i-lucide-x"
-              color="neutral"
-              variant="ghost"
-              aria-label="Close"
-              @click="closeReject"
-            />
-          </div><p class="mt-4 text-sm leading-6 text-muted">
-            The employee will see this explanation with the rejected request.
-          </p><UFormField
-            class="mt-5"
-            label="Rejection reason"
-            :error="rejectionReason && rejectionReason.trim().length < 3 ? 'Enter at least 3 characters.' : undefined"
-            required
-          >
-            <UTextarea
-              v-model="rejectionReason"
-              class="w-full"
-              :rows="4"
-              placeholder="Explain why this request cannot be approved."
-              autofocus
-            />
-          </UFormField><div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <UButton
-              color="neutral"
-              variant="soft"
-              @click="closeReject"
-            >
-              Cancel
-            </UButton><UButton
-              color="error"
-              icon="i-lucide-circle-x"
-              :loading="Boolean(actionKey)"
-              :disabled="Boolean(actionKey) || rejectionReason.trim().length < 3"
-              @click="rejectRequest"
-            >
-              Reject request
-            </UButton>
-          </div>
-        </section>
-      </template>
-    </UModal>
+      :request-label="leaveReject ? 'leave request' : workReject ? 'work arrangement' : 'overtime request'"
+      :busy="Boolean(actionKey)"
+      @close="closeReject"
+      @confirm="rejectRequest"
+    />
     <ListPagination
       v-if="activeTab === 'leave' && leaveQueueData"
       v-model:page="leaveList.page.value"

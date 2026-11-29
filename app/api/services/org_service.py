@@ -2,14 +2,16 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.audit import add_audit_event
 from core.erp_sync import acquire_erp_upsert_lock
-from db.models import Department, Organization, Unit
+from db.models import Department, Organization, Unit, User
 from repositories.org_repo import OrgRepository
 from schemas.org import (
     DepartmentCreate,
     DepartmentRead,
     DepartmentUpdate,
     DepartmentUpsert,
+    OrganizationBrandingUpdate,
     OrganizationCreate,
     OrganizationRead,
     OrganizationUpdate,
@@ -58,6 +60,30 @@ class OrgService:
         for key, value in update_data.items():
             setattr(org, key, value)
         await self.session.commit()
+        return OrganizationRead.model_validate(org)
+
+    async def update_organization_branding(
+        self,
+        actor: User,
+        data: OrganizationBrandingUpdate,
+    ) -> OrganizationRead:
+        org = await self.repo.get_organization()
+        if not org:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Organization not found",
+            )
+        org.logo_url = data.logo_url
+        add_audit_event(
+            self.session,
+            actor=actor,
+            action="ORGANIZATION_LOGO_UPDATED" if org.logo_url else "ORGANIZATION_LOGO_REMOVED",
+            entity_type="organization",
+            entity_id=str(org.id),
+            filters={"has_logo": bool(org.logo_url)},
+        )
+        await self.session.commit()
+        await self.session.refresh(org)
         return OrganizationRead.model_validate(org)
 
     async def upsert_organization(self, erp_id: str, data: OrganizationUpdate | OrganizationCreate) -> OrganizationRead:

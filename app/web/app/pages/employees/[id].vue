@@ -8,13 +8,20 @@ const api = useHrmsApi()
 const list = useListState({ sort_order: 'desc' })
 const employeeId = computed(() => Number(route.params.id))
 const { data: rawData, pending, error, refresh } = await useAsyncData(`employee-${employeeId.value}`, async () => {
+  if (!Number.isInteger(employeeId.value) || employeeId.value <= 0) {
+    throw createError({ statusCode: 404, statusMessage: 'Employee not found' })
+  }
   const [employee, history] = await Promise.all([api.request<Employee>(`employees/${employeeId.value}`), api.request<PaginatedResponse<EmployeeWorkHistory>>(`employees/${employeeId.value}/work-history`, { query: list.query.value })])
   return { employee, history }
 }, { watch: [list.query, employeeId] })
 const data = useRetainedData(rawData)
 useSeoMeta({ title: () => data.value?.employee.full_name || 'Employee profile' })
-const initials = computed(() => `${data.value?.employee.first_name?.[0] || ''}${data.value?.employee.last_name?.[0] || ''}`.toUpperCase())
-const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`)) : '—'
+const formatDate = (value?: string | null) => {
+  if (!value) return '—'
+  const parsed = new Date(value.includes('T') ? value : `${value}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(parsed)
+}
 </script>
 
 <template>
@@ -52,8 +59,9 @@ const formatDate = (value?: string | null) => value ? new Intl.DateTimeFormat('e
       <section class="people-card mt-5 overflow-hidden">
         <div class="px-5 pb-6 sm:px-7">
           <div class="py-5 flex flex-col gap-4 sm:flex-row sm:items-end">
-            <UAvatar
-              :text="initials"
+            <EmployeeAvatar
+              :src="data.employee.photo_url"
+              :name="data.employee.full_name || `${data.employee.first_name} ${data.employee.last_name || ''}`"
               size="3xl"
               class="ring-4 ring-[var(--people-surface)]"
             /><div class="min-w-0 flex-1">

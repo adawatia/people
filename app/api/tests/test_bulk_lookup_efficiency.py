@@ -8,8 +8,8 @@ from sqlalchemy import event, select
 
 from core.database import async_session_maker, auth_engine
 from db.models import AttendanceRecord, Employee
-from routers.erp_attendance import sync_records
-from routers.erp_overtime import ErpOvertimeRecord, sync_overtime_bulk
+from routers.erp.attendance import sync_records
+from routers.erp.overtime import ErpOvertimeRecord, sync_overtime_bulk
 from schemas.attendance import ErpAttendanceRecordCreate
 
 

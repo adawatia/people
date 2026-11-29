@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.auth import current_business_user, require_permission
+from core.auth import current_business_user
 from core.database import get_async_session
 from core.employee_access import get_current_employee, get_permission_scope, require_employee_access
 from core.pagination import PaginatedResponse
@@ -29,6 +29,7 @@ async def list_overtime(
     search: str | None = Query(None, max_length=200),
     sort_by: OvertimeSort | None = None,
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    actionable_only: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     _: User = Depends(current_business_user),
@@ -41,6 +42,9 @@ async def list_overtime(
     scope = await get_permission_scope(current_user, "overtime.view", session)
     scope.include(await get_permission_scope(current_user, "overtime.view_department", session))
     scope.include(await get_permission_scope(current_user, "overtime.approve", session))
+    caller_emp = await get_current_employee(current_user, session)
+    assigned_ids = await service.flow_service.repo.get_pending_entity_ids_for_employee("OVERTIME", caller_emp.id)
+    only_ids: list[int] | None = None
     if employee_id is not None:
         employee = await service.employee_repo.get_by_id(employee_id)
         if employee is None:
@@ -55,12 +59,18 @@ async def list_overtime(
             allow_self=True,
         )
     elif scope.self_only:
-        employee_id = (await get_current_employee(current_user, session)).id
+        if actionable_only:
+            only_ids = assigned_ids
+        else:
+            employee_id = caller_emp.id
     return await service.list_overtime(
         employee_id=employee_id,
         status=status_filter,
         unit_ids=None if scope.organization else scope.unit_ids,
         department_ids=None if scope.organization else scope.department_ids,
+        extra_ids=assigned_ids if not scope.self_only else None,
+        only_ids=only_ids,
+        caller_user_id=current_user.id,
         from_date=from_date,
         to_date=to_date,
         search=search,
@@ -116,7 +126,7 @@ async def get_overtime_summary(
 async def approve_overtime(
     ot_id: int,
     data: OvertimeApprovalCreate,
-    current_user: User = Depends(require_permission("overtime.approve")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> OvertimeRecordRead:
     service = OvertimeService(session)
@@ -126,7 +136,14 @@ async def approve_overtime(
     employee = await service.employee_repo.get_by_id(record.employee_id)
     if employee is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
-    await require_employee_access(current_user, employee, "overtime.approve", session)
+    await service.flow_service.ensure_instance_if_configured("OVERTIME", ot_id, employee)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "OVERTIME", ot_id, current_user, employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to approve the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, employee, "overtime.approve", session)
     return await service.approve_overtime(ot_id, data, actioned_by_user_id=current_user.id)
 
 
@@ -134,7 +151,7 @@ async def approve_overtime(
 async def reject_overtime(
     ot_id: int,
     data: OvertimeRejectionCreate,
-    current_user: User = Depends(require_permission("overtime.approve")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> OvertimeRecordRead:
     service = OvertimeService(session)
@@ -144,5 +161,12 @@ async def reject_overtime(
     employee = await service.employee_repo.get_by_id(record.employee_id)
     if employee is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Employee not found")
-    await require_employee_access(current_user, employee, "overtime.approve", session)
+    await service.flow_service.ensure_instance_if_configured("OVERTIME", ot_id, employee)
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "OVERTIME", ot_id, current_user, employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to reject the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, employee, "overtime.approve", session)
     return await service.reject_overtime(ot_id, data, actioned_by_user_id=current_user.id)

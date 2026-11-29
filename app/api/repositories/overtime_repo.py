@@ -18,6 +18,8 @@ class OvertimeRepository:
         status: str | None = None,
         unit_ids: set[int] | None = None,
         department_ids: set[int] | None = None,
+        extra_ids: list[int] | None = None,
+        only_ids: list[int] | None = None,
         from_date: date | None = None,
         to_date: date | None = None,
         search: str | None = None,
@@ -30,16 +32,20 @@ class OvertimeRepository:
             .join(OvertimeRecord.attendance_record)
             .options(contains_eager(OvertimeRecord.employee), contains_eager(OvertimeRecord.attendance_record))
         )
-        if employee_id is not None:
+        if only_ids is not None:
+            stmt = stmt.where(OvertimeRecord.id.in_(only_ids))
+        elif employee_id is not None:
             stmt = stmt.where(OvertimeRecord.employee_id == employee_id)
         if status is not None:
             stmt = stmt.where(OvertimeRecord.status == status.upper())
-        if unit_ids or department_ids:
+        if only_ids is None and (unit_ids or department_ids or extra_ids):
             filters = []
             if unit_ids:
                 filters.append(Employee.unit_id.in_(unit_ids))
             if department_ids:
                 filters.append(Employee.department_id.in_(department_ids))
+            if extra_ids:
+                filters.append(OvertimeRecord.id.in_(extra_ids))
             stmt = stmt.where(or_(*filters))
         if from_date is not None:
             stmt = stmt.where(AttendanceRecord.attendance_date >= from_date)
@@ -59,6 +65,8 @@ class OvertimeRepository:
         return list((await self.session.execute(stmt)).scalars().all())
 
     async def list_page(self, *, page: int, page_size: int, **filters) -> dict:
+        if filters.get("only_ids") == []:
+            return {"items": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 1}
         return await paginate(self.session, self.records_query(**filters), page=page, page_size=page_size)
 
     async def get_by_id(self, ot_id: int) -> OvertimeRecord | None:

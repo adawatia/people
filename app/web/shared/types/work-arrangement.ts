@@ -1,3 +1,5 @@
+import type { ApprovalInstanceSummary } from './approval-flow'
+
 export type WorkArrangementType = 'WORK_FROM_HOME' | 'OUT_DUTY' | 'FIELD_WORK' | 'OFFICE'
 
 export interface WorkArrangement {
@@ -5,6 +7,7 @@ export interface WorkArrangement {
   employee_id: number
   employee_name?: string | null
   employee_code?: string | null
+  employee_photo_url?: string | null
   arrangement_type: WorkArrangementType
   from_date: string
   to_date: string
@@ -16,4 +19,5 @@ export interface WorkArrangement {
   actioned_at?: string | null
   rejection_reason?: string | null
   created_at: string
+  approval_summary?: ApprovalInstanceSummary | null
 }

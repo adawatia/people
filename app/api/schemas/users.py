@@ -33,6 +33,7 @@ class UserRead(BaseUser[int]):
     invitation_used_at: datetime | None = None
     employee_id: int | None = Field(default=None, description="Linked Employee ID if profile exists")
     employee_code: str | None = Field(default=None, description="Linked Employee Code if profile exists")
+    photo_url: str | None = Field(default=None, description="ERP-synced employee photo URL or data URI")
     role: Literal["EMPLOYEE", "DEPARTMENT_MANAGER", "HR_ADMIN", "ORGANIZATION_OWNER", "SUPER_ADMIN"] = "EMPLOYEE"
     business_role: BusinessRoleName | None = Field(
         default=None, description="Elevated business role; null means base employee access"
