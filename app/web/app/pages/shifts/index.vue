@@ -61,7 +61,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       data-page-tabs
       role="tablist"
       aria-label="Shift management sections"
-      class="mt-7 flex gap-2 border-b border-[var(--people-border)]"
+      class="mt-7 flex gap-2 border-b border-(--people-border)"
     >
       <button
         v-for="item in [{ key: 'definitions', label: 'Shift definitions', icon: 'i-lucide-clock-3' }, { key: 'assignments', label: 'Assignments', icon: 'i-lucide-calendar-range' }]"
@@ -123,7 +123,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
         class="people-card p-5"
       >
         <div class="flex items-start justify-between">
-          <span class="grid size-11 place-items-center rounded-xl bg-[var(--people-blue)]"><UIcon name="i-lucide-clock-3" /></span><UBadge
+          <span class="grid size-11 place-items-center rounded-xl bg-(--people-blue)"><UIcon name="i-lucide-clock-3" /></span><UBadge
             :color="item.is_active ? 'success' : 'neutral'"
             variant="soft"
           >
@@ -168,7 +168,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
         @reset="assignmentList.clear"
       /><div
         v-if="data?.assignments.length"
-        class="divide-y divide-[var(--people-border)]"
+        class="divide-y divide-(--people-border)"
       >
         <article
           v-for="item in data.assignments"

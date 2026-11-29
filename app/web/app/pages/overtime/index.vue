@@ -158,7 +158,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
         </ClientOnly>
       </section>
       <section class="people-card mt-7 overflow-hidden">
-        <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div class="flex flex-col gap-4 border-b border-(--people-border) p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
               Overtime records
@@ -210,7 +210,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
         />
         <div
           v-else-if="filtered.length"
-          class="divide-y divide-[var(--people-border)]"
+          class="divide-y divide-(--people-border)"
         >
           <article
             v-for="item in filtered"
