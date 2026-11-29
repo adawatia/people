@@ -517,17 +517,7 @@ onMounted(() => {
               :aria-current="route.path === '/help' ? 'page' : undefined"
             />
           </UTooltip>
-          <UTooltip :text="t('nav.notifications')">
-            <UButton
-              icon="i-lucide-bell"
-              color="neutral"
-              variant="ghost"
-              :to="workspace.link('/notifications')"
-              class="platform-icon-button"
-              :aria-label="t('nav.notifications')"
-              :aria-current="route.path === '/notifications' ? 'page' : undefined"
-            />
-          </UTooltip>
+          <ShellNotificationBell />
           <ClientOnly>
             <UTooltip :text="t('shell.toggleColorMode')">
               <UColorModeButton class="platform-icon-button" />
@@ -561,6 +551,7 @@ onMounted(() => {
         class="platform-content"
         tabindex="-1"
       >
+        <ShellSystemBanners />
         <slot />
       </main>
     </div>

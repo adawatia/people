@@ -126,12 +126,15 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
         v-if="enrollmentRequired"
         class="space-y-4 rounded-xl border border-[var(--people-border)] p-4"
       >
-        <p
+        <div
           v-if="loadingEnrollment"
-          class="text-sm text-muted"
+          class="space-y-3"
+          role="status"
         >
-          Preparing your secret…
-        </p>
+          <span class="sr-only">Preparing your secret…</span>
+          <USkeleton class="mx-auto size-40 rounded-xl" />
+          <USkeleton class="h-12 w-full rounded-lg" />
+        </div>
         <template v-else-if="enrollment">
           <MfaQrCode
             :uri="enrollment.otpauth_uri"
