@@ -5,11 +5,13 @@ const props = withDefaults(defineProps<{
   sorts?: { label: string, value: string }[]
   searchPlaceholder?: string
   label?: string
+  tableSorted?: boolean
 }>(), {
   active: false,
   activeCount: 0,
   sorts: () => [],
-  searchPlaceholder: 'Search records'
+  searchPlaceholder: 'Search records',
+  tableSorted: false
 })
 const search = defineModel<string>('search', { default: '' })
 const sortBy = defineModel<string>('sortBy', { default: '' })
@@ -37,57 +39,47 @@ async function clear() {
 
 <template>
   <section
-    class="people-card my-5 overflow-hidden"
+    class="people-card my-3.5 overflow-hidden"
     :aria-label="t('common.listFilters')"
   >
     <div
       v-if="label || active || hasAdvanced"
-      class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--people-border)] px-4 py-3 sm:px-5"
-      :class="{ 'lg:hidden': !label && !active }"
+      class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--people-border)] px-4 py-2.5 lg:hidden"
     >
-      <div class="flex min-w-0 items-center gap-2.5">
-        <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--people-forest)] text-[var(--people-forest-ink)]">
+      <div class="flex min-w-0 items-center gap-2">
+        <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--people-forest)] text-[var(--people-forest-ink)]">
           <UIcon
             name="i-lucide-list-filter"
-            class="size-4"
+            class="size-3.5"
           />
         </span>
-        <p
-          v-if="label"
-          class="min-w-0 truncate text-sm font-semibold"
-        >
-          {{ label }}
-        </p>
-        <p
-          v-else
-          class="min-w-0 truncate text-sm font-semibold lg:hidden"
-        >
-          {{ t('common.filters') }}
+        <p class="min-w-0 truncate text-sm font-semibold">
+          {{ label || t('common.filters') }}
         </p>
         <UBadge
           v-if="active"
           color="primary"
           variant="soft"
-          size="sm"
+          size="xs"
         >
           {{ activeLabel }}
         </UBadge>
       </div>
-      <div class="flex shrink-0 items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1.5">
         <UButton
           v-if="active"
           icon="i-lucide-rotate-ccw"
           variant="ghost"
           color="neutral"
           size="sm"
-          class="max-lg:min-h-11"
+          class="min-h-11"
           @click="clear"
         >
           {{ t('common.resetFilters') }}
         </UButton>
         <UButton
           v-if="hasAdvanced"
-          class="shrink-0 max-lg:min-h-11 lg:hidden"
+          class="min-h-11 shrink-0"
           :color="expanded ? 'primary' : 'neutral'"
           :variant="expanded ? 'soft' : 'outline'"
           :icon="expanded ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'"
@@ -109,11 +101,12 @@ async function clear() {
       </div>
     </div>
 
-    <div class="p-4 sm:p-5">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+    <div class="p-3.5 sm:px-4 sm:py-3">
+      <div class="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-end lg:gap-2.5">
         <UFormField
           :label="t('common.search')"
-          class="min-w-0 flex-1"
+          class="min-w-0 flex-1 lg:max-w-xs xl:max-w-sm"
+          :ui="{ label: 'lg:text-[11px] lg:font-semibold lg:uppercase lg:tracking-wider lg:text-muted' }"
         >
           <SearchInput
             ref="searchField"
@@ -125,8 +118,15 @@ async function clear() {
         </UFormField>
 
         <div
-          v-if="sorts.length && !slots.default"
-          class="hidden lg:grid lg:w-[22rem] lg:shrink-0 lg:grid-cols-2 lg:gap-3 xl:w-[24rem]"
+          v-if="slots.default"
+          class="hidden lg:flex lg:min-w-0 lg:flex-1 lg:flex-wrap lg:items-end lg:gap-2.5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-muted [&>*]:min-w-[9.5rem] [&>*]:flex-1 [&>*]:max-w-[14rem]"
+        >
+          <slot />
+        </div>
+
+        <div
+          v-if="sorts.length && !tableSorted"
+          class="hidden lg:grid lg:w-72 lg:shrink-0 lg:grid-cols-2 lg:gap-2.5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-muted"
         >
           <UFormField :label="t('common.sortBy')">
             <USelect
@@ -146,11 +146,26 @@ async function clear() {
             />
           </UFormField>
         </div>
+
+        <div
+          v-if="active"
+          class="hidden lg:flex lg:shrink-0 lg:items-center lg:gap-2"
+        >
+          <UButton
+            icon="i-lucide-rotate-ccw"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            @click="clear"
+          >
+            {{ t('common.resetFilters') }}
+          </UButton>
+        </div>
       </div>
 
       <div
         v-if="slots.quick"
-        class="mt-3.5 flex flex-wrap items-center gap-1.5"
+        class="mt-2.5 flex flex-wrap items-center gap-1.5"
         :aria-label="t('common.quickFilters')"
       >
         <slot name="quick" />
@@ -159,11 +174,8 @@ async function clear() {
       <div
         v-if="hasAdvanced"
         :id="panelId"
-        class="mt-4 gap-3 border-t border-[var(--people-border)] pt-4 sm:grid-cols-2 lg:grid lg:grid-cols-3 xl:grid-cols-4 xl:gap-4"
-        :class="[
-          expanded ? 'grid' : 'hidden',
-          !slots.default ? 'lg:hidden' : ''
-        ]"
+        class="mt-3 gap-3 border-t border-[var(--people-border)] pt-3 sm:grid-cols-2 lg:hidden"
+        :class="expanded ? 'grid' : 'hidden'"
       >
         <slot />
         <UFormField

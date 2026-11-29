@@ -13,6 +13,9 @@ const emit = defineEmits<{
   refresh: []
 }>()
 
+const sortBy = defineModel<string>('sortBy', { default: '' })
+const sortOrder = defineModel<string>('sortOrder', { default: 'desc' })
+
 const { formatDuration } = useFormatting()
 </script>
 
@@ -46,47 +49,53 @@ const { formatDuration } = useFormatting()
         tabindex="0"
         aria-label="Attendance records table"
       >
-        <table class="w-full min-w-[680px] text-left text-sm">
-          <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
+        <table class="people-table min-w-[680px]">
+          <thead>
             <tr>
-              <th class="px-5 py-3">
+              <th>
                 Employee ID
               </th>
-              <th class="px-4 py-3">
-                Date
-              </th>
-              <th class="px-4 py-3">
-                Status
-              </th>
-              <th class="px-4 py-3">
+              <ListSortableTh
+                v-model:sort-by="sortBy"
+                v-model:sort-order="sortOrder"
+                label="Date"
+                column="attendance_date"
+              />
+              <ListSortableTh
+                v-model:sort-by="sortBy"
+                v-model:sort-order="sortOrder"
+                label="Status"
+                column="status"
+              />
+              <th class="text-right">
                 Worked
               </th>
-              <th class="px-4 py-3">
+              <th class="text-right">
                 Overtime
               </th>
-              <th class="px-5 py-3">
+              <th>
                 Exceptions
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--people-border)]">
+          <tbody>
             <tr
               v-for="record in props.records?.items"
               :key="record.id"
             >
-              <td class="px-5 py-4 font-semibold">
+              <td class="font-semibold">
                 #{{ record.employee_id }}
               </td>
-              <td class="px-4 py-4">
+              <td>
                 {{ record.attendance_date }}
               </td>
-              <td class="px-4 py-4">
+              <td>
                 <AttendanceStatusBadge :status="record.status" />
               </td>
-              <td class="px-4 py-4">
+              <td class="text-right">
                 {{ formatDuration(record.worked_minutes) }}
               </td>
-              <td class="px-4 py-4">
+              <td class="text-right">
                 {{ formatDuration(record.overtime_minutes) }}
               </td>
               <td class="px-5 py-4 text-muted">

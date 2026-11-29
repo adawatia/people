@@ -72,7 +72,7 @@ test('shifts loads the selected tab and keeps its filters independent', async ({
   expect(requests.some(path => path.includes('/assignments'))).toBe(false)
   requests.length = 0
   await page.getByRole('tab', { name: 'Assignments', exact: true }).click()
-  await expect(page.getByText('Preview Employee', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Preview Employee', exact: true })).toBeVisible()
   expect(requests.some(path => path === '/api/hrms/shifts/')).toBe(false)
   requests.length = 0
   await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('Preview')
@@ -95,7 +95,7 @@ test('reports displays its page while data is still loading', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Loading results')
   release?.()
-  await expect(page.getByText('Preview Employee', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Preview Employee', exact: true })).toBeVisible()
 })
 
 const routes = ['Dashboard', 'Employees', 'Attendance', 'Leave management', 'Work arrangements', 'Overtime', 'Approvals', 'Shifts', 'Holidays', 'Organization', 'Reports', 'Notifications', 'Profile', 'Settings']
@@ -140,6 +140,13 @@ test('frontend search clear/reset and optional selection', async ({ page }) => {
   await search.fill('Preview')
   await page.getByRole('button', { name: 'Reset filters' }).click()
   await expect(search).toHaveValue('')
+  const employeeHeader = page.getByRole('columnheader', { name: 'Employee' })
+  await employeeHeader.getByRole('button').click()
+  await expect(page).toHaveURL(/sort_by=name/)
+  await expect(employeeHeader).toHaveAttribute('aria-sort', 'ascending')
+  await employeeHeader.getByRole('button').click()
+  await expect(page).toHaveURL(/sort_order=desc/)
+  await expect(employeeHeader).toHaveAttribute('aria-sort', 'descending')
 })
 test('mobile filter bar gives search full width without placeholder cropping and hides empty pagination', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })

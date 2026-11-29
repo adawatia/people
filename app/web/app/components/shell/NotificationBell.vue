@@ -51,7 +51,7 @@ watch(open, (isOpen) => {
       </UTooltip>
 
       <template #content>
-        <div class="w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-[var(--people-surface)]">
+        <div class="w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] shadow-xl">
           <div class="flex items-center justify-between border-b border-[var(--people-border)] px-4 py-3">
             <div class="flex items-center gap-2">
               <p class="text-sm font-semibold">
