@@ -160,5 +160,6 @@ Index(
     AuthSession.id.desc(),
     postgresql_where=AuthSession.revoked_at.is_(None),
 )
+Index("ix_notification_receipts_user_notif", NotificationReceipt.user_id, NotificationReceipt.notification_id)
 
 

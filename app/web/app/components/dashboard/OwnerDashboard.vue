@@ -35,7 +35,7 @@ watch([fromDate, toDate, unitId], () => {
 function resetFilters() {
   ownerFilters.clear()
 }
-const { data: response, pending, error, refresh } = useLazyAsyncData(
+const { data: response, pending, error, refresh } = await useAsyncData(
   'owner-dashboard',
   (_app, { signal }) => api.request<OwnerDashboard>('dashboard/owner', { signal, query: { from_date: applied.value.from, to_date: applied.value.to, unit_id: applied.value.unit || undefined } }),
   { watch: [applied] }
@@ -87,12 +87,12 @@ watch(showExceptions, async (open) => {
 })
 const exceptionLabels = { absent: 'Absent employees', late_or_missed_punch: 'Late or missed punches', on_leave: 'Employees on leave', pending_request: 'Pending requests', late: 'Late employees', missed_punch: 'Missed punches' }
 const metrics = computed(() => [
-  { label: 'Active workforce', value: data.value?.summary.active_headcount ?? 0, icon: 'i-lucide-users-round' },
-  { label: `Present on ${selectedDayLabel.value}`, value: data.value?.summary.present ?? 0, icon: 'i-lucide-circle-check-big' },
-  { label: `Absent on ${selectedDayLabel.value}`, value: data.value?.summary.absent ?? 0, icon: 'i-lucide-calendar-x-2' },
-  { label: 'On leave', value: data.value?.summary.on_leave ?? 0, icon: 'i-lucide-calendar-heart' },
-  { label: 'Attendance rate', value: `${data.value?.summary.attendance_rate ?? 0}%`, icon: 'i-lucide-chart-no-axes-combined' },
-  { label: 'Open exceptions', value: data.value?.summary.late_or_missed_punches ?? 0, icon: 'i-lucide-triangle-alert' }
+  { label: 'Active workforce', value: data.value?.summary.active_headcount ?? 0, icon: 'i-lucide-users-round', tone: 'blue' as const },
+  { label: `Present on ${selectedDayLabel.value}`, value: data.value?.summary.present ?? 0, icon: 'i-lucide-circle-check-big', tone: 'mint' as const },
+  { label: `Absent on ${selectedDayLabel.value}`, value: data.value?.summary.absent ?? 0, icon: 'i-lucide-calendar-x-2', tone: 'rose' as const },
+  { label: 'On leave', value: data.value?.summary.on_leave ?? 0, icon: 'i-lucide-calendar-heart', tone: 'forest' as const },
+  { label: 'Attendance rate', value: `${data.value?.summary.attendance_rate ?? 0}%`, icon: 'i-lucide-chart-no-axes-combined', tone: 'peach' as const },
+  { label: 'Open exceptions', value: data.value?.summary.late_or_missed_punches ?? 0, icon: 'i-lucide-triangle-alert', tone: 'yellow' as const }
 ])
 const trendOption = computed<ECOption>(() => {
   const dark = mode.value === 'dark'

@@ -18,7 +18,7 @@ const activeQuery = computed(() => JSON.stringify({
     : { ...assignmentList.query.value, employee_id: workspace.current.value === 'MY' ? auth.user.value?.employee_id : undefined }
 }))
 const dataKey = computed(() => `shift-workspace:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}`)
-const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, async (_app, { signal }) => {
+const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, async (_app, { signal }) => {
   const selectedTab = tab.value
   const employee_id = workspace.current.value === 'MY' ? auth.user.value?.employee_id : undefined
   if (selectedTab === 'definitions') {

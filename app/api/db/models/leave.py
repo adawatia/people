@@ -4,7 +4,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db.models.base import Base, now_ist
@@ -171,6 +171,22 @@ class WorkArrangementRequest(Base):
     @property
     def employee_photo_url(self) -> str | None:
         return self.employee.photo_url if self.employee is not None else None
+
+
+Index("ix_leave_applications_status_applied", LeaveApplication.status, LeaveApplication.applied_at)
+Index(
+    "ix_leave_applications_emp_status_dates",
+    LeaveApplication.employee_id,
+    LeaveApplication.status,
+    LeaveApplication.from_date,
+    LeaveApplication.to_date,
+)
+Index(
+    "ix_work_arrangements_status_emp_created",
+    WorkArrangementRequest.status,
+    WorkArrangementRequest.employee_id,
+    WorkArrangementRequest.created_at,
+)
 
 
 # -----------------------------------------------------------------------------

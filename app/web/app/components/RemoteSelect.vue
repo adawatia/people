@@ -28,7 +28,14 @@ onBeforeUnmount(() => clearTimeout(timer))
 watch(() => props.filters, () => {
   page.value = 1
 }, { deep: true })
-const { data, pending, error, refresh } = useLazyAsyncData(`lookup-${useId()}`, (_app, { signal }) => api.request<PaginatedResponse<{ id: number, name: string }>>(props.endpoint, { signal, query: { ...props.filters, page: page.value, page_size: 25, search: debounced.value || undefined } }), { watch: [page, debounced, () => props.filters] })
+const instanceId = useId()
+const lookupKey = computed(() => {
+  if (!debounced.value && page.value === 1) {
+    return `lookup:${props.endpoint}:${JSON.stringify(props.filters || {})}`
+  }
+  return `lookup:${instanceId}`
+})
+const { data, pending, error, refresh } = useLazyAsyncData(lookupKey, (_app, { signal }) => api.request<PaginatedResponse<{ id: number, name: string }>>(props.endpoint, { signal, query: { ...props.filters, page: page.value, page_size: 25, search: debounced.value || undefined } }), { watch: [page, debounced, () => props.filters] })
 const selected = ref<{ id: number, name: string }>()
 watch([model, data], () => {
   if (model.value === 0) {

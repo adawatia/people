@@ -22,7 +22,7 @@ const list = useListState({ month: new Date().toISOString().slice(0, 7), status:
 const selectedMonth = list.field('month')
 const statusFilter = list.field('status')
 const search = list.search
-const { data: rawData, pending, error, refresh } = useLazyAsyncData('my-overtime', async (_app, { signal }) => {
+const { data: rawData, pending, error, refresh } = await useAsyncData('my-overtime', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
   const parts = selectedMonth.value.split('-').map(Number)
   const hasMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth.value)

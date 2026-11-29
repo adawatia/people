@@ -5,6 +5,7 @@ from fastapi import Query
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import noload
 
 T = TypeVar("T")
 
@@ -55,7 +56,7 @@ async def paginate(session: AsyncSession, query: Select, page: int = 1,
     if page < 1 or not 1 <= page_size <= 100:
         raise HTTPException(422, "Invalid pagination: page >= 1 and page_size between 1 and 100")
     if count_query is None:
-        count_query = select(func.count()).select_from(query.order_by(None).subquery())
+        count_query = select(func.count()).select_from(query.options(noload("*")).order_by(None).subquery())
     total = await session.scalar(count_query) or 0
     result = await session.execute(query.offset((page - 1) * page_size).limit(page_size))
     return dict(items=list(result.scalars().all()), **page_metadata(total, page, page_size))

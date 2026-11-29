@@ -59,12 +59,14 @@ watch([() => props.total, () => props.loading], () => {
     <UFormField
       :label="t('common.rowsPerPage')"
       orientation="horizontal"
+      class="max-sm:w-full max-sm:justify-between"
     >
       <USelect
         v-model="pageSize"
         :items="[10, 25, 50, 100]"
         :disabled="loading"
         :aria-label="t('common.rowsPerPage')"
+        class="max-sm:min-h-11"
       />
     </UFormField>
   </nav>

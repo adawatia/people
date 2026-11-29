@@ -116,10 +116,12 @@ class AttendanceRecordRepository:
             stmt = stmt.where(AttendanceRecord.attendance_date <= to_date)
         if status is not None:
             stmt = stmt.where(AttendanceRecord.status == status.upper())
-        if unit_id is not None:
-            stmt = stmt.join(Employee, AttendanceRecord.employee_id == Employee.id).where(Employee.unit_id == unit_id)
-        elif unit_ids or department_ids:
+        need_employee_join = bool(unit_id is not None or unit_ids or department_ids or search)
+        if need_employee_join:
             stmt = stmt.join(Employee, AttendanceRecord.employee_id == Employee.id)
+        if unit_id is not None:
+            stmt = stmt.where(Employee.unit_id == unit_id)
+        elif unit_ids or department_ids:
             filters = []
             if unit_ids:
                 filters.append(Employee.unit_id.in_(unit_ids))
@@ -128,8 +130,7 @@ class AttendanceRecordRepository:
             stmt = stmt.where(or_(*filters))
 
         if search:
-            ids = employee_search(select(Employee.id), Employee, search)
-            stmt = stmt.where(AttendanceRecord.employee_id.in_(ids))
+            stmt = employee_search(stmt, Employee, search)
         stmt = ordered(
             stmt,
             {

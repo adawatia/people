@@ -181,8 +181,13 @@ async def dashboard_metrics(user: User, session: AsyncSession) -> DashboardMetri
                 pending_leaves_stmt = pending_leaves_stmt.where(Employee.department_id.in_(dept_scope_ids))
                 pending_corr_stmt = pending_corr_stmt.where(Employee.department_id.in_(dept_scope_ids))
 
-        unit_metrics["pendingLeaves"] = (await session.scalar(pending_leaves_stmt)) or 0
-        unit_metrics["pendingCorrections"] = (await session.scalar(pending_corr_stmt)) or 0
+        pending_counts_stmt = select(
+            pending_leaves_stmt.scalar_subquery(),
+            pending_corr_stmt.scalar_subquery(),
+        )
+        pending_leaves_count, pending_corr_count = (await session.execute(pending_counts_stmt)).one()
+        unit_metrics["pendingLeaves"] = pending_leaves_count or 0
+        unit_metrics["pendingCorrections"] = pending_corr_count or 0
 
         # 6. Fetch recent pending leave approvals (excluding self)
         leaves_stmt = (

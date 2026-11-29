@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -138,6 +139,10 @@ class EmployeeWorkHistory(Base):
     unit: Mapped[Unit | None] = relationship()
     department: Mapped[Department | None] = relationship()
     designation: Mapped[Designation | None] = relationship()
+
+
+Index("ix_employees_status_unit", Employee.status, Employee.unit_id)
+Index("ix_employees_status_dept", Employee.status, Employee.department_id)
 
 
 # -----------------------------------------------------------------------------

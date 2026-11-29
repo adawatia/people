@@ -133,10 +133,10 @@ function statusDotClass(status?: string) {
 const summaryCards = computed(() => {
   const summary = attendanceData.value?.summary
   return [
-    { label: 'Attendance', value: `${summary?.attendance_percentage ?? 0}%`, note: `${summary?.total_present ?? 0} days present`, icon: 'i-lucide-gauge', tone: 'var(--people-mint)' },
-    { label: 'Working days', value: summary?.total_working_days ?? 0, note: `${summary?.total_half_day ?? 0} half days`, icon: 'i-lucide-calendar-range', tone: 'var(--people-blue)' },
-    { label: 'Late arrivals', value: summary?.total_late ?? 0, note: `${summary?.total_early_exit ?? 0} early exits`, icon: 'i-lucide-clock-alert', tone: 'var(--people-peach)' },
-    { label: 'Overtime', value: formatDuration(summary?.total_overtime_minutes ?? 0), note: `${summary?.total_missed_punch ?? 0} missed punches`, icon: 'i-lucide-timer-reset', tone: 'var(--people-forest)' }
+    { label: 'Attendance', value: `${summary?.attendance_percentage ?? 0}%`, note: `${summary?.total_present ?? 0} days present`, icon: 'i-lucide-gauge', tone: 'mint' as const },
+    { label: 'Working days', value: summary?.total_working_days ?? 0, note: `${summary?.total_half_day ?? 0} half days`, icon: 'i-lucide-calendar-range', tone: 'blue' as const },
+    { label: 'Late arrivals', value: summary?.total_late ?? 0, note: `${summary?.total_early_exit ?? 0} early exits`, icon: 'i-lucide-clock-alert', tone: 'peach' as const },
+    { label: 'Overtime', value: formatDuration(summary?.total_overtime_minutes ?? 0), note: `${summary?.total_missed_punch ?? 0} missed punches`, icon: 'i-lucide-timer-reset', tone: 'forest' as const }
   ]
 })
 

@@ -4,7 +4,7 @@ import type { CurrentUser } from '#shared/types/auth'
 useSeoMeta({ title: 'Profile' })
 const auth = useAuth()
 const api = useHrmsApi()
-const { data: rawEmployee, pending, error, refresh } = useLazyAsyncData('profile-employee', () => auth.user.value?.employee_id ? api.request<Record<string, unknown>>(`employees/${auth.user.value.employee_id}`) : Promise.resolve(null), { watch: [() => auth.user.value?.employee_id] })
+const { data: rawEmployee, pending, error, refresh } = await useAsyncData('profile-employee', () => auth.user.value?.employee_id ? api.request<Record<string, unknown>>(`employees/${auth.user.value.employee_id}`) : Promise.resolve(null), { watch: [() => auth.user.value?.employee_id] })
 const employee = useRetainedData(rawEmployee)
 
 const user = computed(() => auth.user.value as CurrentUser | null)

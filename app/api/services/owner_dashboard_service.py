@@ -138,7 +138,7 @@ class OwnerDashboardService:
         )
 
     async def _pending_requests(self, unit_id: int | None) -> int:
-        async def count_for(model, employee_column) -> int:
+        def count_query(model, employee_column):
             query = (
                 select(func.count(model.id))
                 .join(Employee, employee_column == Employee.id)
@@ -150,7 +150,7 @@ class OwnerDashboardService:
             )
             if unit_id is not None:
                 query = query.where(Employee.unit_id == unit_id)
-            return await self.session.scalar(query) or 0
+            return query.scalar_subquery()
 
         correction_query = (
             select(func.count(AttendanceCorrectionRequest.id))
@@ -160,13 +160,17 @@ class OwnerDashboardService:
         )
         if unit_id is not None:
             correction_query = correction_query.where(Employee.unit_id == unit_id)
-        correction_count = await self.session.scalar(correction_query) or 0
-        return (
-            await count_for(LeaveApplication, LeaveApplication.employee_id)
-            + await count_for(OvertimeRecord, OvertimeRecord.employee_id)
-            + await count_for(WorkArrangementRequest, WorkArrangementRequest.employee_id)
-            + correction_count
-        )
+        counts = (
+            await self.session.execute(
+                select(
+                    count_query(LeaveApplication, LeaveApplication.employee_id),
+                    count_query(OvertimeRecord, OvertimeRecord.employee_id),
+                    count_query(WorkArrangementRequest, WorkArrangementRequest.employee_id),
+                    correction_query.scalar_subquery(),
+                )
+            )
+        ).one()
+        return sum(int(value or 0) for value in counts)
 
     async def _approved_overtime(self, start: date, end: date, unit_id: int | None) -> int:
         query = (
@@ -187,15 +191,17 @@ class OwnerDashboardService:
         if selected_unit_id is not None:
             entity_filter.append(Employee.unit_id == selected_unit_id)
         headcount_rows = (
-            select(foreign_key, func.count(Employee.id))
-            .where(*entity_filter, foreign_key.is_not(None))
-            .group_by(foreign_key)
+            select(model.id, model.name, func.count(Employee.id))
+            .join(model, foreign_key == model.id)
+            .where(*entity_filter)
+            .group_by(model.id, model.name)
         )
-        headcounts = dict((await self.session.execute(headcount_rows)).all())
-        if not headcounts:
+        org_rows = (await self.session.execute(headcount_rows)).all()
+        if not org_rows:
             return []
+        headcounts = {entity_id: count for entity_id, _name, count in org_rows}
+        names = {entity_id: name for entity_id, name, _count in org_rows}
         ids = set(headcounts)
-        names = dict((await self.session.execute(select(model.id, model.name).where(model.id.in_(ids)))).all())
         status_rows = (
             select(
                 foreign_key,

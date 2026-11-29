@@ -27,7 +27,7 @@ const year = computed({
 })
 
 const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}:${tab.value}`)
-const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, async (_app, { signal }) => {
+const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, async (_app, { signal }) => {
   if (tab.value === 'attendance') {
     if (!canAttendanceReport.value) return { attendance: null, leave: null }
     const validMonth = /^\d{4}-\d{2}$/.test(month.value) ? month.value : defaultMonth
