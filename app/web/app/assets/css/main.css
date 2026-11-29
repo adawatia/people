@@ -125,6 +125,28 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 @utility people-page { min-width: 0; }
 @utility people-remote-select { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 @utility people-data-feedback { margin-block: 12px; color: var(--people-muted); font-size: 13px; line-height: 1.6; }
+@utility people-refetching { opacity: 0.6; transition: opacity 200ms ease; pointer-events: none; }
+
+@keyframes people-indeterminate {
+  0% { transform: translateX(-100%) scaleX(0.35); }
+  50% { transform: translateX(60%) scaleX(0.6); }
+  100% { transform: translateX(220%) scaleX(0.35); }
+}
+
+@utility people-progress-bar {
+  transform-origin: left center;
+  animation: people-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .people-progress-bar {
+    animation: none;
+    transform: translateX(0) scaleX(1);
+  }
+  .people-refetching {
+    transition: none;
+  }
+}
 
 @utility hr365-wordmark {
   display: inline-flex;

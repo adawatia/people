@@ -267,19 +267,15 @@ function departmentIsActive(department: Department) {
       description="We couldn’t refresh these details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh details', onClick: () => refresh() }]"
     />
-    <div
+    <ListSkeleton
       v-if="pending && !data"
-      class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-    >
-      <USkeleton
-        v-for="i in 6"
-        :key="i"
-        class="h-40 rounded-2xl"
-      />
-    </div>
+      variant="cards"
+      :count="6"
+    />
     <section
       v-else-if="activeTab === 'units'"
       class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      :class="{ 'people-refetching': pending }"
     >
       <article
         v-for="item in data?.units"

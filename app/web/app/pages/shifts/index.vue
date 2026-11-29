@@ -82,7 +82,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-order="definitionList.sortOrder.value"
       :active="definitionList.active.value"
       :sorts="[{ label: 'Name', value: 'name' }, { label: 'Code', value: 'code' }, { label: 'Start time', value: 'start_time' }]"
-      search-placeholder="Search shift definitions"
+      search-placeholder="Search shifts"
       @clear="definitionList.clear"
     />
     <ListControls
@@ -92,7 +92,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-order="assignmentList.sortOrder.value"
       :active="assignmentList.active.value"
       :sorts="[{ label: 'Effective date', value: 'effective_from' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
       @clear="assignmentList.clear"
     />
     <UAlert
@@ -104,18 +104,14 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       title="Updates could not be loaded"
       description="We couldn’t refresh shift details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh shifts', onClick: () => refresh() }]"
-    /><div
+    /><ListSkeleton
       v-if="pending && !data"
-      class="mt-5 grid gap-4 md:grid-cols-2"
-    >
-      <USkeleton
-        v-for="i in 4"
-        :key="i"
-        class="h-40 rounded-2xl"
-      />
-    </div><section
+      variant="cards"
+      :count="4"
+    /><section
       v-else-if="tab === 'definitions'"
       class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      :class="{ 'people-refetching': pending }"
     >
       <article
         v-for="item in data?.shifts"

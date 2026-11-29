@@ -106,7 +106,7 @@ const summaryItems = computed(() => [
       v-model:sort-order="list.sortOrder.value"
       :sorts="sortOptions"
       :active="list.active.value"
-      search-placeholder="Search holiday calendars"
+      search-placeholder="Search calendars"
       @clear="list.clear"
     >
       <UFormField

@@ -305,7 +305,7 @@ function hasPendingCorrection(recordId: number) {
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value || monthChanged"
       :sorts="[{ label: 'Date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
       @clear="resetAttendanceFilters"
     >
       <template #quick>

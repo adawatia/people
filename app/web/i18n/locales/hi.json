@@ -444,5 +444,16 @@
       "setupKey": "सेटअप कुंजी",
       "setupKeyInstructions": "अपने ऑथेंटिकेटर ऐप में “सेटअप कुंजी दर्ज करें” चुनें और समय-आधारित विकल्प चुनें।"
     }
+  },
+  "pwa": {
+    "updateTitle": "नया अपडेट उपलब्ध है",
+    "updateDescription": "HR365° का नया संस्करण तैयार है। अपडेट लागू करने के लिए रीलोड करें।",
+    "reload": "रीलोड करें",
+    "later": "बाद में",
+    "installTitle": "HR365° इंस्टॉल करें",
+    "installDescription": "तेज़ लॉन्च और ऐप जैसे अनुभव के लिए HR365° को अपने डिवाइस में जोड़ें।",
+    "installAction": "ऐप इंस्टॉल करें",
+    "notNow": "अभी नहीं",
+    "iosInstallDescription": "Safari में Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।"
   }
 }
