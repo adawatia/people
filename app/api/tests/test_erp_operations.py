@@ -7,14 +7,15 @@ import uuid
 from datetime import date
 
 import pytest
+from fastapi import Response
 from sqlalchemy import select
 
 from core.database import async_session_maker
 from core.erp_auth import ErpPrincipal
 from db.models import AttendanceRecord, Employee, LeaveBalance, LeaveType
-from routers.erp_attendance import sync_records
-from routers.erp_leaves import ErpLeaveBalance
-from routers.erp_operations import (
+from routers.erp.attendance import sync_records
+from routers.erp.leaves import ErpLeaveBalance
+from routers.erp.operations import (
     AttendanceReconciliationRequest,
     LeaveBalanceReconciliationRequest,
     get_sync_status,
@@ -73,7 +74,7 @@ async def test_reconciliation_detects_mismatch_and_missing_without_writing():
                 )
             ],
         )
-        result = await reconcile_attendance(request, principal=PRINCIPAL, session=session)
+        result = await reconcile_attendance(request, response=Response(), principal=PRINCIPAL, session=session)
         assert result.apply is False
         # The window may contain rows from other runs, so identify this record.
         mismatch = next(item for item in result.discrepancies if item.erp_record_id == erp_id)
@@ -118,7 +119,7 @@ async def test_reconciliation_reports_missing_in_erp_and_unknown_employee():
                 )
             ],
         )
-        result = await reconcile_attendance(request, principal=PRINCIPAL, session=session)
+        result = await reconcile_attendance(request, response=Response(), principal=PRINCIPAL, session=session)
         assert any(
             item.kind == "unknown_employee" and item.erp_record_id == f"re-{suffix}-ghost"
             for item in result.discrepancies
@@ -163,7 +164,7 @@ async def test_reconciliation_apply_runs_the_audited_sync_path():
                 )
             ],
         )
-        result = await reconcile_attendance(request, principal=PRINCIPAL, session=session)
+        result = await reconcile_attendance(request, response=Response(), principal=PRINCIPAL, session=session)
         assert result.applied is not None and result.applied.accepted_count == 1
 
         row = await session.scalar(select(AttendanceRecord).where(AttendanceRecord.erp_record_id == erp_id))
@@ -197,7 +198,7 @@ async def test_leave_balance_reconciliation_is_dry_run_by_default():
                 )
             ]
         )
-        result = await reconcile_leave_balances(request, principal=PRINCIPAL, session=session)
+        result = await reconcile_leave_balances(request, response=Response(), principal=PRINCIPAL, session=session)
         assert result.discrepancy_count == 1
         assert result.discrepancies[0].fields["allocated"] == {"hrms": 10.0, "erp": 12.0}
         await session.refresh(balance)
@@ -207,7 +208,7 @@ async def test_leave_balance_reconciliation_is_dry_run_by_default():
             balances=request.balances,
             apply=True,
         )
-        outcome = await reconcile_leave_balances(applied, principal=PRINCIPAL, session=session)
+        outcome = await reconcile_leave_balances(applied, response=Response(), principal=PRINCIPAL, session=session)
         assert outcome.applied is not None and outcome.applied.accepted_count == 1
         await session.refresh(balance)
         assert float(balance.allocated) == 12.0

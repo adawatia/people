@@ -25,7 +25,7 @@ function dismiss() {
       variant="subtle"
       icon="i-lucide-sparkles"
       title="Update available"
-      description="A new version of Emploi is ready. Reload to apply updates."
+      description="A new version of HR365° is ready. Reload to apply updates."
       :actions="[
         { label: 'Reload', color: 'primary', variant: 'solid', size: 'xs', onClick: reload },
         { label: 'Later', color: 'neutral', variant: 'ghost', size: 'xs', onClick: dismiss }

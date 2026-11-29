@@ -9,6 +9,7 @@ from repositories.attendance_record_repo import AttendanceRecordRepository
 from repositories.employee_repo import EmployeeRepository
 from repositories.work_arrangement_repo import WorkArrangementRepository
 from schemas.work_arrangements import WorkArrangementCreate, WorkArrangementRead
+from services.approval_flow_service import ApprovalFlowService
 
 
 class WorkArrangementService:
@@ -17,6 +18,7 @@ class WorkArrangementService:
         self.repo = WorkArrangementRepository(session)
         self.employee_repo = EmployeeRepository(session)
         self.attendance_record_repo = AttendanceRecordRepository(session)
+        self.flow_service = ApprovalFlowService(session)
 
     async def create_request(self, data: WorkArrangementCreate) -> WorkArrangementRead:
         if data.to_date < data.from_date:
@@ -72,9 +74,9 @@ class WorkArrangementService:
             status="PENDING",
         )
         created = await self.repo.create(req)
+        await self.flow_service.create_instance_if_configured("WORK_ARRANGEMENT", created.id, emp)
         await self.session.commit()
-        await self.session.refresh(created)
-        return WorkArrangementRead.model_validate(created)
+        return await self.get_request(created.id)
 
     async def approve_request(
         self,
@@ -94,6 +96,13 @@ class WorkArrangementService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Approvers cannot approve their own work arrangement requests",
             )
+        if emp is not None:
+            is_terminal, _ = await self.flow_service.act_on_instance(
+                "WORK_ARRANGEMENT", req.id, actioned_by_user_id, emp, approve=True
+            )
+            if not is_terminal:
+                await self.session.commit()
+                return await self.get_request(req.id, caller_user_id=actioned_by_user_id)
 
         req.status = "APPROVED"
         req.actioned_by = actioned_by_user_id
@@ -121,8 +130,7 @@ class WorkArrangementService:
             curr += timedelta(days=1)
 
         await self.session.commit()
-        await self.session.refresh(req)
-        return WorkArrangementRead.model_validate(req)
+        return await self.get_request(req.id, caller_user_id=actioned_by_user_id)
 
     async def reject_request(
         self,
@@ -143,14 +151,17 @@ class WorkArrangementService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Approvers cannot act on their own work arrangement requests",
             )
+        if emp is not None:
+            await self.flow_service.act_on_instance(
+                "WORK_ARRANGEMENT", req.id, actioned_by_user_id, emp, approve=False, remarks=rejection_reason
+            )
 
         req.status = "REJECTED"
         req.actioned_by = actioned_by_user_id
         req.actioned_at = now_ist()
         req.rejection_reason = rejection_reason
         await self.session.commit()
-        await self.session.refresh(req)
-        return WorkArrangementRead.model_validate(req)
+        return await self.get_request(req.id, caller_user_id=actioned_by_user_id)
 
     async def cancel_request(
         self,
@@ -169,6 +180,7 @@ class WorkArrangementService:
         req.status = "CANCELLED"
         req.actioned_by = cancelled_by_user_id
         req.actioned_at = now_ist()
+        await self.flow_service.cancel_instance("WORK_ARRANGEMENT", req.id)
 
         # Revert attendance records if previously approved
         if was_approved:
@@ -182,14 +194,21 @@ class WorkArrangementService:
                 curr += timedelta(days=1)
 
         await self.session.commit()
-        await self.session.refresh(req)
-        return WorkArrangementRead.model_validate(req)
+        return await self.get_request(req.id, caller_user_id=cancelled_by_user_id)
 
-    async def get_request(self, request_id: int) -> WorkArrangementRead:
+    async def get_request(self, request_id: int, caller_user_id: int | None = None) -> WorkArrangementRead:
         req = await self.repo.get_by_id(request_id)
         if not req:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Work arrangement request not found")
-        return WorkArrangementRead.model_validate(req)
+        read_obj = WorkArrangementRead.model_validate(req)
+        caller_emp = (
+            await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
+        )
+        summaries = await self.flow_service.serialize_instances_map(
+            "WORK_ARRANGEMENT", [(req.id, req.employee)], caller_emp
+        )
+        read_obj.approval_summary = summaries.get(req.id)
+        return read_obj
 
     async def list_requests(
         self,
@@ -221,6 +240,9 @@ class WorkArrangementService:
         to_date: date | None = None,
         unit_ids: set[int] | None = None,
         department_ids: set[int] | None = None,
+        extra_ids: list[int] | None = None,
+        only_ids: list[int] | None = None,
+        caller_user_id: int | None = None,
         search: str | None = None,
         sort_by: str | None = None,
         sort_order: str = "desc",
@@ -242,7 +264,18 @@ class WorkArrangementService:
             to_date=to_date,
             unit_ids=unit_ids,
             department_ids=department_ids,
+            extra_ids=extra_ids,
+            only_ids=only_ids,
         )
-        items = [WorkArrangementRead.model_validate(r) for r in result["items"]]
+        caller_emp = (
+            await self.employee_repo.get_by_user_id(caller_user_id) if caller_user_id is not None else None
+        )
+        summaries = await self.flow_service.serialize_instances_map(
+            "WORK_ARRANGEMENT", [(r.id, r.employee) for r in result["items"]], caller_emp
+        )
+        items = [
+            WorkArrangementRead.model_validate(r).model_copy(update={"approval_summary": summaries.get(r.id)})
+            for r in result["items"]
+        ]
 
         return PaginatedResponse[WorkArrangementRead](**dict(result, items=items))

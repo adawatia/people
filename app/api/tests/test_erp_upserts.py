@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from core.database import async_session_maker
 from db.models import AuthSession, User, now_ist
-from routers.erp_employees import upsert_employee_from_erp
+from routers.erp.employees import upsert_employee_from_erp
 from schemas.designations import DesignationUpdate
 from schemas.employees import EmployeeCreate, EmployeeUpsert
 from schemas.org import DepartmentUpsert, OrganizationCreate, UnitUpdate

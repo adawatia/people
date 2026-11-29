@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { PaginatedResponse } from '#shared/types/pagination'
 
+const { t } = useI18n()
+
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ endpoint: string, label: string, filters?: Record<string, unknown>, clearable?: boolean }>()
 const model = defineModel<number>({ default: 0 })
@@ -60,21 +62,21 @@ const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value &
       <template #content-bottom>
         <UAlert
           v-if="error"
-          title="Could not load options"
+          :title="t('common.optionsLoadError')"
           color="error"
-          :actions="[{ label: 'Retry', onClick: () => refresh() }]"
+          :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
         />
         <div class="flex items-center justify-between gap-2 border-t border-default p-2">
           <UButton
-            aria-label="Previous options"
+            :aria-label="t('common.previousOptions')"
             icon="i-lucide-chevron-left"
             variant="ghost"
             :disabled="pending || page <= 1"
             @click.stop="page--"
           />
-          <span class="text-xs">{{ page }} / {{ data?.total_pages || 1 }} · {{ data?.total || 0 }} results</span>
+          <span class="text-xs">{{ t('common.lookupPageSummary', { page, pages: data?.total_pages || 1, total: data?.total || 0 }) }}</span>
           <UButton
-            aria-label="Next options"
+            :aria-label="t('common.nextOptions')"
             icon="i-lucide-chevron-right"
             variant="ghost"
             :disabled="pending || !data?.has_next"
@@ -89,7 +91,7 @@ const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value &
       icon="i-lucide-x"
       color="neutral"
       variant="ghost"
-      :aria-label="`Clear ${label}`"
+      :aria-label="t('common.clearSelection', { label })"
       class="min-h-11 min-w-11 justify-center"
       @click="clearSelection"
     />

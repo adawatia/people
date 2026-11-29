@@ -5,7 +5,8 @@ import type { AttendanceCorrection, AttendanceRecord, AttendanceSummary } from '
 
 const chartTheme = useChartTheme()
 
-useSeoMeta({ title: 'Attendance' })
+const { t, locale } = useI18n()
+useSeoMeta({ title: () => t('attendance.title') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
@@ -37,21 +38,22 @@ function dateKey(value: Date) {
 watch(monthCursor, () => {
   list.page.value = 1
 })
+const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const monthKey = computed(() => `${monthCursor.value.getFullYear()}-${monthCursor.value.getMonth() + 1}`)
-const monthLabel = computed(() => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(monthCursor.value))
+const monthLabel = computed(() => new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(monthCursor.value))
 
 const { data: rawAttendanceData, pending, error, refresh } = await useAsyncData(
   'my-attendance',
-  async () => {
+  async (_app, { signal }) => {
     if (!personalView.value || !employeeId.value) return null
     const year = monthCursor.value.getFullYear()
     const month = monthCursor.value.getMonth() + 1
     const first = new Date(year, month - 1, 1)
     const last = new Date(year, month, 0)
     const [records, summary, corrections] = await Promise.all([
-      api.request<AttendanceRecord[]>(`attendance/employee/${employeeId.value}/calendar`, { query: { year, month } }),
-      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month } }),
-      api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', { query: correctionList.query.value })
+      api.request<AttendanceRecord[]>(`attendance/employee/${employeeId.value}/calendar`, { query: { year, month }, signal }),
+      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month }, signal }),
+      api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', { query: correctionList.query.value, signal })
     ])
     return { records, summary, corrections, first: dateKey(first), last: dateKey(last) }
   },
@@ -60,7 +62,7 @@ const { data: rawAttendanceData, pending, error, refresh } = await useAsyncData(
 const attendanceData = useRetainedData(rawAttendanceData)
 const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refresh: refreshScoped } = await useAsyncData(
   'scoped-attendance',
-  async () => {
+  async (_app, { signal }) => {
     if (personalView.value) return null
     const year = monthCursor.value.getFullYear()
     const month = monthCursor.value.getMonth() + 1
@@ -69,7 +71,8 @@ const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refr
         from_date: `${year}-${String(month).padStart(2, '0')}-01`,
         to_date: dateKey(new Date(year, month, 0)),
         ...list.query.value
-      }
+      },
+      signal
     })
   },
   { watch: [monthKey, personalView, list.query] }
@@ -78,6 +81,15 @@ const scopedRecords = useRetainedData(rawScopedRecords)
 
 const records = computed(() => attendanceData.value?.records || [])
 const recordMap = computed(() => new Map(records.value.map(record => [record.attendance_date, record])))
+const selectedMobileDate = ref(dateKey(new Date()))
+watch(monthCursor, (next) => {
+  const today = new Date()
+  if (next.getFullYear() === today.getFullYear() && next.getMonth() === today.getMonth()) {
+    selectedMobileDate.value = dateKey(today)
+  } else {
+    selectedMobileDate.value = dateKey(new Date(next.getFullYear(), next.getMonth(), 1))
+  }
+})
 const calendarDays = computed(() => {
   const year = monthCursor.value.getFullYear()
   const month = monthCursor.value.getMonth()
@@ -92,6 +104,31 @@ const calendarDays = computed(() => {
   }
   return days
 })
+const selectedMobileDay = computed(() =>
+  calendarDays.value.find(day => day.key === selectedMobileDate.value)
+  || calendarDays.value.find(day => day.currentMonth)
+  || calendarDays.value[0]
+)
+
+function statusDotClass(status?: string) {
+  switch (status) {
+    case 'PRESENT':
+      return 'bg-emerald-500'
+    case 'ABSENT':
+      return 'bg-rose-500'
+    case 'ON_LEAVE':
+      return 'bg-primary'
+    case 'HALF_DAY':
+    case 'MISSED_PUNCH':
+      return 'bg-amber-500'
+    case 'HOLIDAY':
+      return 'bg-sky-500'
+    case 'WEEKLY_OFF':
+      return 'bg-slate-400'
+    default:
+      return 'bg-muted/40'
+  }
+}
 
 const summaryCards = computed(() => {
   const summary = attendanceData.value?.summary
@@ -164,7 +201,14 @@ function formatTime(value?: string | null) {
   const m = Number(minutes)
   if (Number.isNaN(h) || Number.isNaN(m)) return '—'
   const date = new Date(2000, 0, 1, h, m)
-  return new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit' }).format(date)
+  return new Intl.DateTimeFormat(intlLocale.value, { hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+function toTimeInputValue(value?: string | null) {
+  if (!value) return ''
+  const timePart = value.includes('T') ? (value.split('T')[1] || '') : value
+  const match = timePart.match(/^(\d{2}:\d{2})/)
+  return match ? match[1]! : ''
 }
 
 function moveMonth(delta: number) {
@@ -173,8 +217,8 @@ function moveMonth(delta: number) {
 
 function openCorrection(record: AttendanceRecord) {
   correctionRecord.value = record
-  correction.requested_punch_in = record.punch_in?.slice(0, 5) || ''
-  correction.requested_punch_out = record.punch_out?.slice(0, 5) || ''
+  correction.requested_punch_in = toTimeInputValue(record.punch_in)
+  correction.requested_punch_out = toTimeInputValue(record.punch_out)
   correction.reason = ''
 }
 
@@ -203,17 +247,18 @@ async function submitCorrection() {
   }
 }
 
+const recordByIdMap = computed(() => new Map(records.value.map(record => [record.id, record])))
 function hasPendingCorrection(recordId: number) {
-  return records.value.find(item => item.id === recordId)?.has_pending_correction || false
+  return recordByIdMap.value.get(recordId)?.has_pending_correction || false
 }
 </script>
 
 <template>
   <div class="people-page">
     <DataFeedback
-      :pending="pending"
-      :error="error"
-      :has-data="Boolean(attendanceData)"
+      :pending="personalView ? pending : scopedPending"
+      :error="personalView ? error : scopedError"
+      :has-data="personalView ? Boolean(attendanceData) : Boolean(scopedRecords)"
     />
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
@@ -294,7 +339,7 @@ function hasPendingCorrection(recordId: number) {
       variant="soft"
       icon="i-lucide-user-round-x"
       title="No employee profile is linked"
-      description="Ask your Emploi administrator to link this user account to an employee record before using attendance."
+      description="Ask your HR365° administrator to link this user account to an employee record before using attendance."
     />
     <UAlert
       v-else-if="personalView && error"
@@ -307,134 +352,14 @@ function hasPendingCorrection(recordId: number) {
       :actions="[{ label: 'Refresh attendance', onClick: () => refresh() }]"
     />
 
-    <section
+    <AttendanceScopedRecordsTable
       v-if="!personalView"
-      class="people-card mt-7 overflow-hidden"
-    >
-      <div
-        v-if="scopedPending && !scopedRecords"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="index in 6"
-          :key="index"
-          class="h-14 w-full"
-        />
-      </div>
-      <UAlert
-        v-else-if="scopedError"
-        class="m-5"
-        color="warning"
-        variant="soft"
-        title="Attendance records could not be loaded"
-        description="Refresh to try again. Results are limited by your server-assigned scope."
-        :actions="[{ label: 'Refresh', onClick: () => refreshScoped() }]"
-      />
-      <div
-        v-else-if="scopedRecords?.items.length"
-        class="overflow-x-auto"
-      >
-        <div
-          class="hidden overflow-x-auto md:block"
-          tabindex="0"
-          aria-label="Attendance records table"
-        >
-          <table class="w-full min-w-[680px] text-left text-sm">
-            <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
-              <tr>
-                <th class="px-5 py-3">
-                  Employee ID
-                </th><th class="px-4 py-3">
-                  Date
-                </th><th class="px-4 py-3">
-                  Status
-                </th><th class="px-4 py-3">
-                  Worked
-                </th><th class="px-4 py-3">
-                  Overtime
-                </th><th class="px-5 py-3">
-                  Exceptions
-                </th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--people-border)]">
-              <tr
-                v-for="record in scopedRecords?.items"
-                :key="record.id"
-              >
-                <td class="px-5 py-4 font-semibold">
-                  #{{ record.employee_id }}
-                </td>
-                <td class="px-4 py-4">
-                  {{ record.attendance_date }}
-                </td>
-                <td class="px-4 py-4">
-                  <AttendanceStatusBadge :status="record.status" />
-                </td>
-                <td class="px-4 py-4">
-                  {{ formatDuration(record.worked_minutes) }}
-                </td>
-                <td class="px-4 py-4">
-                  {{ formatDuration(record.overtime_minutes) }}
-                </td>
-                <td class="px-5 py-4 text-muted">
-                  {{ [record.late_minutes ? `${record.late_minutes}m late` : '', record.early_exit_minutes ? `${record.early_exit_minutes}m early` : ''].filter(Boolean).join(' · ') || '—' }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="divide-y divide-[var(--people-border)] md:hidden">
-          <article
-            v-for="record in scopedRecords?.items"
-            :key="record.id"
-            class="p-5"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <h3 class="font-semibold">
-                Employee #{{ record.employee_id }}
-              </h3><AttendanceStatusBadge :status="record.status" />
-            </div>
-            <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <dt class="text-xs text-muted">
-                  Date
-                </dt><dd class="mt-1">
-                  {{ record.attendance_date }}
-                </dd>
-              </div><div>
-                <dt class="text-xs text-muted">
-                  Worked
-                </dt><dd class="mt-1 tabular-nums">
-                  {{ formatDuration(record.worked_minutes) }}
-                </dd>
-              </div><div>
-                <dt class="text-xs text-muted">
-                  Overtime
-                </dt><dd class="mt-1 tabular-nums">
-                  {{ formatDuration(record.overtime_minutes) }}
-                </dd>
-              </div><div>
-                <dt class="text-xs text-muted">
-                  Exceptions
-                </dt><dd class="mt-1">
-                  {{ [record.late_minutes ? `${record.late_minutes}m late` : '', record.early_exit_minutes ? `${record.early_exit_minutes}m early` : ''].filter(Boolean).join(' · ') || '—' }}
-                </dd>
-              </div>
-            </dl>
-          </article>
-        </div>
-        <p class="border-t border-[var(--people-border)] px-5 py-3 text-xs text-muted">
-          Showing up to 100 records for {{ monthLabel }}. Use Reports for aggregated attendance analysis.
-        </p>
-      </div>
-      <div
-        v-else
-        class="p-10 text-center text-sm text-muted"
-      >
-        No attendance records are visible in this scope for {{ monthLabel }}.
-      </div>
-    </section>
+      :records="scopedRecords"
+      :pending="scopedPending"
+      :error="scopedError"
+      :month-label="monthLabel"
+      @refresh="refreshScoped()"
+    />
 
     <template v-if="personalView && employeeId">
       <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -498,181 +423,182 @@ function hasPendingCorrection(recordId: number) {
         />
       </div>
 
-      <section class="people-card mt-6 overflow-hidden">
-        <div class="flex flex-col gap-3 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <section class="people-card mt-5 overflow-hidden">
+        <div class="flex flex-col gap-2 border-b border-[var(--people-border)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h3 class="font-semibold">
-              Monthly calendar
-            </h3><p class="mt-1 text-sm text-muted">
-              Your processed attendance for {{ monthLabel }}
+              {{ t('attendance.monthlyCalendar') }}
+            </h3>
+            <p class="mt-0.5 text-xs text-muted">
+              {{ t('attendance.processedFor', { month: monthLabel }) }}
             </p>
           </div>
-          <div class="flex flex-wrap gap-2 text-xs text-muted">
-            <span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-emerald-500" />Present</span><span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-rose-500" />Absent</span><span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-brand-500" />Leave</span><span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-amber-500" />Attention</span>
+          <div class="flex flex-wrap gap-3 text-xs text-muted">
+            <span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-emerald-500" />{{ t('attendance.legend.present') }}</span>
+            <span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-rose-500" />{{ t('attendance.legend.absent') }}</span>
+            <span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-primary" />{{ t('attendance.legend.leave') }}</span>
+            <span class="flex items-center gap-1.5"><i class="size-2 rounded-full bg-amber-500" />{{ t('attendance.legend.attention') }}</span>
           </div>
         </div>
 
         <div class="hidden lg:block">
-          <div class="grid grid-cols-7 border-b border-[var(--people-border)] bg-muted/5 text-center text-xs font-semibold uppercase tracking-wide text-muted">
+          <div class="grid grid-cols-7 border-b border-[var(--people-border)] bg-muted/5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
             <div
-              v-for="day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']"
+              v-for="day in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']"
               :key="day"
-              class="px-3 py-3"
+              class="px-2 py-2"
             >
-              {{ day }}
+              {{ t(`attendance.weekdays.${day}`) }}
             </div>
           </div>
           <div class="grid grid-cols-7">
             <div
               v-for="day in calendarDays"
               :key="day.key"
-              class="min-h-32 border-b border-r border-[var(--people-border)] p-3"
+              class="min-h-20 border-b border-r border-[var(--people-border)] p-2 [&:nth-child(7n)]:border-r-0"
               :class="day.currentMonth ? '' : 'bg-muted/5 opacity-45'"
             >
-              <div class="flex items-center justify-between">
-                <span class="text-sm font-semibold tabular-nums">{{ day.date.getDate() }}</span><span
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold tabular-nums">{{ day.date.getDate() }}</span>
+                <span
                   v-if="day.key === dateKey(new Date())"
-                  class="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white"
-                >Today</span>
+                  class="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-white"
+                >{{ t('attendance.today') }}</span>
               </div>
               <div
                 v-if="day.record"
-                class="mt-3"
+                class="mt-1.5 space-y-1"
               >
                 <AttendanceStatusBadge :status="day.record.status" />
-                <p class="mt-3 text-xs font-medium tabular-nums">
+                <p class="text-[11px] font-medium text-muted tabular-nums">
                   {{ formatTime(day.record.punch_in) }} – {{ formatTime(day.record.punch_out) }}
                 </p>
                 <button
                   v-if="canRequestCorrection && ['MISSED_PUNCH', 'ABSENT'].includes(day.record.status) && !hasPendingCorrection(day.record.id)"
                   type="button"
-                  class="mt-2 text-xs font-semibold text-primary hover:underline"
+                  class="block text-[11px] font-semibold text-primary hover:underline"
                   @click="openCorrection(day.record)"
                 >
-                  Request correction
+                  {{ t('attendance.requestCorrection') }}
                 </button>
                 <span
                   v-else-if="hasPendingCorrection(day.record.id)"
-                  class="mt-2 inline-flex text-xs font-medium text-amber-700 dark:text-amber-300"
-                >Correction pending</span>
+                  class="inline-flex text-[11px] font-medium text-amber-700 dark:text-amber-300"
+                >{{ t('attendance.correctionPending') }}</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="divide-y divide-[var(--people-border)] lg:hidden">
-          <div
-            v-if="!pending && !records.length"
-            class="p-10 text-center"
-          >
-            <UIcon
-              name="i-lucide-calendar-search"
-              class="mx-auto size-8 text-muted"
-            /><p class="mt-3 text-sm font-semibold">
-              No attendance records
-            </p><p class="mt-1 text-xs text-muted">
-              There are no processed records for this month yet.
-            </p>
+        <div class="lg:hidden">
+          <div class="grid grid-cols-7 border-b border-[var(--people-border)] bg-muted/5 text-center text-[11px] font-semibold uppercase tracking-wide text-muted">
+            <div
+              v-for="day in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']"
+              :key="day"
+              class="px-1 py-2"
+            >
+              {{ t(`attendance.weekdays.${day}`) }}
+            </div>
           </div>
+          <div class="grid grid-cols-7">
+            <button
+              v-for="day in calendarDays"
+              :key="day.key"
+              type="button"
+              class="flex min-h-12 flex-col items-center justify-center gap-1 border-b border-r border-[var(--people-border)] p-1.5 text-center transition-colors [&:nth-child(7n)]:border-r-0"
+              :class="[
+                day.currentMonth ? '' : 'bg-muted/5 opacity-45',
+                selectedMobileDay?.key === day.key ? 'bg-primary/10 ring-2 ring-inset ring-primary' : 'hover:bg-muted/5'
+              ]"
+              :aria-pressed="selectedMobileDay?.key === day.key"
+              @click="selectedMobileDate = day.key"
+            >
+              <span
+                class="grid size-6 place-items-center rounded-full text-xs font-semibold tabular-nums"
+                :class="day.key === dateKey(new Date()) ? 'bg-primary text-white' : ''"
+              >{{ day.date.getDate() }}</span>
+              <span
+                v-if="day.record"
+                class="size-1.5 rounded-full"
+                :class="statusDotClass(day.record.status)"
+              />
+              <span
+                v-else
+                class="size-1.5"
+              />
+            </button>
+          </div>
+
           <div
-            v-for="record in records"
-            :key="record.id"
-            class="p-4 sm:p-5"
+            v-if="selectedMobileDay"
+            class="border-b border-[var(--people-border)] bg-muted/5 p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div>
                 <p class="text-sm font-semibold">
-                  {{ new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${record.attendance_date}T00:00:00`)) }}
-                </p><p class="mt-2 text-xs text-muted tabular-nums">
-                  {{ formatTime(record.punch_in) }} – {{ formatTime(record.punch_out) }} · {{ formatDuration(record.worked_minutes) }}
+                  {{ new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(selectedMobileDay.date) }}
+                </p>
+                <p
+                  v-if="selectedMobileDay.record"
+                  class="mt-1 text-xs text-muted tabular-nums"
+                >
+                  {{ formatTime(selectedMobileDay.record.punch_in) }} – {{ formatTime(selectedMobileDay.record.punch_out) }} · {{ formatDuration(selectedMobileDay.record.worked_minutes) }}
+                </p>
+                <p
+                  v-else
+                  class="mt-1 text-xs text-muted"
+                >
+                  {{ t('attendance.noRecordForDay') }}
                 </p>
               </div>
-              <AttendanceStatusBadge :status="record.status" />
+              <AttendanceStatusBadge
+                v-if="selectedMobileDay.record"
+                :status="selectedMobileDay.record.status"
+              />
             </div>
             <div
-              v-if="record.late_minutes || record.early_exit_minutes || ['MISSED_PUNCH', 'ABSENT'].includes(record.status) || hasPendingCorrection(record.id)"
+              v-if="selectedMobileDay.record && (selectedMobileDay.record.late_minutes || selectedMobileDay.record.early_exit_minutes || ['MISSED_PUNCH', 'ABSENT'].includes(selectedMobileDay.record.status) || hasPendingCorrection(selectedMobileDay.record.id))"
               class="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted"
             >
-              <span v-if="record.late_minutes">{{ record.late_minutes }}m late</span><span v-if="record.early_exit_minutes">{{ record.early_exit_minutes }}m early exit</span>
+              <span v-if="selectedMobileDay.record.late_minutes">{{ selectedMobileDay.record.late_minutes }}m {{ t('attendance.late') }}</span>
+              <span v-if="selectedMobileDay.record.early_exit_minutes">{{ selectedMobileDay.record.early_exit_minutes }}m {{ t('attendance.earlyExit') }}</span>
               <button
-                v-if="canRequestCorrection && ['MISSED_PUNCH', 'ABSENT'].includes(record.status) && !hasPendingCorrection(record.id)"
+                v-if="canRequestCorrection && ['MISSED_PUNCH', 'ABSENT'].includes(selectedMobileDay.record.status) && !hasPendingCorrection(selectedMobileDay.record.id)"
                 type="button"
-                class="font-semibold text-primary"
-                @click="openCorrection(record)"
+                class="font-semibold text-primary hover:underline"
+                @click="openCorrection(selectedMobileDay.record)"
               >
-                Request correction
-              </button><span
-                v-else-if="hasPendingCorrection(record.id)"
+                {{ t('attendance.requestCorrection') }}
+              </button>
+              <span
+                v-else-if="hasPendingCorrection(selectedMobileDay.record.id)"
                 class="font-medium text-amber-700 dark:text-amber-300"
-              >Correction pending</span>
+              >{{ t('attendance.correctionPending') }}</span>
             </div>
+          </div>
+
+          <div
+            v-if="!pending && !records.length"
+            class="p-6 text-center"
+          >
+            <p class="text-sm font-semibold">
+              {{ t('attendance.noRecordsTitle') }}
+            </p>
+            <p class="mt-1 text-xs text-muted">
+              {{ t('attendance.noRecordsDescription') }}
+            </p>
           </div>
         </div>
       </section>
     </template>
 
-    <UModal
+    <AttendanceCorrectionModal
+      v-model:correction="correction"
       :open="!!correctionRecord"
-      title="Request attendance correction"
-      description="Correct the punches and explain what happened."
-      @update:open="value => { if (!value) correctionRecord = null }"
-    >
-      <template #body>
-        <div class="mt-6 grid gap-4 sm:grid-cols-2">
-          <UFormField label="Correct punch in">
-            <UInput
-              v-model="correction.requested_punch_in"
-              class="w-full"
-              type="time"
-              size="lg"
-            />
-          </UFormField><UFormField label="Correct punch out">
-            <UInput
-              v-model="correction.requested_punch_out"
-              class="w-full"
-              type="time"
-              size="lg"
-            />
-          </UFormField>
-        </div>
-        <UFormField
-          class="mt-4"
-          label="Reason"
-          help="Explain what happened so your approver has enough context."
-          required
-        >
-          <UTextarea
-            v-model="correction.reason"
-            class="w-full"
-            :rows="4"
-            placeholder="For example: I forgot to check out after the client meeting."
-          />
-        </UFormField>
-        <UAlert
-          v-if="correction.reason && correction.reason.trim().length < 5"
-          class="mt-4"
-          color="warning"
-          variant="soft"
-          description="Please add a little more detail."
-        />
-        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <UButton
-            color="neutral"
-            variant="soft"
-            @click="correctionRecord = null"
-          >
-            Cancel
-          </UButton><UButton
-            icon="i-lucide-send"
-            :loading="correctionLoading"
-            :disabled="correctionLoading || correction.reason.trim().length < 5"
-            @click="submitCorrection"
-          >
-            Submit request
-          </UButton>
-        </div>
-      </template>
-    </UModal>
+      :loading="correctionLoading"
+      @close="correctionRecord = null"
+      @submit="submitCorrection"
+    />
     <ListPagination
       v-if="!personalView && scopedRecords"
       v-model:page="list.page.value"
@@ -681,30 +607,10 @@ function hasPendingCorrection(recordId: number) {
       :total-pages="scopedRecords?.total_pages"
       :loading="scopedPending"
     />
-    <section
+    <AttendanceCorrectionList
       v-if="personalView && attendanceData?.corrections"
-      class="mt-6"
-    >
-      <h3 class="font-semibold">
-        Correction requests
-      </h3>
-      <UEmpty
-        v-if="!attendanceData.corrections.items.length"
-        title="No correction requests"
-      />
-      <article
-        v-for="item in attendanceData.corrections.items"
-        :key="item.id"
-        class="border-b border-default py-3"
-      >
-        <p>{{ item.reason }}</p><UBadge
-          color="neutral"
-          variant="subtle"
-        >
-          {{ item.status }}
-        </UBadge>
-      </article>
-    </section>
+      :items="attendanceData.corrections.items"
+    />
     <ListPagination
       v-if="personalView && attendanceData?.corrections"
       v-model:page="correctionList.page.value"

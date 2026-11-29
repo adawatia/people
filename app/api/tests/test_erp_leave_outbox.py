@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from core.database import async_session_maker
 from core.erp_auth import ErpPrincipal
 from db.models import Employee, ErpOutboxEvent, LeaveApplication, LeaveType, now_ist
-from routers.erp_leaves import ErpLeaveAckRequest, acknowledge_leave_changes, get_leave_changes
+from routers.erp.leaves import ErpLeaveAckRequest, acknowledge_leave_changes, get_leave_changes
 from services.erp_outbox import enqueue_leave_event
 
 PRINCIPAL = ErpPrincipal(client_id="outbox-test-client", scopes=frozenset({"*"}))

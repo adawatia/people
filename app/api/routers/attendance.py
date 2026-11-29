@@ -152,8 +152,8 @@ async def get_attendance_record(
 @router.get("/employee/{emp_id}/calendar", response_model=list[AttendanceRecordRead])
 async def get_employee_calendar(
     emp_id: int,
-    year: int = Query(...),
-    month: int = Query(...),
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
     current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> list[AttendanceRecordRead]:
@@ -169,8 +169,8 @@ async def get_employee_calendar(
 @router.get("/employee/{emp_id}/summary", response_model=AttendanceSummaryRead)
 async def get_attendance_summary(
     emp_id: int,
-    year: int = Query(...),
-    month: int = Query(...),
+    year: int = Query(..., ge=2000, le=2100),
+    month: int = Query(..., ge=1, le=12),
     current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> AttendanceSummaryRead:

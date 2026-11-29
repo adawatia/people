@@ -28,7 +28,8 @@ const WORKSPACE_ROUTES: Record<Workspace, WorkspaceRouteRule[]> = {
     { path: '/' }, { path: '/attendance', permissions: ['attendance.view_self'] },
     { path: '/leaves', permissions: ['leave.apply'] }, { path: '/work-arrangements', permissions: ['work_arrangement.apply'] },
     { path: '/overtime', permissions: ['overtime.view_self'] }, { path: '/shifts' }, { path: '/holidays' },
-    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }
+    { path: '/approvals' },
+    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }, { path: '/help' }
   ],
   TEAM: [
     { path: '/' }, { path: '/employees', permissions: ['employee.view'] },
@@ -37,7 +38,7 @@ const WORKSPACE_ROUTES: Record<Workspace, WorkspaceRouteRule[]> = {
     { path: '/approvals', permissions: ['leave.approve', 'work_arrangement.approve', 'overtime.approve'] },
     { path: '/shifts', permissions: ['shift.view_self'] },
     { path: '/reports', permissions: ['reports.attendance', 'reports.leave', 'reports.view'] },
-    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }
+    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }, { path: '/help' }
   ],
   HR: [
     { path: '/' }, { path: '/employees', permissions: ['employee.view'] },
@@ -48,16 +49,17 @@ const WORKSPACE_ROUTES: Record<Workspace, WorkspaceRouteRule[]> = {
     { path: '/approvals', permissions: ['leave.approve', 'work_arrangement.approve', 'overtime.approve'] },
     { path: '/shifts', permissions: ['shift.assign', 'shift.update'] }, { path: '/holidays' },
     { path: '/organization', permissions: ['designation.view', 'employee.view'] },
+    { path: '/workflows', permissions: ['workflow.manage'] },
     { path: '/reports', permissions: ['reports.attendance', 'reports.leave', 'reports.view'] },
-    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }
+    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }, { path: '/help' }
   ],
   EXECUTIVE: [
     { path: '/', permissions: ['dashboard.view_organization'] },
     { path: '/reports', permissions: ['reports.attendance', 'reports.leave', 'reports.view'] },
     { path: '/organization', permissions: ['employee.view'] },
-    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }
+    { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }, { path: '/help' }
   ],
-  TECHNICAL: [{ path: '/' }, { path: '/organization' }, { path: '/settings' }, { path: '/profile' }, { path: '/notifications' }]
+  TECHNICAL: [{ path: '/' }, { path: '/organization' }, { path: '/settings' }, { path: '/profile' }, { path: '/notifications' }, { path: '/help' }]
 }
 
 // Destinations promoted to the mobile bottom bar, in order. Everything else

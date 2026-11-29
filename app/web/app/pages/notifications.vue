@@ -17,7 +17,24 @@ const counts = useRetainedData(rawCounts)
 const visible = computed(() => notifications.value?.items || [])
 const unread = computed(() => counts.value?.unread_count || 0)
 const iconFor = (type: string) => type.includes('leave') ? 'i-lucide-calendar-days' : type.includes('attendance') ? 'i-lucide-calendar-check-2' : type.includes('overtime') ? 'i-lucide-timer' : 'i-lucide-bell'
-const timeAgo = (value: string) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - new Date(value).getTime()) / 3600000)), 'hour')
+const timeAgo = (value?: string | null) => {
+  if (!value) return '—'
+  const ts = new Date(value).getTime()
+  if (!Number.isFinite(ts)) return '—'
+  return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-Math.max(1, Math.round((Date.now() - ts) / 3600000)), 'hour')
+}
+async function markRead(item: HrmsNotification) {
+  if (item.is_read || markingAll.value || workingId.value !== null) return
+  workingId.value = item.notification_id
+  try {
+    await api.request(`notifications/${item.notification_id}/read`, { method: 'PATCH' })
+    await Promise.all([refresh(), refreshCounts()])
+  } catch {
+    toast.add({ title: 'Could not update notification', description: 'Please try again.', color: 'error' })
+  } finally {
+    workingId.value = null
+  }
+}
 async function openNotification(item: HrmsNotification) {
   if (markingAll.value || workingId.value !== null) return
   workingId.value = item.notification_id
@@ -133,23 +150,56 @@ async function markAll() {
         v-else-if="visible.length"
         class="divide-y divide-[var(--people-border)]"
       >
-        <button
+        <div
           v-for="item in visible"
           :key="item.notification_id"
-          type="button"
-          class="flex w-full gap-4 p-5 text-left transition-colors hover:bg-muted/5 sm:px-6"
+          class="flex items-start gap-3 p-4 transition-colors hover:bg-muted/5 sm:px-6"
           :class="!item.is_read && 'bg-[var(--people-forest)]'"
-          :disabled="markingAll || workingId !== null"
-          @click="openNotification(item)"
         >
-          <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon
-            :name="iconFor(item.notification_type)"
-            class="size-5"
-          /></span><span class="min-w-0 flex-1"><span class="flex items-start justify-between gap-3"><span class="font-semibold">{{ item.title }}</span><span class="shrink-0 text-xs text-muted">{{ timeAgo(item.created_at) }}</span></span><span class="mt-1 block text-sm leading-6 text-muted">{{ item.message }}</span></span><span
-            v-if="!item.is_read"
-            class="mt-2 size-2 shrink-0 rounded-full bg-primary"
-          />
-        </button>
+          <button
+            type="button"
+            class="flex min-w-0 flex-1 gap-4 text-left"
+            :disabled="markingAll || workingId !== null"
+            @click="openNotification(item)"
+          >
+            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon
+              :name="iconFor(item.notification_type)"
+              class="size-5"
+            /></span>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-start justify-between gap-3">
+                <span class="font-semibold">{{ item.title }}</span>
+                <span class="shrink-0 text-xs text-muted">{{ timeAgo(item.created_at) }}</span>
+              </span>
+              <span class="mt-1 block text-sm leading-6 text-muted">{{ item.message }}</span>
+            </span>
+          </button>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <UTooltip
+              v-if="!item.is_read"
+              text="Unread"
+            >
+              <span class="size-2 rounded-full bg-primary" />
+            </UTooltip>
+            <UDropdownMenu
+              :items="[[
+                ...(!item.is_read ? [{ label: 'Mark as read', icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
+                ...(item.link ? [{ label: 'Open related page', icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
+              ]]"
+              :content="{ align: 'end' }"
+            >
+              <UTooltip text="More options">
+                <UButton
+                  icon="i-lucide-ellipsis-vertical"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  aria-label="More options"
+                />
+              </UTooltip>
+            </UDropdownMenu>
+          </div>
+        </div>
       </div>
     </section>
     <ListPagination

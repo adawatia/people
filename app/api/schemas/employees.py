@@ -1,9 +1,10 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from core.pagination import PaginatedResponse
+from utils.image_validation import validate_image_source
 
 # Elevated business roles (``Employee.role`` remains the compatibility mirror of
 # this value; "EMPLOYEE" means "no elevation").
@@ -35,6 +36,7 @@ class EmployeeBase(BaseModel):
     last_name: str | None = None
     official_email: str | None = None
     personal_email: str | None = None
+    photo_url: str | None = None
     phone_number: str | None = None
     date_of_birth: date | None = None
     gender: str | None = None
@@ -67,6 +69,11 @@ class EmployeeBase(BaseModel):
     status: str = "ACTIVE"
     biometric_id: str | None = None
     overtime_eligible: bool = True
+
+    @field_validator("photo_url")
+    @classmethod
+    def validate_photo(cls, value: str | None) -> str | None:
+        return validate_image_source(value, field_name="photo_url")
 
 
 class EmployeeCreate(EmployeeBase):
@@ -143,6 +150,7 @@ class EmployeeUpdate(BaseModel):
     last_name: str | None = None
     official_email: str | None = None
     personal_email: str | None = None
+    photo_url: str | None = None
     phone_number: str | None = None
     date_of_birth: date | None = None
     gender: str | None = None
@@ -177,6 +185,12 @@ class EmployeeUpdate(BaseModel):
     monthly_salary: float | None = None
     exit_date: date | None = None
     exit_reason: str | None = None
+
+    @field_validator("photo_url")
+    @classmethod
+    def validate_photo(cls, value: str | None) -> str | None:
+        return validate_image_source(value, field_name="photo_url")
+
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
@@ -279,6 +293,7 @@ class EmployeeDirectoryRead(BaseModel):
     first_name: str
     last_name: str | None = None
     official_email: str | None = None
+    photo_url: str | None = None
     designation: str | None = None
     designation_id: int | None = None
     date_of_joining: date | None = None

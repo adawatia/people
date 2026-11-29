@@ -1,8 +1,11 @@
+import type { ApprovalInstanceSummary } from './approval-flow'
+
 export interface OvertimeRecord {
   id: number
   employee_id: number
   employee_name?: string | null
   employee_code?: string | null
+  employee_photo_url?: string | null
   attendance_date?: string | null
   attendance_record_id: number
   calculated_minutes: number
@@ -13,6 +16,7 @@ export interface OvertimeRecord {
   rejection_reason?: string | null
   overtime_start?: string | null
   overtime_end?: string | null
+  approval_summary?: ApprovalInstanceSummary | null
 }
 
 export interface OvertimePage {

@@ -18,10 +18,15 @@ const canReviewApprovals = computed(() => ['leave.approve', 'work_arrangement.ap
 const teamLabel = computed(() => scopeType.value === 'ORGANIZATION' ? 'Organization members' : scopeType.value === 'UNIT' ? 'Unit members' : scopeType.value === 'DEPARTMENT' ? 'Department members' : 'Employees')
 const dashboardTitle = computed(() => isTechnicalAdmin.value ? 'Technical administration' : workspace.current.value === 'EXECUTIVE' ? 'Organization performance at a glance.' : workspace.current.value === 'HR' ? 'People operations at a glance.' : workspace.current.value === 'TEAM' ? 'Your team at a glance.' : 'Here’s your workday at a glance.')
 const dashboardSubtitle = computed(() => isTechnicalAdmin.value ? 'System access, ERP structure and technical account settings.' : workspace.current.value === 'EXECUTIVE' ? 'Monitor company-wide attendance, workforce exceptions, leave and overtime.' : workspace.current.value === 'HR' ? `Manage people operations across your ${scopeType.value === 'ORGANIZATION' ? 'organization' : 'unit'} scope.` : workspace.current.value === 'TEAM' ? 'Review your department attendance, leave and approval workload.' : 'Review your attendance, leave balance and work schedule.')
+const nowIso = useState('dashboard-now-iso', () => new Date().toISOString())
+onMounted(() => {
+  nowIso.value = new Date().toISOString()
+})
 const greeting = computed(() => {
-  const hour = new Date().getHours()
+  const hour = new Date(nowIso.value).getHours()
   return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 })
+const formattedToday = computed(() => new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(nowIso.value)))
 const { data: response, pending, error, refresh } = useLazyAsyncData('dashboard-metrics', () => api.request<DashboardMetrics>('dashboard/metrics'), { immediate: !isTechnicalAdmin.value && !isExecutiveWorkspace.value })
 watch(() => workspace.current.value, () => {
   if (!isTechnicalAdmin.value && !isExecutiveWorkspace.value) void refresh()
@@ -58,13 +63,18 @@ const stats = computed(() => hasTeamScope.value
       { label: 'Overtime', value: `${data.value?.employeeMetrics.overtimeHours ?? 0}h`, icon: 'i-lucide-timer' }
     ])
 
-const formatShiftTime = (value?: string) => value
-  ? new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(value))
-  : '—'
+const formatShiftTime = (value?: string) => {
+  if (!value) return '—'
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).format(parsed)
+}
 
 const formatShiftDate = (shift?: EmployeeDashboardShift | null) => {
   if (!shift) return 'No upcoming assignment'
-  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${shift.shiftDate}T00:00:00`))
+  const parsed = new Date(shift.shiftDate.includes('T') ? shift.shiftDate : `${shift.shiftDate}T00:00:00`)
+  if (Number.isNaN(parsed.getTime())) return '—'
+  return new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }).format(parsed)
 }
 
 const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
@@ -81,7 +91,7 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
       </div>
       <div class="dashboard-meta">
         <span>{{ greeting }}, {{ auth.user.value?.first_name || auth.user.value?.username }}</span>
-        <time>{{ new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()) }}</time>
+        <time>{{ formattedToday }}</time>
       </div>
     </header>
 

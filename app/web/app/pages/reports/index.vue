@@ -1,43 +1,94 @@
 <script setup lang="ts">
-const chartTheme = useChartTheme()
-/* eslint-disable better-tailwindcss/no-unknown-classes, @stylistic/max-statements-per-line */
-import type { AttendanceMatrix, LeaveSummary } from '#shared/types/report'
+import type { AttendanceMatrix, AttendanceReportRow, LeaveSummary } from '#shared/types/report'
 
-useSeoMeta({ title: 'Reports' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('reports.title') })
+
+const chartTheme = useChartTheme()
 const api = useHrmsApi()
 const list = useListState({ sort_order: 'asc' })
 const auth = useAuth()
 const workspace = useWorkspace()
-const tab = ref<'attendance' | 'leave'>(auth.hasPermission('reports.attendance') ? 'attendance' : 'leave')
-const month = list.field('month', new Date().toISOString().slice(0, 7))
+
+const canAttendanceReport = computed(() => auth.hasPermission('reports.attendance'))
+const canLeaveReport = computed(() => auth.hasPermission('reports.leave'))
+const tab = ref<'attendance' | 'leave'>(canAttendanceReport.value ? 'attendance' : 'leave')
+const defaultMonth = localDateKey().slice(0, 7)
+const defaultYear = String(new Date().getFullYear())
+const month = list.field('month', defaultMonth)
 const year = computed({
-  get: () => Number(list.field('year', String(new Date().getFullYear())).value),
-  set: value => { void list.update({ year: value }) }
+  get: () => Number(list.field('year', defaultYear).value) || new Date().getFullYear(),
+  set: (value) => {
+    const parsed = Number(value)
+    if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) {
+      void list.update({ year: parsed })
+    }
+  }
 })
-const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}`)
+
+const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}:${tab.value}`)
 const { data: rawData, pending, error, refresh } = useLazyAsyncData(dataKey, async (_app, { signal }) => {
   if (tab.value === 'attendance') {
-    const [yearValue, monthValue] = month.value.split('-').map(Number)
+    if (!canAttendanceReport.value) return { attendance: null, leave: null }
+    const validMonth = /^\d{4}-\d{2}$/.test(month.value) ? month.value : defaultMonth
+    const [yearValue, monthValue] = validMonth.split('-').map(Number)
     return {
       attendance: await api.request<AttendanceMatrix>('reports/attendance-matrix', {
-        signal, query: { ...list.query.value, year: yearValue, month: monthValue }
+        signal,
+        query: { ...list.query.value, year: yearValue, month: monthValue }
       }),
       leave: null
     }
   }
+  if (!canLeaveReport.value) return { attendance: null, leave: null }
   return {
     attendance: null,
     leave: await api.request<LeaveSummary>('reports/leave-summary', {
-      signal, query: { ...list.query.value, year: year.value }
+      signal,
+      query: { ...list.query.value, year: year.value }
     })
   }
 }, { watch: [tab, month, year, list.query] })
+
 const data = useRetainedData(rawData)
-watch([tab, month, year], () => {
-  list.page.value = 1
-})
+
 const days = computed(() => Array.from({ length: data.value?.attendance?.total_days_in_month || 0 }, (_, index) => index + 1))
-const statusClass = (value?: string) => ({ P: 'bg-[var(--people-mint)] text-[var(--people-mint-ink)]', A: 'bg-[var(--people-rose)] text-[var(--people-rose-ink)]', L: 'bg-[var(--people-lavender)] text-[var(--people-lavender-ink)]', HD: 'bg-[var(--people-yellow)] text-[var(--people-yellow-ink)]', WFH: 'bg-[var(--people-blue)] text-[var(--people-blue-ink)]', WO: 'bg-[var(--people-canvas)] text-muted', H: 'bg-[var(--people-peach)] text-[var(--people-peach-ink)]' }[value || ''] || 'text-muted')
+
+const STATUS_LEGEND = ['P', 'A', 'L', 'HD', 'WFH', 'WO', 'H'] as const
+
+const statusClass = (value?: string) => ({
+  P: 'bg-[var(--people-mint)] text-[var(--people-mint-ink)]',
+  A: 'bg-[var(--people-rose)] text-[var(--people-rose-ink)]',
+  L: 'bg-[var(--people-lavender)] text-[var(--people-lavender-ink)]',
+  HD: 'bg-[var(--people-yellow)] text-[var(--people-yellow-ink)]',
+  WFH: 'bg-[var(--people-blue)] text-[var(--people-blue-ink)]',
+  WO: 'bg-[var(--people-canvas)] text-muted border border-[var(--people-border)]',
+  H: 'bg-[var(--people-peach)] text-[var(--people-peach-ink)]'
+}[value || ''] || 'text-muted')
+
+function statusLabel(code?: string) {
+  if (!code) return t('reports.statuses.NONE')
+  return ['P', 'A', 'L', 'HD', 'WFH', 'WO', 'H'].includes(code)
+    ? t(`reports.statuses.${code}`)
+    : code
+}
+
+function employeeTooltip(row: AttendanceReportRow) {
+  const dept = row.department_name || '—'
+  return `${row.employee_name} (${row.employee_code}) · ${dept}`
+}
+
+function dayTooltip(day: number, code?: string) {
+  return t('reports.dayTooltip', { day, status: statusLabel(code) })
+}
+
+function summaryTooltip(row: AttendanceReportRow) {
+  return t('reports.summaryExtra', {
+    late: row.total_late_minutes,
+    ot: row.total_overtime_minutes
+  })
+}
+
 const leaveChartOption = computed<ECOption>(() => {
   const totals = new Map<string, { allocated: number, used: number, pending: number }>()
   for (const row of data.value?.leave?.breakdown || []) {
@@ -56,11 +107,26 @@ const leaveChartOption = computed<ECOption>(() => {
     legend: { bottom: 0 },
     grid: { top: 28, right: 20, bottom: 48, left: 42 },
     xAxis: { type: 'category', data: types, axisLabel: { interval: 0, rotate: types.length > 4 ? 25 : 0 } },
-    yAxis: { type: 'value', name: 'Days' },
+    yAxis: { type: 'value', name: t('reports.daysUnit') },
     series: [
-      { name: 'Allocated', type: 'bar', data: types.map(type => totals.get(type)?.allocated || 0), itemStyle: { color: chartTheme.value ? '#c9b2ff' : '#5637a5' } },
-      { name: 'Used', type: 'bar', data: types.map(type => totals.get(type)?.used || 0), itemStyle: { color: chartTheme.value ? '#94d8b4' : '#226747' } },
-      { name: 'Pending', type: 'bar', data: types.map(type => totals.get(type)?.pending || 0), itemStyle: { color: chartTheme.value ? '#efd184' : '#805900' } }
+      {
+        name: t('reports.columns.allocated'),
+        type: 'bar',
+        data: types.map(type => totals.get(type)?.allocated || 0),
+        itemStyle: { color: chartTheme.value ? '#c9b2ff' : '#5637a5' }
+      },
+      {
+        name: t('reports.columns.used'),
+        type: 'bar',
+        data: types.map(type => totals.get(type)?.used || 0),
+        itemStyle: { color: chartTheme.value ? '#94d8b4' : '#226747' }
+      },
+      {
+        name: t('reports.columns.pending'),
+        type: 'bar',
+        data: types.map(type => totals.get(type)?.pending || 0),
+        itemStyle: { color: chartTheme.value ? '#efd184' : '#805900' }
+      }
     ]
   }
 })
@@ -68,212 +134,216 @@ const leaveChartOption = computed<ECOption>(() => {
 
 <template>
   <div class="people-page">
-    <DataFeedback :pending="pending" :error="error" :has-data="Boolean(tab === 'attendance' ? data?.attendance : data?.leave)" />
+    <DataFeedback
+      :pending="pending"
+      :error="error"
+      :has-data="Boolean(tab === 'attendance' ? data?.attendance : data?.leave)"
+    />
+
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="mt-1 text-2xl font-semibold sm:text-3xl">
-          Reports
-        </h1><p class="mt-2 text-sm text-muted">
-          Inspect monthly attendance and annual leave balances.
+          {{ t('reports.title') }}
+        </h1>
+        <p class="mt-1.5 text-sm text-muted">
+          {{ t('reports.subtitle') }}
         </p>
-      </div><UFormField :label="tab === 'attendance' ? 'Month' : 'Year'">
-      <UInput
-        v-if="tab === 'attendance'"
-        v-model="month"
-        type="month"
-        icon="i-lucide-calendar-range"
-      /><UInput
-        v-else
-        v-model.number="year"
-        type="number"
-        :min="2020"
-        :max="2100"
-        icon="i-lucide-calendar"
-      />
+      </div>
+      <UFormField :label="tab === 'attendance' ? t('reports.fields.month') : t('reports.fields.year')">
+        <UInput
+          v-if="tab === 'attendance'"
+          v-model="month"
+          type="month"
+          icon="i-lucide-calendar-range"
+        />
+        <UInput
+          v-else
+          v-model.number="year"
+          type="number"
+          :min="2020"
+          :max="2100"
+          icon="i-lucide-calendar"
+        />
       </UFormField>
-    </div><div data-page-tabs class="mt-7 flex gap-2 border-b border-[var(--people-border)]">
+    </div>
+
+    <div
+      data-page-tabs
+      class="mt-6 flex gap-2 border-b border-[var(--people-border)]"
+    >
       <button
         v-if="auth.hasPermission('reports.attendance')"
-        class="min-h-11 border-b-2 px-3 text-sm font-semibold"
+        type="button"
+        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
         :class="tab === 'attendance' ? 'border-primary text-primary' : 'border-transparent text-muted'"
         :aria-pressed="tab === 'attendance'"
         @click="tab = 'attendance'"
       >
-        Attendance matrix
-      </button><button
+        {{ t('reports.tabs.attendance') }}
+      </button>
+      <button
         v-if="auth.hasPermission('reports.leave')"
-        class="min-h-11 border-b-2 px-3 text-sm font-semibold"
+        type="button"
+        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
         :class="tab === 'leave' ? 'border-primary text-primary' : 'border-transparent text-muted'"
         :aria-pressed="tab === 'leave'"
         @click="tab = 'leave'"
       >
-        Leave summary
+        {{ t('reports.tabs.leave') }}
       </button>
     </div>
+
     <ListControls
       v-model:search="list.search.value"
       v-model:sort-by="list.sortBy.value"
       v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
-      :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }]"
-      search-placeholder="Search employee name or code"
+      :sorts="[
+        { label: t('reports.sorts.employeeCode'), value: 'employee_code' },
+        { label: t('reports.sorts.name'), value: 'name' }
+      ]"
+      :search-placeholder="t('reports.searchPlaceholder')"
       @clear="list.clear"
     />
+
     <UAlert
       v-if="error"
       class="mt-5"
       color="error"
       variant="soft"
-      title="Report is unavailable"
-      :actions="[{ label: 'Try again', onClick: () => refresh() }]"
-    /><div
+      :title="t('reports.unavailableTitle')"
+      :actions="[{ label: t('reports.tryAgain'), onClick: () => refresh() }]"
+    />
+
+    <div
       v-if="pending && !(tab === 'attendance' ? data?.attendance : data?.leave)"
       class="people-card mt-5 p-5"
     >
       <USkeleton class="h-96" />
-    </div><section
+    </div>
+
+    <ReportsAttendanceMatrix
       v-else-if="tab === 'attendance' && data?.attendance"
-      class="people-card mt-5 overflow-hidden"
-    >
-      <div class="overflow-x-auto" role="region" aria-label="Attendance comparison table, scroll horizontally for all days" tabindex="0">
-        <table class="min-w-max text-center text-xs">
-          <thead class="sticky top-0 bg-[var(--people-surface)]">
-            <tr>
-              <th class="sticky left-0 z-10 min-w-56 bg-[var(--people-surface)] px-5 py-3 text-left">
-                Employee
-              </th><th
-                v-for="day in days"
-                :key="day"
-                class="w-9 px-1 py-3"
-              >
-                {{ day }}
-              </th><th class="px-3">
-                P
-              </th><th class="px-3">
-                A
-              </th><th class="px-3">
-                Leave
-              </th>
-            </tr>
-          </thead><tbody class="divide-y divide-[var(--people-border)]">
-            <tr
-              v-for="row in data?.attendance?.items"
-              :key="row.employee_id"
-            >
-              <td class="sticky left-0 bg-[var(--people-surface)] px-5 py-3 text-left">
-                <p class="font-semibold">
-                  {{ row.employee_name }}
-                </p><p class="mt-1 text-muted">
-                  {{ row.employee_code }} · {{ row.department_name || '—' }}
-                </p>
-              </td><td
-                v-for="day in days"
-                :key="day"
-                class="p-1"
-              >
-                <span
-                  class="grid size-7 place-items-center rounded-md font-semibold"
-                  :class="statusClass(row.day_status_map[day])"
-                >{{ row.day_status_map[day] || '·' }}</span>
-              </td><td class="px-3 font-semibold">
-                {{ row.total_present }}
-              </td><td class="px-3 font-semibold">
-                {{ row.total_absent }}
-              </td><td class="px-3 font-semibold">
-                {{ row.total_leave }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section><section
+      :attendance="data.attendance"
+      :days="days"
+      :status-legend="STATUS_LEGEND"
+      :status-class="statusClass"
+      :employee-tooltip="employeeTooltip"
+      :day-tooltip="dayTooltip"
+      :summary-tooltip="summaryTooltip"
+    />
+
+    <ReportsLeaveSummary
       v-else-if="tab === 'leave' && data?.leave"
-      class="people-card mt-5 overflow-hidden"
-    >
-      <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
-        <h3 class="font-semibold">
-          Leave allocation and usage
-        </h3>
-        <p class="mt-1 text-sm text-muted">
-          Totals by leave type for {{ year }}. The detailed balances remain available below.
-        </p>
-        <ClientOnly>
-          <VChart :theme="chartTheme"
-            class="mt-4 h-72 w-full"
-            :option="leaveChartOption"
-            autoresize
-            aria-label="Leave allocation, usage, and pending requests by leave type"
-          />
-          <template #fallback>
-            <USkeleton class="mt-4 h-72 w-full" />
-          </template>
-        </ClientOnly>
-      </div>
-      <div class="hidden overflow-x-auto md:block">
-        <table class="w-full min-w-[720px] text-left text-sm">
-          <thead class="bg-muted/5 text-xs uppercase text-muted">
-            <tr>
-              <th class="px-6 py-3">
-                Employee
-              </th><th class="px-4">
-                Leave type
-              </th><th class="px-4 text-right">
-                Allocated
-              </th><th class="px-4 text-right">
-                Used
-              </th><th class="px-4 text-right">
-                Pending
-              </th><th class="px-6 text-right">
-                Available
-              </th>
-            </tr>
-          </thead><tbody class="divide-y divide-[var(--people-border)]">
-            <tr
-              v-for="row in data?.leave?.items"
-              :key="`${row.employee_id}-${row.leave_type_code}`"
-            >
-              <td class="px-6 py-4">
-                <p class="font-semibold">
-                  {{ row.employee_name }}
-                </p><p class="text-xs text-muted">
-                  {{ row.employee_code }}
-                </p>
-              </td><td class="px-4">
-                {{ row.leave_type_name }}
-              </td><td class="px-4 text-right">
-                {{ row.allocated }}
-              </td><td class="px-4 text-right">
-                {{ row.used }}
-              </td><td class="px-4 text-right">
-                {{ row.pending }}
-              </td><td class="px-6 text-right font-semibold">
-                {{ row.available }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div><div class="divide-y divide-[var(--people-border)] md:hidden">
-        <article
-          v-for="row in data?.leave?.items"
-          :key="`${row.employee_id}-${row.leave_type_code}`"
-          class="p-5"
-        >
-          <div class="flex justify-between">
-            <div>
-              <p class="font-semibold">
-                {{ row.employee_name }}
-              </p><p class="mt-1 text-xs text-muted">
-                {{ row.leave_type_name }}
-              </p>
-            </div><p class="text-2xl font-semibold">
-              {{ row.available }}
-            </p>
-          </div><div class="mt-4 grid grid-cols-3 text-xs text-muted">
-            <span>{{ row.allocated }} allocated</span><span>{{ row.used }} used</span><span>{{ row.pending }} pending</span>
-          </div>
-        </article>
-      </div>
-    </section>
-    <ListPagination v-if="tab === 'attendance' ? data?.attendance : data?.leave" v-model:page="list.page.value" v-model:page-size="list.pageSize.value" :total="(data?.attendance || data?.leave)?.total || 0" :total-pages="(data?.attendance || data?.leave)?.total_pages" :loading="pending" label="employees" />
+      :leave="data.leave"
+      :year="year"
+      :chart-option="leaveChartOption"
+      :chart-theme="chartTheme"
+    />
+
+    <ListPagination
+      v-if="tab === 'attendance' ? data?.attendance : data?.leave"
+      v-model:page="list.page.value"
+      v-model:page-size="list.pageSize.value"
+      :total="(data?.attendance || data?.leave)?.total || 0"
+      :total-pages="(data?.attendance || data?.leave)?.total_pages"
+      :loading="pending"
+      :label="t('reports.employeesLabel')"
+    />
   </div>
 </template>
+
+<style scoped>
+.people-matrix-scroll {
+  width: 100%;
+  max-width: 100%;
+  max-block-size: min(68dvh, 640px);
+  overflow: auto;
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+
+.people-matrix-table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.people-matrix-table :is(th, td) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.people-matrix-day {
+  width: 2.5rem;
+  min-width: 2.5rem;
+}
+
+.people-matrix-table thead th.people-matrix-day {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--people-canvas);
+}
+
+.people-sticky-left {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 15;
+  width: 13rem;
+  min-width: 13rem;
+  max-width: 13rem;
+  background: var(--people-surface);
+  box-shadow: 6px 0 12px -8px rgb(15 23 42 / 0.16);
+}
+
+.people-sticky-right {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 15;
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+  background: var(--people-surface);
+  box-shadow: -6px 0 12px -8px rgb(15 23 42 / 0.16);
+}
+
+.people-matrix-table thead th.people-sticky-left,
+.people-matrix-table thead th.people-sticky-right {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  background: var(--people-surface);
+}
+
+.people-sticky-left-inner {
+  min-width: 0;
+  max-width: 11rem;
+}
+
+.people-matrix-table tbody tr.group:hover th.people-sticky-left,
+.people-matrix-table tbody tr.group:hover td.people-sticky-right {
+  background: var(--people-canvas);
+}
+
+.people-day-pill {
+  min-width: 2rem;
+  height: 1.5rem;
+  white-space: nowrap;
+}
+
+.people-mobile-pill {
+  min-width: 1.75rem;
+  height: 1.25rem;
+  white-space: nowrap;
+}
+
+.people-leave-emp {
+  max-width: 15rem;
+}
+
+.people-leave-type {
+  max-width: 12rem;
+}
+</style>

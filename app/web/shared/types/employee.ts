@@ -5,6 +5,7 @@ export interface Employee {
   last_name?: string | null
   full_name?: string | null
   official_email?: string | null
+  photo_url?: string | null
   phone_number?: string | null
   designation_id?: number | null
   designation_name?: string | null

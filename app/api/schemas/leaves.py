@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from schemas.approval_flows import ApprovalInstanceSummary
+
 # ── Leave Periods ─────────────────────────────────────────────────────────────
 
 class LeavePeriodCreate(BaseModel):
@@ -79,6 +81,7 @@ class LeaveAllocationRead(BaseModel):
     created_at: datetime
     employee_name: str | None = None
     employee_code: str | None = None
+    employee_photo_url: str | None = None
     leave_type_name: str | None = None
     leave_period_name: str | None = None
     model_config = ConfigDict(from_attributes=True)
@@ -152,6 +155,7 @@ class LeaveApplicationRead(BaseModel):
     leave_type_code: str | None = None
     employee_name: str | None = None
     employee_code: str | None = None
+    employee_photo_url: str | None = None
     from_date: date
     to_date: date
     half_day: bool
@@ -173,4 +177,5 @@ class LeaveApplicationRead(BaseModel):
     erp_event_id: str | None = None
     erp_sync_status: str = "PENDING"
     erp_synced_at: datetime | None = None
+    approval_summary: ApprovalInstanceSummary | None = None
     model_config = ConfigDict(from_attributes=True)

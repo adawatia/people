@@ -3,7 +3,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.auth import current_business_user, require_permission
+from core.auth import current_business_user
 from core.database import get_async_session
 from core.employee_access import (
     get_current_employee,
@@ -33,6 +33,7 @@ async def list_work_arrangements(
     search: str | None = None,
     sort_by: WorkArrangementSort | None = None,
     sort_order: str = Query("desc", pattern="^(asc|desc)$"),
+    actionable_only: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     current_user: User = Depends(current_business_user),
@@ -42,6 +43,11 @@ async def list_work_arrangements(
     scope = await get_permission_scope(current_user, "work_arrangement.manage", session)
     scope.include(await get_permission_scope(current_user, "work_arrangement.approve", session))
     scope.include(await get_permission_scope(current_user, "work_arrangement.reject", session))
+    caller_emp = await get_current_employee(current_user, session)
+    assigned_ids = await service.flow_service.repo.get_pending_entity_ids_for_employee(
+        "WORK_ARRANGEMENT", caller_emp.id
+    )
+    only_ids: list[int] | None = None
     if employee_id is not None:
         employee = await service.employee_repo.get_by_id(employee_id)
         if employee is None:
@@ -58,7 +64,10 @@ async def list_work_arrangements(
             allow_self=True,
         )
     elif scope.self_only:
-        employee_id = (await get_current_employee(current_user, session)).id
+        if actionable_only:
+            only_ids = assigned_ids
+        else:
+            employee_id = caller_emp.id
 
     return await service.list_requests_page(
         page=page,
@@ -73,6 +82,9 @@ async def list_work_arrangements(
         to_date=to_date,
         unit_ids=None if scope.organization else scope.unit_ids,
         department_ids=None if scope.organization else scope.department_ids,
+        extra_ids=assigned_ids if not scope.self_only else None,
+        only_ids=only_ids,
+        caller_user_id=current_user.id,
     )
 
 
@@ -123,13 +135,21 @@ async def create_work_arrangement(
 @router.patch("/{req_id}/approve", response_model=WorkArrangementRead)
 async def approve_work_arrangement(
     req_id: int,
-    current_user: User = Depends(require_permission("work_arrangement.approve")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> WorkArrangementRead:
     service = WorkArrangementService(session)
     request = await service.get_request(req_id)
     employee = await service.employee_repo.get_by_id(request.employee_id)
-    await require_employee_access(current_user, employee, "work_arrangement.approve", session)
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "WORK_ARRANGEMENT", req_id, current_user, employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to approve the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, employee, "work_arrangement.approve", session)
     return await service.approve_request(req_id, current_user.id)
 
 
@@ -137,13 +157,21 @@ async def approve_work_arrangement(
 async def reject_work_arrangement(
     req_id: int,
     action: WorkArrangementAction,
-    current_user: User = Depends(require_permission("work_arrangement.reject")),
+    current_user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> WorkArrangementRead:
     service = WorkArrangementService(session)
     request = await service.get_request(req_id)
     employee = await service.employee_repo.get_by_id(request.employee_id)
-    await require_employee_access(current_user, employee, "work_arrangement.reject", session)
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    eligible = await service.flow_service.is_user_eligible_for_pending_step(
+        "WORK_ARRANGEMENT", req_id, current_user, employee
+    )
+    if eligible is False:
+        raise HTTPException(status_code=403, detail="You are not assigned to reject the current workflow step.")
+    if eligible is None:
+        await require_employee_access(current_user, employee, "work_arrangement.reject", session)
     return await service.reject_request(req_id, current_user.id, action.rejection_reason)
 
 
@@ -156,10 +184,12 @@ async def cancel_work_arrangement(
     service = WorkArrangementService(session)
     request = await service.get_request(req_id)
     employee = await service.employee_repo.get_by_id(request.employee_id)
+    if employee is None:
+        raise HTTPException(status_code=404, detail="Employee not found")
     await require_employee_access(
         current_user,
         employee,
-        "work_arrangement.cancel",
+        "work_arrangement.manage",
         session,
         allow_self=True,
     )

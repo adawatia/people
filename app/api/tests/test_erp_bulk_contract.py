@@ -21,9 +21,9 @@ from core.erp_batch import (
     new_batch,
 )
 from db.models import AttendanceRecord, Employee, ErpSyncBatch, Holiday, HolidayList
-from routers.erp_attendance import sync_records_bulk
-from routers.erp_holidays import ErpHoliday, sync_holidays_bulk
-from routers.erp_overtime import ErpOvertimeRecord, sync_overtime_bulk
+from routers.erp.attendance import sync_records_bulk
+from routers.erp.holidays import ErpHoliday, sync_holidays_bulk
+from routers.erp.overtime import ErpOvertimeRecord, sync_overtime_bulk
 from schemas.attendance import ErpAttendanceRecordBulkCreate, ErpAttendanceRecordCreate
 
 PRINCIPAL = ErpPrincipal(client_id="contract-client", scopes=frozenset({"*"}))

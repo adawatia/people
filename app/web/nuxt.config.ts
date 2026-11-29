@@ -12,6 +12,7 @@ export default defineNuxtConfig({
     '@nuxt/ui',
     '@nuxt/icon',
     '@nuxt/image',
+    '@nuxtjs/i18n',
     'nuxt-echarts',
     '@vite-pwa/nuxt'
   ],
@@ -72,11 +73,26 @@ export default defineNuxtConfig({
     }
   },
 
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'en',
+    langDir: 'locales',
+    locales: [
+      { code: 'en', name: 'English', language: 'en-IN', file: 'en.json' },
+      { code: 'hi', name: 'हिन्दी', language: 'hi-IN', file: 'hi.json' }
+    ],
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'hrms_locale',
+      redirectOn: 'root'
+    }
+  },
+
   pwa: {
     registerType: 'prompt',
     manifest: {
-      name: 'Emploi',
-      short_name: 'Emploi',
+      name: 'HR365°',
+      short_name: 'HR365°',
       description: 'Calm clarity for everyday work.',
       theme_color: '#1d613a',
       background_color: '#f7f9f7',
@@ -118,7 +134,7 @@ export default defineNuxtConfig({
           urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/,
           handler: 'StaleWhileRevalidate',
           options: {
-            cacheName: 'emploi-media-cache',
+            cacheName: 'hr365-media-cache',
             expiration: {
               maxEntries: 60,
               maxAgeSeconds: 30 * 24 * 60 * 60

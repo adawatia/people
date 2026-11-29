@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import type { Employee, EmployeePage } from '#shared/types/employee'
+import type { EmployeePage } from '#shared/types/employee'
 
-useSeoMeta({ title: 'Employees' })
+const { t } = useI18n()
+useSeoMeta({ title: () => t('nav.employees') })
 const api = useHrmsApi()
+const toast = useToast()
+
+function copyEmployeeCode(code: string) {
+  if (import.meta.client) {
+    navigator.clipboard?.writeText(code)
+    toast.add({ title: `Copied ${code}`, color: 'success' })
+  }
+}
 const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
 const search = list.search
 const status = list.field('status')
@@ -14,8 +23,6 @@ const departmentId = computed({ get: () => Number(list.field('department_id').va
 } })
 const { data: rawData, pending, error, refresh } = useLazyAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
 const data = useRetainedData(rawData)
-
-const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_name?.[0] || ''}`.toUpperCase()
 // Employee records are provisioned and maintained in ERP; this page is read-only.
 </script>
 
@@ -119,7 +126,10 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
             :key="item.id"
             :to="`/employees/${item.id}`"
             class="flex gap-3 p-4"
-          ><UAvatar :text="initials(item)" /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
+          ><EmployeeAvatar
+            :src="item.photo_url"
+            :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
+          /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
             :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
             variant="soft"
             size="sm"
@@ -155,7 +165,10 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
                   <NuxtLink
                     :to="`/employees/${item.id}`"
                     class="flex items-center gap-3"
-                  ><UAvatar :text="initials(item)" /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || 'No email' }}</span></span></NuxtLink>
+                  ><EmployeeAvatar
+                    :src="item.photo_url"
+                    :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
+                  /><span><span class="block font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</span><span class="mt-0.5 block text-xs text-muted">{{ item.employee_code }} · {{ item.official_email || 'No email' }}</span></span></NuxtLink>
                 </td><td class="px-4 py-4">
                   {{ item.designation_name || '—' }}
                 </td><td class="px-4 py-4">
@@ -163,12 +176,26 @@ const initials = (item: Employee) => `${item.first_name[0] || ''}${item.last_nam
                 </td><td class="px-4 py-4">
                   {{ item.employment_type }}
                 </td><td class="px-6 py-4 text-right">
-                  <UBadge
-                    :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
-                    variant="soft"
-                  >
-                    {{ item.status }}
-                  </UBadge>
+                  <div class="inline-flex items-center justify-end gap-1.5">
+                    <StatusBadge :status="item.status" />
+                    <UDropdownMenu
+                      :items="[[
+                        { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.id}`) },
+                        { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
+                      ]]"
+                      :content="{ align: 'end' }"
+                    >
+                      <UTooltip :text="t('workflow.actions.moreOptions')">
+                        <UButton
+                          icon="i-lucide-ellipsis-vertical"
+                          color="neutral"
+                          variant="ghost"
+                          size="xs"
+                          :aria-label="t('workflow.actions.moreOptions')"
+                        />
+                      </UTooltip>
+                    </UDropdownMenu>
+                  </div>
                 </td>
               </tr>
             </tbody>

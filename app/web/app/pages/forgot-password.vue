@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({ layout: 'auth' })
-useSeoMeta({ title: 'Recover password · Emploi' })
+useSeoMeta({ title: 'Recover password · HR365°' })
 
 const identity = ref('')
 const code = ref('')
@@ -98,7 +98,7 @@ async function reset() {
   <div>
     <h1>{{ step === 'done' ? 'You’re ready to return.' : 'Reset your password' }}</h1>
     <p class="auth-description">
-      Use the authenticator app linked to your Emploi account. Resetting your password signs out your other sessions.
+      Use the authenticator app linked to your HR365° account. Resetting your password signs out your other sessions.
     </p>
     <ol
       class="auth-steps"

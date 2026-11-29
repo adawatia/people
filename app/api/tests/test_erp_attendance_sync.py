@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from core.database import async_session_maker
 from db.models import AttendanceRecord, AuditLog, Employee, Shift
-from routers.erp_attendance import sync_records
+from routers.erp.attendance import sync_records
 from schemas.attendance import ErpAttendanceRecordCreate
 
 DAY = date(2026, 12, 7)

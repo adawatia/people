@@ -29,7 +29,7 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
       <section
         v-if="!technical"
         class="auth-story"
-        aria-label="About Emploi"
+        aria-label="About HR365°"
       >
         <div class="auth-story-copy">
           <h2>A little more clarity. Every workday.</h2>
@@ -37,7 +37,9 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
         <AuthWorkdayArt :technical="technical" />
         <div class="auth-story-bottom">
           <span>Made for the everyday</span>
-          <span>Emploi</span>
+          <span class="hr365-wordmark text-sm">
+            <span class="hr365-wordmark-hr">HR</span><span class="hr365-wordmark-num">365</span><span class="hr365-wordmark-deg">°</span>
+          </span>
         </div>
       </section>
       <section
@@ -50,8 +52,19 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
       </section>
     </main>
     <footer class="auth-footer">
-      <span>© {{ year }} Datlabs. All rights reserved.</span>
-      <span class="auth-footer-maker">
+      <span>© {{ year }} <a
+        href="https://datlabs.in"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="underline-offset-4 hover:underline"
+      >Datlabs</a>. All rights reserved.</span>
+      <a
+        href="https://datlabs.in"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Datlabs website (datlabs.in)"
+        class="auth-footer-maker"
+      >
         <img
           src="/brand/lockup-light.svg"
           alt="Datlabs"
@@ -66,7 +79,7 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
           width="90"
           height="24"
         >
-      </span>
+      </a>
     </footer>
   </div>
 </template>

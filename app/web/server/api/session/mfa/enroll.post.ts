@@ -10,7 +10,7 @@ import { apiUrl, clientForwardHeaders, upstreamError } from '../../../utils/hrms
  * and recovery codes are shown once and never persisted client-side.
  */
 export default defineEventHandler(async (event): Promise<MfaEnrollment> => {
-  const payload = await readBody<{ mfa_token?: string }>(event)
+  const payload = (await readBody<{ mfa_token?: string }>(event)) ?? {}
   if (!payload.mfa_token) {
     throw createError({ statusCode: 400, statusMessage: 'Sign in again to start setting up an authenticator.' })
   }

@@ -21,4 +21,4 @@ Datlab People Team
 
 --------------------------------------------------
 This message was sent to {to_email}.
-&copy; Datlabs. All rights reserved.
+&copy; Datlabs (https://datlabs.in). All rights reserved.

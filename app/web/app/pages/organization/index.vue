@@ -5,6 +5,10 @@ import type { Department, Designation, Organization, Unit } from '#shared/types/
 
 type Tab = 'units' | 'departments' | 'designations'
 useSeoMeta({ title: 'Organization' })
+const { t } = useI18n()
+const auth = useAuth()
+const toast = useToast()
+const { setBranding } = useOrgBranding()
 const api = useHrmsApi()
 const list = useListState({ tab: 'units', sort_order: 'asc' })
 const activeTab = list.field('tab')
@@ -12,6 +16,59 @@ const { data: organization, pending: organizationPending, error: organizationErr
   'organization-profile',
   () => api.request<Organization>('org/organization')
 )
+watch(organization, (org) => {
+  if (org) setBranding(org)
+}, { immediate: true })
+
+const canManageBranding = computed(() => Boolean(
+  auth.user.value?.is_superuser
+  || (
+    auth.user.value?.business_role === 'HR_ADMIN'
+    && auth.user.value?.scope_type === 'ORGANIZATION'
+    && auth.hasPermission('system.configure')
+  )
+))
+
+const logoModalOpen = ref(false)
+const logoInput = ref('')
+const savingLogo = ref(false)
+const orgLogoBroken = ref(false)
+watch(() => organization.value?.logo_url, () => {
+  orgLogoBroken.value = false
+})
+
+function openLogoModal() {
+  logoInput.value = organization.value?.logo_url || ''
+  logoModalOpen.value = true
+}
+
+async function saveLogo(value: string | null) {
+  if (savingLogo.value) return
+  savingLogo.value = true
+  try {
+    const updated = await api.request<Organization>('org/organization/branding', {
+      method: 'PATCH',
+      body: { logo_url: value ? value.trim() : null }
+    })
+    setBranding(updated)
+    await refreshOrganization()
+    logoModalOpen.value = false
+    toast.add({
+      title: updated.logo_url ? t('organization.branding.saved') : t('organization.branding.removed'),
+      color: 'success',
+      icon: 'i-lucide-circle-check'
+    })
+  } catch (requestError) {
+    const candidate = requestError as { data?: { statusMessage?: string, detail?: string }, statusMessage?: string }
+    toast.add({
+      title: t('organization.branding.saveError'),
+      description: candidate.data?.statusMessage || candidate.data?.detail || candidate.statusMessage || '',
+      color: 'error'
+    })
+  } finally {
+    savingLogo.value = false
+  }
+}
 const organizationDetails = computed(() => {
   if (!organization.value) return []
   return [
@@ -40,11 +97,13 @@ const organizationDetailsAccordion = [{
   content: 'Organization details'
 }]
 function formatDateTime(value: string) {
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return '—'
   return new Intl.DateTimeFormat('en-IN', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Kolkata'
-  }).format(new Date(value))
+  }).format(parsed)
 }
 const { data: rawData, pending, error, refresh } = await useAsyncData('organization-workspace', async (_app, { signal }) => {
   const endpoint = activeTab.value === 'units' ? 'org/units' : activeTab.value === 'departments' ? 'org/departments' : 'designations/'
@@ -77,8 +136,16 @@ function departmentIsActive(department: Department) {
         class="people-card mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
       >
         <div class="flex min-w-0 items-center gap-4">
-          <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--people-lavender)] text-[var(--people-lavender-ink)] sm:size-14">
+          <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-lavender-ink)] sm:size-14">
+            <img
+              v-if="organization.logo_url && !orgLogoBroken"
+              :src="organization.logo_url"
+              :alt="organization.name"
+              class="size-full object-contain p-1.5"
+              @error="orgLogoBroken = true"
+            >
             <UIcon
+              v-else
               name="i-lucide-building-2"
               class="size-6 sm:size-7"
             />
@@ -92,13 +159,25 @@ function departmentIsActive(department: Department) {
             </p>
           </div>
         </div>
-        <div class="shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] px-4 py-3">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-            Organization code
-          </p>
-          <p class="mt-1 font-mono text-sm font-semibold text-[var(--people-text)]">
-            {{ organization.short_name || 'Not assigned' }}
-          </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <UButton
+            v-if="canManageBranding"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-image"
+            size="sm"
+            @click="openLogoModal"
+          >
+            {{ t('organization.branding.updateLogo') }}
+          </UButton>
+          <div class="shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] px-4 py-3">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
+              Organization code
+            </p>
+            <p class="mt-1 font-mono text-sm font-semibold text-[var(--people-text)]">
+              {{ organization.short_name || 'Not assigned' }}
+            </p>
+          </div>
         </div>
       </div>
       <div
@@ -160,6 +239,7 @@ function departmentIsActive(department: Department) {
       <button
         v-for="tab in [{ key: 'units', label: 'Units', icon: 'i-lucide-building-2' }, { key: 'departments', label: 'Departments', icon: 'i-lucide-network' }, { key: 'designations', label: 'Designations', icon: 'i-lucide-badge' }]"
         :key="tab.key"
+        type="button"
         class="flex min-h-11 shrink-0 items-center gap-2 border-b-2 px-3 text-sm font-semibold"
         :class="activeTab === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted'"
         :aria-pressed="activeTab === tab.key"
@@ -295,7 +375,17 @@ function departmentIsActive(department: Department) {
       v-model:page="list.page.value"
       v-model:page-size="list.pageSize.value"
       :total="data.total"
+      :total-pages="data.total_pages"
       :loading="pending"
+    />
+
+    <OrganizationBrandingModal
+      v-model:open="logoModalOpen"
+      v-model:logo-input="logoInput"
+      :organization-name="organization?.name || ''"
+      :current-logo-url="organization?.logo_url"
+      :saving="savingLogo"
+      @save="saveLogo"
     />
   </div>
 </template>

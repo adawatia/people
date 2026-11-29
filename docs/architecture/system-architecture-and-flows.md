@@ -209,7 +209,7 @@ Notes that matter operationally:
 
 `validate_runtime_secrets()` runs at import-time startup of `main.py` and raises `RuntimeError` outside development if signing/database/bootstrap secrets are defaults, scoped `ERP_API_CLIENTS` credentials are absent or weak, Redis-backed throttling is unavailable, the MFA encryption key is the development key, or Super Admin MFA is not required. The development shortcut uses an explicit environment allow-list. `settings.security_warnings()` logs weaker development posture without exposing secrets.
 
-**Schema management:** Alembic (`app/api/alembic/versions/`, 8 migrations). `create_all` is a development convenience only. Production releases must run `alembic upgrade head` first.
+**Schema management:** Alembic (`app/api/alembic/versions/`, 20 migrations). `create_all` is a development convenience only. Production releases must run `alembic upgrade head` first.
 
 ### 2.4 Data model
 
@@ -223,10 +223,10 @@ Notes that matter operationally:
 | `audit_logs` | Append-only: actor, action, entity, `filters_json`, `request_id`, `ip_address` |
 
 **Org structure (ERP-owned)**
-`organizations` (single row enforced by unique `singleton_key`), `units`, `departments`, `designations`, `department_approvers` (`approver_type`: LEAVE / SHIFT / EXPENSE / WORK_ARRANGEMENT).
+`organizations` (single row enforced by unique `singleton_key`, plus HRMS-managed `logo_url` branding column), `units`, `departments`, `designations`, `department_approvers` (`approver_type`: LEAVE / SHIFT / EXPENSE / WORK_ARRANGEMENT).
 
 **Workforce**
-`employees` — the operational core. Authorization identity lives here: `business_role` (`NULL` = plain employee | `DEPARTMENT_MANAGER` | `HR_ADMIN` | `ORGANIZATION_OWNER`), `access_scope` (`SELF` | `DEPARTMENT` | `UNIT` | `ORGANIZATION`, default `SELF`) and `access_scope_id` (unit or department id, `NULL` for `SELF`/`ORGANIZATION`). `role` is kept as the compatibility mirror the ERP writes (`"EMPLOYEE"` = no elevation). Plus `user_id` (login), `unit_id`, `department_id`, `designation_id` + cached `designation` string, `reporting_manager_id` (self-FK), `shift_id` (ERP default shift), `status` (`ACTIVE`/…), `overtime_eligible`, `monthly_salary`, exit fields.
+`employees` — the operational core. Authorization identity lives here: `business_role` (`NULL` = plain employee | `DEPARTMENT_MANAGER` | `HR_ADMIN` | `ORGANIZATION_OWNER`), `access_scope` (`SELF` | `DEPARTMENT` | `UNIT` | `ORGANIZATION`, default `SELF`) and `access_scope_id` (unit or department id, `NULL` for `SELF`/`ORGANIZATION`). `role` is kept as the compatibility mirror the ERP writes (`"EMPLOYEE"` = no elevation). Plus `user_id` (login), `photo_url` (ERP-synced HTTPS URL or Base64 PNG/JPEG/WebP data URI), `unit_id`, `department_id`, `designation_id` + cached `designation` string, `reporting_manager_id` (self-FK), `shift_id` (ERP default shift), `status` (`ACTIVE`/…), `overtime_eligible`, `monthly_salary`, exit fields.
 `employee_work_histories` — transfers/promotions history.
 
 **Scheduling**
@@ -245,6 +245,8 @@ Notes that matter operationally:
 **Overtime** — `overtime_records` (`calculated_minutes`, `approved_minutes`, status, `erp_event_id`, `source`) and `overtime_approvals` (audit of each approval action).
 
 **Work arrangements** — `work_arrangement_requests` (type `WORK_FROM_HOME` | `OUT_DUTY` | `FIELD_WORK` | `OFFICE`), status, actioner, rejection reason, plus read-only `employee_name`/`employee_code` properties.
+
+**Approval flows** — `approval_flows` (`workflow_type`, `scope_type`, `scope_id`, `version`, `is_active`), `approval_flow_assignments` (rule matrix binding a flow template to `workflow_type` + `scope_type`/`scope_id` + `requester_role` + optional `designation_id` so ERP-synced employees inherit dynamically), `approval_flow_steps` (ordered `REPORTING_MANAGER` | `SKIP_LEVEL_MANAGER` | `SPECIFIC_EMPLOYEE` | `DEPARTMENT_MANAGER` | `UNIT_HR` | `ORG_HR`), `approval_instances` (request-time flow snapshot), and `approval_step_executions` (per-step execution state and resolved approver).
 
 **Notifications** — `notifications` stores message/audience data; `notification_receipts` stores the unique `(notification_id, user_id)` read state. A shared broadcast can therefore be read by one employee without becoming read for everyone.
 
@@ -619,7 +621,7 @@ Every tag below is also an OpenAPI tag declared in `main.py`. Auth column: **E**
 | | `GET /dashboard/owner`, `/owner/exceptions` | perm(`dashboard.view_organization`) | organization-wide + audit row |
 | **employees** | `GET /employees/` | Any | organization scope = all · UNIT scope = that unit · DEPARTMENT scope = that department · SELF = own record only |
 | | `GET /employees/{id}`, `/work-history` | Any | `employee.view` + `allow_self` |
-| **designations / org / units / departments** | `GET` list + detail | Any | read-only mirrors |
+| **designations / org / units / departments** | `GET` list + detail; `PATCH /org/organization/branding` | Any (`GET`); Org HR (`system.configure`) / SA (`PATCH /branding`) | structure is read-only ERP mirror; only company `logo_url` branding is editable by Org-level HR/Super Admin |
 | **holidays** | `GET /holidays/lists`, `GET /holidays/lists/{id}` | Any | read-only |
 | **shifts** | `GET /shifts/`, `/assignments`, `/assignments/{id}`, `/employee/{id}/schedule`, `/{id}` | Any | a plain employee (no business role) is forced to self; elevated roles see the management views |
 | **attendance** | `GET /attendance/`, `/records/{id}`, `/employee/{id}/calendar`, `/employee/{id}/summary`, `/checkins`, `/corrections` | Any | read-permission scope + `allow_self` |
@@ -636,6 +638,8 @@ Every tag below is also an OpenAPI tag declared in `main.py`. Auth column: **E**
 |  | `PATCH /{id}/approve\|reject` | perm(`work_arrangement.approve`/`reject`) | scope + no self-approval |
 | **overtime** | `GET /overtime/`, `/{id}`, `/employee/{id}/summary` | Any | business-role scope, self fallback |
 | | `PATCH /{id}/approve`, `PATCH /{id}/reject` | perm(`overtime.approve`) | employee scope + no self-action; approval cannot exceed calculated minutes |
+| **approval-flows** | `GET /approval-flows/`, `POST /`, `PUT /{id}`, `DELETE /{id}`, `GET /assignments`, `POST /assignments`, `DELETE /assignments/{id}`, `POST /preview` | perm(`workflow.manage`) | unit HR scoped to unit/departments; org HR manages all + org defaults; supports reusable templates and bulk multi-scope role matrix assignments |
+| | `GET /approval-flows/my-pending-counts`, `GET /instances/{entity_type}/{entity_id}` | Any | active/past step approvers, requester, or workflow managers |
 | **reports** | `GET /reports/attendance-matrix`, `/leave-summary` | perm(`reports.attendance`/`reports.leave`) | scope-forced filters inside the route (org scope may choose unit/department) |
 | **notifications** | `GET /notifications`, `/unread-count`, `PATCH /{id}/read`, `POST /mark-all-read` | workforce account | user + role broadcasts with per-user receipts |
 | **health** | `GET /health` (10/min), `GET /db-health`, `GET /` | public | DB probe + uptime |
@@ -812,12 +816,14 @@ The workspace middleware keeps hidden routes out of the current workspace and re
 | `pages/approvals/index.vue` | Leave, work-arrangement, and overtime queues | queues and controls gated by matching permissions; rejection requires a reason; overtime approval defaults to calculated minutes | attendance corrections are ERP-confirmed, not approved here; overtime rows currently show employee IDs |
 | `pages/shifts/index.vue` | `shifts/`, `shifts/assignments`, `org/units`, `employees/` | read-only shift definitions and assignments synchronized from ERP | writes intentionally not offered; ERP owns the source data |
 | `pages/holidays/index.vue` | `holidays/lists`, `org/units` | read-only calendar viewer: unit filter, calendar rail/picker, compact summary and month-grouped holiday records | `canManage` hard-coded `false` (correct, ERP-owned) |
-| `pages/organization/index.vue` | `org/organization`, `org/units`, `org/departments`, `designations/` | read-only tabs for organization structure synchronized from ERP | writes intentionally not offered |
+| `pages/organization/index.vue` | `org/organization`, `org/organization/branding`, `org/units`, `org/departments`, `designations/` | read-only tabs for ERP-synchronized organization structure, plus Company Logo upload/URL management (`logo_url`) for Org HR Admin & Super Admin | structure writes remain ERP-owned; logo updates sidebar branding live |
 | `pages/overtime/index.vue` | My: `overtime/`, `overtime/employee/{id}/summary`; Team/HR: `overtime/` | My monthly summary and records; Team/HR scoped records | management collection has no employee name or date filters yet |
 | `pages/reports/index.vue` | `reports/attendance-matrix`, `reports/leave-summary` | month picker, attendance matrix, leave summary; tabs gated by permission | — |
 | `pages/notifications.vue` | `notifications`, `notifications/{id}/read`, `notifications/mark-all-read` | list, read, mark-all | — |
 | `pages/profile.vue` | `users/me` (via composable) | read-only identity, role/scope and ERP-synced employment details; link to personal security | — |
-| `pages/settings.vue` | `auth/change-password`, `auth/super-admin/username`, `auth/mfa/*`, `auth/sessions`, `users/admin/accounts/*` | password, per-account MFA toggle (required on each fresh login when enabled), recovery codes and device sessions; paginated workforce-account support for Super Admin | Workforce support can issue a generated temporary password, suspend/reactivate login, reset MFA or revoke sessions; every action requires password step-up and leaves ERP-owned employee/role data unchanged |
+| `pages/settings.vue` | `auth/change-password`, `auth/super-admin/username`, `auth/mfa/*`, `auth/sessions`, `users/admin/accounts/*` | password, per-account MFA toggle (required on each fresh login when enabled), recovery codes and device sessions; paginated workforce-account support for Super Admin, plus language preference | Workforce support can issue a generated temporary password, suspend/reactivate login, reset MFA or revoke sessions; every action requires password step-up and leaves ERP-owned employee/role data unchanged |
+| `pages/workflows/index.vue` | `approval-flows/*`, `org/units`, `org/departments`, `employees/` | two-tab Approval Studio (Approval Rules matrix with bulk multi-department + role assignment modal, plus interactive drag-and-drop Flow Builder & Live Simulator) for Leave, Leave Cancellation, Work Arrangements, and Overtime | gated on `workflow.manage` |
+| `pages/help.vue` | — | searchable FAQs, workflow quick-start guides, keyboard shortcuts, and support guidance | — |
 
 ### 3.6 Design system & responsive rules
 
@@ -1075,7 +1081,7 @@ These are verified against the current code and are the highest-value item in th
 ### 8.2 Functional gaps (backend behaviour)
 
 * **No notification is created for any workflow** — `create_notification` is only used by tests. Applying/approving/rejecting leave or WFH notifies nobody in-app; approvers rely on dashboard/queue polling.
-* **`department_approvers` is decorative** — the table exists but no leave/WFH/shift/expense routing consults it; approvals are driven purely by role + unit/department scope.
+* **`department_approvers` consulting scope** — `ApprovalFlowService` now resolves `DEPARTMENT_MANAGER` steps from `department_approvers` first (for `LEAVE`, `LEAVE_CANCELLATION`, and `WORK_ARRANGEMENT`) before falling back to `DEPARTMENT_MANAGER`-role employees; overtime and shift/expense workflows still rely on business role + unit/department scope when no department-approver entry applies.
 * **Attendance processing is manual** — no scheduler calls `process_attendance_batch`; someone (or a cron outside this repo) must POST `/attendance/process`.
 * Overtime approval records are now reviewable in HRMS; source calculation and record synchronization remain ERP-owned.
 * **`leave.manage` grants allocation/type/period writes but allocation has no HTTP endpoint for org-wide bulk runs** — it is service-level only (`LeaveService.allocate_leaves`), exercised by tests.
@@ -1129,7 +1135,7 @@ These are verified against the current code and are the highest-value item in th
 `designation.view`, `designation.create`, `designation.update`, `designation.delete`,
 `reports.view`, `reports.attendance`, `reports.leave`, `reports.overtime`, `reports.salary_cost`,
 `salary_cost.view_unit`, `salary_cost.view_department`,
-`system.configure`, `audit.view`, `dashboard.view_organization`
+`system.configure`, `workflow.manage`, `audit.view`, `dashboard.view_organization`
 
 **Checked in the API but granted to no role:** none — `tests/test_permission_grants.py` asserts both directions (no enforced code is ungranted; no role bundle repeats a base code).
 
@@ -1142,16 +1148,17 @@ These are verified against the current code and are the highest-value item in th
 
 *Enforced today (24):* `employee.view`, `employee.create`, `attendance.view` / `view_unit` / `view_department` / `process` / `correct`, `leave.apply` / `approve` / `reject` / `cancel` / `manage`, `work_arrangement.approve` / `reject` / `cancel` / `manage`, `overtime.view` / `view_department` / `approve`, `reports.attendance` / `reports.leave`, `dashboard.view_organization`, `system.configure` (dashboard widget gating), `user.update` (HR password reset).
 
-### B. Database tables (28)
+### B. Database tables (33)
 
-`users`, `auth_sessions`, `audit_logs`, `notifications`,
+`users`, `auth_sessions`, `audit_logs`, `notifications`, `notification_receipts`,
 `organizations`, `units`, `departments`, `designations`, `department_approvers`,
 `employees`, `employee_work_histories`,
 `shifts`, `shift_assignments`, `holiday_lists`, `holidays`,
 `leave_periods`, `leave_types`, `leave_allocations`, `leave_ledger_entries`, `leave_balances`, `leave_applications`,
 `work_arrangement_requests`,
 `attendance_records`, `attendance_punches`, `attendance_discrepancies`, `attendance_correction_requests`,
-`overtime_records`, `overtime_approvals`
+`overtime_records`, `overtime_approvals`,
+`approval_flows`, `approval_flow_assignments`, `approval_flow_steps`, `approval_instances`, `approval_step_executions`
 
 ### C. Environment variables (backend)
 

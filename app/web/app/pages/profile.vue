@@ -63,8 +63,9 @@ const details = computed(() => [
     />
     <section class="people-card mt-7 overflow-hidden">
       <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
-        <UAvatar
-          :text="auth.initials.value"
+        <EmployeeAvatar
+          :src="(typeof employee?.photo_url === 'string' ? employee.photo_url : null) || auth.user.value?.photo_url"
+          :name="auth.displayName.value"
           size="3xl"
           class="shrink-0 ring-4 ring-[var(--people-forest)]"
         />
@@ -122,7 +123,7 @@ const details = computed(() => [
           Personal and employment details
         </h2>
         <p class="mt-1 text-sm text-muted">
-          Read-only details supplied by your Emploi and ERP records.
+          Read-only details supplied by your HR365° and ERP records.
         </p>
       </div>
       <div
