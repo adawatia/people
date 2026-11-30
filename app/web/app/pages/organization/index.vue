@@ -2,6 +2,7 @@
 import type { PaginatedResponse } from '#shared/types/pagination'
 
 import type { Department, Designation, Organization, Unit } from '#shared/types/organization'
+import type { OrganizationDetailsPayload } from '~/components/organization/DetailsModal.vue'
 
 type Tab = 'units' | 'departments' | 'designations'
 useSeoMeta({ title: 'Organization' })
@@ -28,6 +29,38 @@ const canManageBranding = computed(() => Boolean(
     && auth.hasPermission('system.configure')
   )
 ))
+const canEditDetails = computed(() => Boolean(auth.user.value?.is_superuser))
+
+const detailsModalOpen = ref(false)
+const savingDetails = ref(false)
+
+async function saveDetails(payload: OrganizationDetailsPayload) {
+  if (savingDetails.value) return
+  savingDetails.value = true
+  try {
+    const updated = await api.request<Organization>('org/organization', {
+      method: 'PATCH',
+      body: payload
+    })
+    setBranding(updated)
+    await refreshOrganization()
+    detailsModalOpen.value = false
+    toast.add({
+      title: 'Organization details updated',
+      color: 'success',
+      icon: 'i-lucide-circle-check'
+    })
+  } catch (requestError) {
+    const candidate = requestError as { data?: { statusMessage?: string, detail?: string }, statusMessage?: string }
+    toast.add({
+      title: 'Could not update organization details',
+      description: candidate.data?.statusMessage || candidate.data?.detail || candidate.statusMessage || '',
+      color: 'error'
+    })
+  } finally {
+    savingDetails.value = false
+  }
+}
 
 const logoModalOpen = ref(false)
 const logoInput = ref('')
@@ -114,6 +147,16 @@ const data = useRetainedData(rawData)
 function unitName(id: number) {
   return `Unit #${id}`
 }
+function formatUnitAddress(unit: Unit) {
+  return [
+    unit.address_line1,
+    unit.address_line2,
+    unit.city,
+    unit.state,
+    unit.postal_code,
+    unit.country
+  ].filter(Boolean).join(', ')
+}
 function departmentIsActive(department: Department) {
   return department.is_active && department.unit_is_active !== false
 }
@@ -136,12 +179,17 @@ function departmentIsActive(department: Department) {
         class="people-card mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
       >
         <div class="flex min-w-0 items-center gap-4">
-          <span class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-lavender-ink)] sm:size-14">
+          <span
+            class="grid shrink-0 place-items-center overflow-hidden"
+            :class="organization.logo_url && !orgLogoBroken
+              ? 'h-12 max-w-36 rounded-lg sm:h-14'
+              : 'size-12 rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-blue-ink)] sm:size-14'"
+          >
             <img
               v-if="organization.logo_url && !orgLogoBroken"
               :src="organization.logo_url"
               :alt="organization.name"
-              class="size-full object-contain p-1.5"
+              class="h-full w-auto max-w-full rounded-lg object-contain"
               @error="orgLogoBroken = true"
             >
             <UIcon
@@ -160,6 +208,16 @@ function departmentIsActive(department: Department) {
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
+          <UButton
+            v-if="canEditDetails"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-pencil"
+            size="sm"
+            @click="detailsModalOpen = true"
+          >
+            Edit details
+          </UButton>
           <UButton
             v-if="canManageBranding"
             color="neutral"
@@ -292,11 +350,24 @@ function departmentIsActive(department: Department) {
           >
             {{ item.is_active ? 'Active' : 'Inactive' }}
           </UBadge>
-        </div><h3 class="mt-5 text-lg font-semibold">
+        </div>
+        <h3 class="mt-5 text-lg font-semibold">
           {{ item.name }}
-        </h3><p class="mt-1 text-sm text-muted">
+        </h3>
+        <p class="mt-1 text-sm text-muted">
           {{ item.code || 'No code' }}<span v-if="item.city"> · {{ item.city }}</span>
-        </p><div class="mt-5 flex items-center gap-2 text-sm text-muted">
+        </p>
+        <p
+          v-if="formatUnitAddress(item)"
+          class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"
+        >
+          <UIcon
+            name="i-lucide-map-pin"
+            class="mt-0.5 size-3.5 shrink-0"
+          />
+          <span>{{ formatUnitAddress(item) }}</span>
+        </p>
+        <div class="mt-5 flex items-center gap-2 text-sm text-muted">
           <UIcon name="i-lucide-network" />Unit
         </div>
       </article>
@@ -382,6 +453,13 @@ function departmentIsActive(department: Department) {
       :current-logo-url="organization?.logo_url"
       :saving="savingLogo"
       @save="saveLogo"
+    />
+    <OrganizationDetailsModal
+      v-if="organization"
+      v-model:open="detailsModalOpen"
+      :organization="organization"
+      :saving="savingDetails"
+      @save="saveDetails"
     />
   </div>
 </template>

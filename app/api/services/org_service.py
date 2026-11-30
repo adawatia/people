@@ -86,6 +86,32 @@ class OrgService:
         await self.session.refresh(org)
         return OrganizationRead.model_validate(org)
 
+    async def update_organization_profile(
+        self,
+        actor: User,
+        data: OrganizationUpdate,
+    ) -> OrganizationRead:
+        org = await self.repo.get_organization()
+        if not org:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Organization not found",
+            )
+        update_data = data.model_dump(exclude_unset=True)
+        for key, value in update_data.items():
+            setattr(org, key, value)
+        add_audit_event(
+            self.session,
+            actor=actor,
+            action="ORGANIZATION_PROFILE_UPDATED",
+            entity_type="organization",
+            entity_id=str(org.id),
+            filters={"updated_fields": sorted(update_data.keys())},
+        )
+        await self.session.commit()
+        await self.session.refresh(org)
+        return OrganizationRead.model_validate(org)
+
     async def upsert_organization(self, erp_id: str, data: OrganizationUpdate | OrganizationCreate) -> OrganizationRead:
         # The organization is a singleton: lock that row's identity, even when
         # requests use different ERP IDs.

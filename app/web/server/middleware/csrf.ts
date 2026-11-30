@@ -10,6 +10,7 @@ import { checkRequestOrigin, isStateChangingMethod } from '../utils/origin'
  */
 export default defineEventHandler((event) => {
   if (!isStateChangingMethod(getMethod(event))) return
+  if (event.path === '/api/v1' || event.path.startsWith('/api/v1/')) return
 
   const result = checkRequestOrigin({
     origin: getRequestHeader(event, 'origin'),
