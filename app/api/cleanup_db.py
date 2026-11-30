@@ -3,6 +3,7 @@
 The command is a read-only preview unless every destructive guard is supplied::
 
     uv run python cleanup_db.py
+    uv run python cleanup_db.py --fresh
     uv run python cleanup_db.py --execute --confirm "DELETE ALL HRMS DATA"
     uv run python cleanup_db.py --execute --confirm "DELETE ALL HRMS DATA" --reseed-bootstrap
     uv run python cleanup_db.py --execute --confirm "DELETE ALL HRMS DATA" --reseed-bootstrap --admin-username myadmin --admin-password "StrongPass123!"
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import selectors
 import sys
 from collections.abc import Sequence
 
@@ -37,6 +39,13 @@ class CleanupRefused(RuntimeError):
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Preview or remove every row from HRMS PostgreSQL tables while preserving the schema.",
+    )
+    parser.add_argument(
+        "--fresh",
+        "--reset-from-env",
+        dest="fresh",
+        action="store_true",
+        help="Development shortcut: wipe all tables including users and re-bootstrap Organization + Super Admin from .env.",
     )
     parser.add_argument("--execute", action="store_true", help="Execute TRUNCATE. Omit this flag for a preview.")
     parser.add_argument(
@@ -96,11 +105,12 @@ def database_url() -> URL:
     return url
 
 
-def application_tables(connection: Connection, schema: str) -> list[str]:
+def application_tables(connection: Connection, schema: str, *, include_users: bool = False) -> list[str]:
+    preserved = frozenset({"alembic_version"}) if include_users else PRESERVED_TABLES
     return sorted(
         table_name
         for table_name in inspect(connection).get_table_names(schema=schema)
-        if table_name not in PRESERVED_TABLES
+        if table_name not in preserved
     )
 
 
@@ -152,11 +162,22 @@ async def reseed_bootstrap(
         await auth_engine.dispose()
 
 
-def print_preview(url: URL, schema: str, tables: Sequence[str]) -> None:
+def _run_async(coro):
+    """Run an async coroutine across platforms (using SelectorEventLoop on Windows for psycopg)."""
+    if sys.platform == "win32":
+        return asyncio.run(coro, loop_factory=lambda: asyncio.SelectorEventLoop(selectors.SelectSelector()))
+    return asyncio.run(coro)
+
+
+def print_preview(url: URL, schema: str, tables: Sequence[str], *, delete_super_admin: bool = False) -> None:
     print(f"Database: {url.render_as_string(hide_password=True)}")
     print(f"Schema:   {schema}")
-    print("Preserved: alembic_version and Super Admin login accounts")
-    print("Workforce login accounts in users will be deleted.")
+    if delete_super_admin:
+        print("Preserved: alembic_version")
+        print("All login accounts in users (including Super Admin) will be deleted.")
+    else:
+        print("Preserved: alembic_version and Super Admin login accounts")
+        print("Workforce login accounts in users will be deleted.")
     if not tables:
         print("No application tables were found.")
         return
@@ -165,21 +186,39 @@ def print_preview(url: URL, schema: str, tables: Sequence[str]) -> None:
         print(f"  - {table}")
 
 
+def resolve_fresh_shortcut(args: argparse.Namespace, url: URL) -> None:
+    """Expand --fresh into a full reset-from-.env only when local development guards pass."""
+    if not args.fresh:
+        return
+    settings = get_settings()
+    if url.host not in LOCAL_HOSTS and not args.allow_remote:
+        raise CleanupRefused(
+            f"Refusing --fresh on remote host {url.host!r}; add --allow-remote only after checking DATABASE_URL."
+        )
+    if not settings.is_development and not args.allow_production:
+        raise CleanupRefused(
+            f"Refusing --fresh in ENVIRONMENT={settings.environment!r}; add --allow-production only for an intentional reset."
+        )
+    args.execute = True
+    args.confirm = CONFIRMATION
+    args.delete_super_admin = True
+    args.reseed_bootstrap = True
+
+
 def main() -> int:
     args = parse_args()
     engine: Engine | None = None
     try:
         url = database_url()
+        resolve_fresh_shortcut(args, url)
         if args.reseed_bootstrap and not args.execute:
             raise CleanupRefused("--reseed-bootstrap requires --execute.")
         if args.execute:
             validate_execution(args, url)
         engine = create_engine(url, pool_pre_ping=True)
         with engine.connect() as connection:
-            tables = application_tables(connection, args.schema)
-        if args.delete_super_admin:
-            tables = sorted([*tables, "users"])
-        print_preview(url, args.schema, tables)
+            tables = application_tables(connection, args.schema, include_users=args.delete_super_admin)
+        print_preview(url, args.schema, tables, delete_super_admin=args.delete_super_admin)
 
         if not args.execute:
             print(f'\nPreview only. To delete these rows, rerun with --execute --confirm "{CONFIRMATION}".')
@@ -204,7 +243,7 @@ def main() -> int:
                 or args.admin_first_name
                 or args.admin_last_name
             )
-            admin_user = asyncio.run(
+            admin_user = _run_async(
                 reseed_bootstrap(
                     username=args.admin_username,
                     password=args.admin_password,
