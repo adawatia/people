@@ -29,6 +29,7 @@ from core.database import get_async_session
 from core.erp_auth import ErpPrincipal, require_erp_scope
 from core.erp_batch import ErpBatchResult, apply_batch_status, record_batch
 from core.erp_nonce_store import get_global_nonce_store
+from core.erp_sync import ErpReferenceMap
 from core.settings import get_settings
 from db.models import AttendanceRecord, Employee, ErpOutboxEvent, ErpSyncBatch, LeaveBalance, LeaveType, now_ist
 from routers.erp.attendance import sync_records
@@ -247,9 +248,15 @@ async def reconcile_attendance(
         else []
     )
     all_local_rows = {row.id: row for row in [*local_rows, *extra_rows]}.values()
-    all_employee_ids = {item.employee_id for item in request.records if item.employee_id} | {
+    references = await ErpReferenceMap.create(
+        session,
+        employee={item.employee_erp_id for item in request.records if item.employee_erp_id},
+        shift={item.shift_erp_id for item in request.records if item.shift_erp_id},
+    )
+    all_employee_ids = {references.resolve_employees(item.employee_erp_id) for item in request.records if item.employee_erp_id} | {
         row.employee_id for row in all_local_rows
     }
+    all_employee_ids.discard(None)
     employee_codes = (
         dict(
             (
@@ -278,7 +285,7 @@ async def reconcile_attendance(
     discrepancies: list[ReconcileDiscrepancy] = []
     seen_ids: set[str] = set()
     for item in request.records:
-        employee_id = item.employee_id if item.employee_id in employee_codes else code_to_id.get(item.employee_code)
+        employee_id = references.resolve_employees(item.employee_erp_id) if item.employee_erp_id else code_to_id.get(item.employee_code)
         if employee_id is None:
             discrepancies.append(
                 ReconcileDiscrepancy(
@@ -319,8 +326,8 @@ async def reconcile_attendance(
             "late_minutes": item.late_minutes,
             "early_exit_minutes": item.early_exit_minutes,
         }
-        if "shift_id" in item.model_fields_set:
-            expected["shift_id"] = item.shift_id
+        if "shift_erp_id" in item.model_fields_set:
+            expected["shift_id"] = references.resolve_shifts(item.shift_erp_id)
         fields = {
             field: {"hrms": getattr(row, field), "erp": value}
             for field, value in expected.items()
@@ -393,19 +400,19 @@ async def reconcile_leave_balances(
 ) -> ErpReconciliationResult:
     batch_id = uuid.uuid4().hex
     discrepancies: list[ReconcileDiscrepancy] = []
+    references = await ErpReferenceMap.create(session, employee={item.employee_erp_id for item in request.balances})
     for item in request.balances:
-        employee = await session.get(Employee, item.employee_id) if item.employee_id else None
-        if employee is None and item.employee_code:
-            employee = await session.scalar(select(Employee).where(Employee.employee_code == item.employee_code))
+        employee_id = references.resolve_employees(item.employee_erp_id)
+        employee = await session.get(Employee, employee_id) if employee_id else None
         leave_type = await session.scalar(
-            select(LeaveType).where(func.upper(LeaveType.code) == item.leave_code.strip().upper())
+            select(LeaveType).where(func.upper(LeaveType.code) == item.leave_type_code.strip().upper())
         )
         if employee is None or leave_type is None:
             discrepancies.append(
                 ReconcileDiscrepancy(
                     kind="unknown_employee" if employee is None else "missing_in_hrms",
-                    employee_code=item.employee_code,
-                    leave_code=item.leave_code,
+                    employee_code=None,
+                    leave_code=item.leave_type_code,
                     year=item.year,
                 )
             )

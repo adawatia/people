@@ -43,6 +43,7 @@ from core.erp_batch import (
     record_batch,
     resolve_batch_id,
 )
+from core.erp_sync import ErpReferenceMap, UnresolvedErpReferenceError
 from db.models import Employee, ErpOutboxEvent, LeaveApplication, LeaveBalance, LeaveType, now_ist
 from schemas.leaves import LeavePeriodCreate, LeavePeriodRead, LeaveTypeCreate, LeaveTypeRead, LeaveTypeUpdate
 from services.erp_outbox import LEAVE_ENTITY, pending_event_count
@@ -59,9 +60,8 @@ MAX_ACK_EVENTS = 500
 
 
 class ErpLeaveBalance(BaseModel):
-    employee_id: int | None = None
-    employee_code: str | None = None
-    leave_code: str
+    employee_erp_id: str = Field(min_length=1)
+    leave_type_code: str = Field(min_length=1)
     year: int = Field(ge=2000, le=2100)
     allocated: float = Field(default=0, ge=0)
     used: float = Field(default=0, ge=0)
@@ -71,8 +71,8 @@ class ErpLeaveBalance(BaseModel):
         "json_schema_extra": {
             "examples": [
                 {
-                    "employee_code": "EMP001",
-                    "leave_code": "CL",
+                    "employee_erp_id": "EMP-1001",
+                    "leave_type_code": "CL",
                     "year": 2026,
                     "allocated": 12,
                     "used": 2,
@@ -89,6 +89,7 @@ class ErpLeaveChange(BaseModel):
     event_type: str
     leave_id: int
     employee_code: str | None = None
+    employee_erp_id: str | None = None
     leave_code: str | None = None
     from_date: date
     to_date: date
@@ -168,7 +169,7 @@ def _payload_float(value: object) -> float:
         return 0.0
 
 
-def _to_change(event: ErpOutboxEvent) -> ErpLeaveChange:
+def _to_change(event: ErpOutboxEvent, *, employee_erp_id: str | None = None) -> ErpLeaveChange:
     """Render an outbox row without letting a bad payload stall the feed."""
     payload = event.payload or {}
     fallback_date = event.created_at.date() if event.created_at else now_ist().date()
@@ -178,6 +179,7 @@ def _to_change(event: ErpOutboxEvent) -> ErpLeaveChange:
         event_type=event.event_type,
         leave_id=int(payload.get("leave_id") or event.entity_id),
         employee_code=payload.get("employee_code"),
+        employee_erp_id=payload.get("employee_erp_id") or employee_erp_id,
         leave_code=payload.get("leave_code"),
         from_date=_payload_date(payload.get("from_date"), fallback_date),
         to_date=_payload_date(payload.get("to_date"), fallback_date),
@@ -239,6 +241,24 @@ async def get_leave_changes(
     has_more = len(rows) > limit
     page = rows[:limit]
 
+    # Events already waiting in the outbox may predate the ERP identity field
+    # in their immutable payload. Resolve those in one bounded query so a
+    # deploy does not strand in-flight events without an ERP employee key.
+    missing_identity_ids = {
+        row.entity_id for row in page if not (row.payload or {}).get("employee_erp_id")
+    }
+    employee_ids_by_application = {}
+    if missing_identity_ids:
+        employee_ids_by_application = dict(
+            (
+                await session.execute(
+                    select(LeaveApplication.id, Employee.erp_id)
+                    .join(Employee, Employee.id == LeaveApplication.employee_id)
+                    .where(LeaveApplication.id.in_(missing_identity_ids))
+                )
+            ).all()
+        )
+
     if page:
         # Delivery accounting only: this must never acknowledge an event.
         await session.execute(
@@ -253,7 +273,10 @@ async def get_leave_changes(
 
     next_cursor = str(page[-1].sequence) if page else (str(cursor_value) if cursor_value else None)
     return ErpLeaveChangesResponse(
-        items=[_to_change(row) for row in page],
+        items=[
+            _to_change(row, employee_erp_id=employee_ids_by_application.get(row.entity_id))
+            for row in page
+        ],
         has_more=has_more,
         next_cursor=next_cursor,
         pending_count=await pending_event_count(session),
@@ -378,8 +401,9 @@ async def sync_leave_balances(
 ) -> ErpBatchResult:
     """Upsert ERP-authoritative balances, one savepoint per balance."""
     result = new_batch("leaves.balances.bulk", batch_id or "internal", len(balances))
+    references = await ErpReferenceMap.create(session, employee={item.employee_erp_id for item in balances})
     for item in balances:
-        key = f"{item.employee_code or item.employee_id}:{item.leave_code}:{item.year}"
+        key = f"{item.employee_erp_id}:{item.leave_type_code}:{item.year}"
         try:
             unchanged = False
             async with session.begin_nested():
@@ -387,17 +411,14 @@ async def sync_leave_balances(
                     Decimal(str(value)) % Decimal("0.5") for value in (item.allocated, item.used, item.pending)
                 ):
                     raise HTTPException(status_code=422, detail="Leave balances must use half-day increments")
-                employee = await session.get(Employee, item.employee_id) if item.employee_id else None
-                if employee is None and item.employee_code:
-                    employee = await session.scalar(
-                        select(Employee).where(Employee.employee_code == item.employee_code)
-                    )
+                employee_id = references.resolve_employees(item.employee_erp_id)
+                employee = await session.get(Employee, employee_id) if employee_id else None
                 if employee is None:
-                    raise HTTPException(status_code=404, detail="Employee not found for this leave balance")
+                    raise UnresolvedErpReferenceError("employee", item.employee_erp_id)
                 # ERP leave codes are matched case-insensitively; the stored code
                 # keeps the organisation's own casing.
                 leave_type = await session.scalar(
-                    select(LeaveType).where(func.upper(LeaveType.code) == item.leave_code.strip().upper())
+                    select(LeaveType).where(func.upper(LeaveType.code) == item.leave_type_code.strip().upper())
                 )
                 if leave_type is None:
                     raise HTTPException(status_code=404, detail="Leave type code not found")
@@ -491,12 +512,15 @@ async def create_leave_type(data: LeaveTypeCreate, session: Annotated[AsyncSessi
 
 
 @router.patch(
-    "/types/{type_id}",
+    "/types/by-code/{leave_type_code}",
     response_model=LeaveTypeRead,
     dependencies=[Depends(require_erp_scope("leave-master:write"))],
-    summary="Update an ERP-owned leave type",
+    summary="Update an ERP-owned leave type by code",
 )
 async def update_leave_type(
-    type_id: int, data: LeaveTypeUpdate, session: Annotated[AsyncSession, Depends(get_async_session)]
+    leave_type_code: str, data: LeaveTypeUpdate, session: Annotated[AsyncSession, Depends(get_async_session)]
 ) -> LeaveTypeRead:
-    return await LeaveService(session).update_type(type_id, data)
+    leave_type = await session.scalar(select(LeaveType).where(LeaveType.code == leave_type_code))
+    if leave_type is None:
+        raise HTTPException(status_code=404, detail=f"Unknown leave_type_code: {leave_type_code}")
+    return await LeaveService(session).update_type(leave_type.id, data)

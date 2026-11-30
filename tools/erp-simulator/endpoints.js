@@ -111,11 +111,11 @@ function employeeFields({ upsert = false, account = false } = {}) {
     { name: "bank_ifsc_code", type: "text", section: "Statutory & bank" },
 
     { name: "designation", type: "text", section: "Assignment" },
-    { name: "designation_id", type: "lookup", lookup: "designations", section: "Assignment" },
-    { name: "unit_id", type: "lookup", lookup: "units", section: "Assignment" },
-    { name: "department_id", type: "lookup", lookup: "departments", section: "Assignment" },
-    { name: "shift_id", type: "lookup", lookup: "shifts", section: "Assignment" },
-    { name: "reporting_manager_id", type: "lookup", lookup: "employees", section: "Assignment" },
+    { name: "designation_erp_id", type: "lookup", lookup: "designations", section: "Assignment" },
+    { name: "unit_erp_id", type: "lookup", lookup: "units", section: "Assignment" },
+    { name: "department_erp_id", type: "lookup", lookup: "departments", section: "Assignment" },
+    { name: "shift_erp_id", type: "lookup", lookup: "shifts", section: "Assignment" },
+    { name: "reporting_manager_erp_id", type: "lookup", lookup: "employees", section: "Assignment" },
     { name: "monthly_salary", type: "float", section: "Assignment" },
   );
 
@@ -238,7 +238,7 @@ window.ENDPOINTS = [
       fields: [
         { name: "name", type: "text", section: "Department", help: "Required when this ERP ID is first created; leave blank for partial updates." },
         { name: "code", type: "text", section: "Department" },
-        { name: "unit_id", type: "lookup", lookup: "units", section: "Department", help: "Required when first created. This is an HRMS numeric ID selected from reference data." },
+        { name: "unit_erp_id", type: "lookup", lookup: "units", section: "Department", help: "Required when first created. This is the unit's ERP identity." },
         { name: "is_active", type: "bool", section: "Department", help: "Set false to retire; true reactivates. Omit to preserve the current state." },
       ],
     },
@@ -260,11 +260,11 @@ window.ENDPOINTS = [
         { name: "erp_id", type: "text", required: true, placeholder: "YOUR-ERP-DEPARTMENT-ID" },
         { name: "name", type: "text", section: "Department", help: "Required when this ERP ID is first created." },
         { name: "code", type: "text", section: "Department" },
-        { name: "unit_id", type: "lookup", lookup: "units", section: "Department", help: "Required when first created; sync units first." },
+        { name: "unit_erp_id", type: "lookup", lookup: "units", section: "Department", help: "Required when first created; sync units first." },
         { name: "is_active", type: "bool", section: "Department" },
       ],
     },
-    notes: "Sync units before departments; unit_id is the HRMS numeric id returned by the unit upsert.",
+    notes: "Sync units before departments; unit_erp_id is the ERP unit identity returned by the unit upsert.",
   },
 
   {
@@ -347,9 +347,9 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Deactivate employee",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/employees/{employee_id}/deactivate",
+    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/deactivate",
     scope: "employees:write",
-    pathParams: [{ name: "employee_id", lookup: "employees" }],
+    pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: {
       shape: "object",
       fields: [
@@ -363,9 +363,9 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Activate employee",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/employees/{employee_id}/activate",
+    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/activate",
     scope: "employees:write",
-    pathParams: [{ name: "employee_id", lookup: "employees" }],
+    pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: { shape: "none" },
   },
   {
@@ -373,9 +373,9 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Set temporary password",
     method: "POST",
-    path: "/api/v1/integrations/erp/employees/{employee_id}/password-reset",
+    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/password-reset",
     scope: "identity:write",
-    pathParams: [{ name: "employee_id", lookup: "employees" }],
+    pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: {
       shape: "object",
       fields: [
@@ -411,7 +411,7 @@ window.ENDPOINTS = [
         { name: "break_minutes", type: "int", section: "Shift" },
         { name: "is_cross_midnight", type: "bool", section: "Shift" },
         { name: "is_active", type: "bool", section: "Shift", help: "Set false to retire; true reactivates. Omit to preserve the current state." },
-        { name: "unit_id", type: "lookup", lookup: "units", section: "Shift" },
+        { name: "unit_erp_id", type: "lookup", lookup: "units", section: "Shift" },
       ],
     },
   },
@@ -427,8 +427,8 @@ window.ENDPOINTS = [
     body: {
       shape: "object",
       fields: [
-        { name: "employee_id", type: "lookup", lookup: "employees", required: true, section: "Assignment" },
-        { name: "shift_id", type: "lookup", lookup: "shifts", required: true, section: "Assignment" },
+        { name: "employee_erp_id", type: "lookup", lookup: "employees", required: true, section: "Assignment" },
+        { name: "shift_erp_id", type: "lookup", lookup: "shifts", required: true, section: "Assignment" },
         { name: "effective_from", type: "date", required: true, section: "Assignment" },
         { name: "effective_to", type: "date", section: "Assignment" },
       ],
@@ -445,12 +445,12 @@ window.ENDPOINTS = [
     body: {
       shape: "object",
       fields: [
-        { name: "shift_id", type: "lookup", lookup: "shifts", required: true, section: "Assignment" },
+        { name: "shift_erp_id", type: "lookup", lookup: "shifts", required: true, section: "Assignment" },
         { name: "effective_from", type: "date", required: true, section: "Assignment" },
         { name: "effective_to", type: "date", section: "Assignment" },
-        { name: "employee_ids", type: "multilookup", lookup: "employees", section: "Targets", help: "Leave empty to use department/unit." },
-        { name: "department_id", type: "lookup", lookup: "departments", section: "Targets" },
-        { name: "unit_id", type: "lookup", lookup: "units", section: "Targets" },
+        { name: "employee_erp_ids", type: "multilookup", lookup: "employees", section: "Targets", help: "Leave empty to use department/unit." },
+        { name: "department_erp_id", type: "lookup", lookup: "departments", section: "Targets" },
+        { name: "unit_erp_id", type: "lookup", lookup: "units", section: "Targets" },
       ],
     },
   },
@@ -459,9 +459,13 @@ window.ENDPOINTS = [
     group: "Shifts",
     label: "Cancel shift assignment",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/shifts/assignments/{assignment_id}/cancel",
+    path: "/api/v1/integrations/erp/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel",
     scope: "shifts:write",
-    pathParams: [{ name: "assignment_id", lookup: "shiftAssignments" }],
+    pathParams: [
+      { name: "employee_erp_id", lookup: "employees" },
+      { name: "shift_erp_id", lookup: "shifts" },
+      { name: "effective_from", placeholder: "2026-09-20" },
+    ],
     body: { shape: "none" },
   },
 
@@ -479,12 +483,12 @@ window.ENDPOINTS = [
       arrayKey: "records",
       arrayLabel: "Records",
       itemFields: [
-        { name: "employee_id", type: "lookup", lookup: "employees", label: "Employee" },
+        { name: "employee_erp_id", type: "lookup", lookup: "employees", label: "Employee" },
         { name: "employee_code", type: "lookup", lookup: "employees", valueField: "employee_code", label: "Employee code" },
         { name: "erp_record_id", type: "text", required: true, placeholder: "ERP-ATT-20260920-EMP001" },
         { name: "attendance_date", type: "date", required: true },
         { name: "status", type: "select", options: ATTENDANCE_STATUS, required: true, default: "PRESENT" },
-        { name: "shift_id", type: "lookup", lookup: "shifts" },
+        { name: "shift_erp_id", type: "lookup", lookup: "shifts" },
         { name: "punch_in", type: "time" },
         { name: "punch_out", type: "time" },
         { name: "worked_minutes", type: "int" },
@@ -493,7 +497,7 @@ window.ENDPOINTS = [
         { name: "early_exit_minutes", type: "int" },
       ],
     },
-    notes: "Use the ERP source ID for this processed daily attendance record as erp_record_id and reuse it on retries. Provide employee_id or employee_code.",
+    notes: "Use the ERP source ID for this processed daily attendance record as erp_record_id and reuse it on retries. Provide employee_erp_id or employee_code.",
   },
 
   // ── Overtime ──────────────────────────────────────────────────────────────
@@ -510,9 +514,8 @@ window.ENDPOINTS = [
       arrayLabel: "Overtime records",
       itemFields: [
         { name: "erp_event_id", type: "text", required: true, placeholder: "ERP-OT-1001" },
-        { name: "employee_id", type: "lookup", lookup: "employees", label: "Employee" },
-        { name: "employee_code", type: "lookup", lookup: "employees", valueField: "employee_code", label: "Employee code" },
-        { name: "attendance_record_id", type: "lookup", lookup: "attendanceRecords", required: true },
+        { name: "employee_erp_id", type: "lookup", lookup: "employees", label: "Employee", required: true },
+        { name: "attendance_erp_record_id", type: "lookup", lookup: "attendanceRecords", valueField: "erp_record_id", required: true },
         { name: "overtime_start", type: "datetime" },
         { name: "overtime_end", type: "datetime" },
         { name: "calculated_minutes", type: "int", required: true },
@@ -585,9 +588,8 @@ window.ENDPOINTS = [
       shape: "array",
       arrayLabel: "Leave balances",
       itemFields: [
-        { name: "employee_id", type: "lookup", lookup: "employees", label: "Employee" },
-        { name: "employee_code", type: "lookup", lookup: "employees", valueField: "employee_code", label: "Employee code" },
-        { name: "leave_code", type: "lookup", lookup: "leaveTypes", valueField: "code", required: true, label: "Leave code" },
+        { name: "employee_erp_id", type: "lookup", lookup: "employees", label: "Employee" },
+        { name: "leave_type_code", type: "lookup", lookup: "leaveTypes", valueField: "code", required: true, label: "Leave type code" },
         { name: "year", type: "int", required: true, default: new Date().getFullYear() },
         { name: "allocated", type: "float", default: 0 },
         { name: "used", type: "float", default: 0 },
@@ -641,9 +643,9 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Update leave type",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/leaves/types/{type_id}",
+    path: "/api/v1/integrations/erp/leaves/types/by-code/{leave_type_code}",
     scope: "leave-master:write",
-    pathParams: [{ name: "type_id", lookup: "leaveTypes" }],
+    pathParams: [{ name: "leave_type_code", lookup: "leaveTypes", valueField: "code" }],
     body: {
       shape: "object",
       fields: [

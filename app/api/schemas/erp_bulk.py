@@ -23,8 +23,7 @@ class ErpUnitBulkUpsert(BaseModel):
 class ErpDepartmentUpsertItem(DepartmentUpsert):
     """One department in a bulk upsert, identified by its ERP id.
 
-    ``unit_id`` refers to the local unit id, so the referenced units must have
-    been synced (via the unit upsert endpoints) before departments are sent.
+    ``unit_erp_id`` references an ERP unit identity; HRMS resolves its local key.
     """
 
     erp_id: str

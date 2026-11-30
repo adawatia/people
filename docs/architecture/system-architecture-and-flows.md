@@ -571,20 +571,20 @@ Config: `create_period`, `create_type`, `update_type`, `allocate_leaves` (writes
 |---|---|---|
 | `PUT /employees/by-erp-id/{erp_id}` | Create employee and linked login, then sync partial employee updates | First call requires code, name, phone, and strong initial password; retries preserve password; status transitions update login access and sessions. `role` selects the predefined HRMS role; `business_role` is resolved and stored by HRMS, not accepted as a second ERP input. |
 | `PUT /employees/bulk` | Upsert many employees in one call | Same rules as the single upsert, applied per item; each item runs in its own savepoint and is reported in the batch envelope (`status`, `code`, `retryable`). Retries are idempotent by `erp_id`. Max 1000 items per request. |
-| `PATCH /employees/{id}/deactivate` / `/activate` | Lifecycle with optional `exit_date`/`exit_reason` | — |
-| `POST /employees/{id}/password-reset` (in `auth_login.py`) | Set temporary password | revokes all refresh sessions; sets `must_change_password` |
+| `PATCH /employees/by-erp-id/{erp_id}/deactivate` / `/activate` | Lifecycle with optional `exit_date`/`exit_reason` | ERP employee identity; no HRMS employee ID required. |
+| `POST /employees/by-erp-id/{erp_id}/password-reset` | Set temporary password | revokes all refresh sessions; sets `must_change_password` |
 | `PUT /organization/{erp_id}` | Idempotently upsert the single ERP-owned organization record | — |
 | `PUT /units/by-erp-id/{erp_id}`, `/departments/by-erp-id/{erp_id}`, `/designations/by-erp-id/{erp_id}` | Idempotent master-data upserts | Partial updates preserve omitted fields; `is_active=false` retires a record without deleting history. A department is operational only when both it and its unit are active; new or reactivated departments cannot target an inactive unit. |
-| `PUT /units/bulk`, `/departments/bulk`, `/designations/bulk` | Idempotent master-data upserts in bulk | Same rules as the single upserts, reported through the shared batch envelope; 1000-item cap. Units must be synced before the departments that reference them. |
-| `PUT /shifts/by-erp-id/{erp_id}` | Shift definition upsert | Partial updates preserve omitted fields; an active unit-scoped shift requires an active unit. |
-| `POST /shifts/assignments`, `/assignments/bulk`, `PATCH /assignments/{id}/cancel` | Assign/rotate shifts | overlap prevention; batching added for bulk; new assignments require an active shift/unit, active employee, and active employee unit/department. |
-| `POST /attendance/records/bulk` | Ingest **processed** attendance | `erp_record_id` is the record identity: identical replay → `duplicate`, changed values → audited correction, a different id for an occupied employee/date → permanent `ATTENDANCE_RECORD_CONFLICT`. One commit per chunk of 500. |
+| `PUT /units/bulk`, `/departments/bulk`, `/designations/bulk` | Idempotent master-data upserts in bulk | Same rules as the single upserts, reported through the shared batch envelope; 1000-item cap. Departments reference `unit_erp_id`; unknown references are retryable item failures. |
+| `PUT /shifts/by-erp-id/{erp_id}` | Shift definition upsert | Partial updates preserve omitted fields; `unit_erp_id` resolves server-side; an active unit-scoped shift requires an active unit. |
+| `POST /shifts/assignments`, `/assignments/bulk`, `PATCH /assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel` | Assign/rotate shifts | Requests and responses use ERP identities; bulk result item keys use employee ERP ids. Overlap prevention and active entity checks still apply. |
+| `POST /attendance/records/bulk` | Ingest **processed** attendance | References `employee_erp_id` (or `employee_code`) and optional `shift_erp_id`. `erp_record_id` remains the record identity. One commit per chunk of 500. |
 | `POST /holidays/bulk` | Sync holidays per calendar | keyed by `erp_holiday_id`; `is_active=false` removes; two ids on one date → `HOLIDAY_DATE_CONFLICT` |
-| `POST /overtime/records/bulk` | Sync overtime **source** records | keyed by `erp_event_id`; only `PENDING` with zero approved minutes (HRMS owns approval) |
+| `POST /overtime/records/bulk` | Sync overtime **source** records | References employees by `employee_erp_id` and attendance by `attendance_erp_record_id`, keyed by `erp_event_id`; only `PENDING` with zero approved minutes (HRMS owns approval) |
 | `GET /leaves/changes?cursor&limit` | **ERP pulls** unacknowledged leave outcomes | sequence cursor from `erp_outbox_events`; `next_cursor` + `has_more`; duplicate delivery until ack; `since` accepted as a deprecated, tie-safe alias |
 | `POST /leaves/changes/ack` | ERP acknowledges processed event ids | idempotent; returns `acknowledged`, `already_acknowledged`, `unknown`, `pending_remaining`; never hides a newer event |
-| `POST /leaves/balances/bulk` | Sync leave balances (allocated/used/pending) | per-item batch envelope; unchanged replay → `duplicate`; case-insensitive leave code |
-| `POST /leaves/periods`, `/types`, `PATCH /leaves/types/{id}` | Manage ERP-owned leave master data | requires `leave-master:write` |
+| `POST /leaves/balances/bulk` | Sync leave balances (allocated/used/pending) | References `employee_erp_id` and `leave_type_code`; unchanged replay → `duplicate`; outbound changes include `employee_erp_id`. |
+| `POST /leaves/periods`, `/types`, `PATCH /leaves/types/by-code/{leave_type_code}` | Manage ERP-owned leave master data | Stable leave type code identifies the record; requires `leave-master:write`. |
 | `GET /sync/status` | Integration health | pending-event count/age, last delivery, 24h per-entity batch counts, replay-protection backend |
 | `GET /sync/pending-events` | Pending outbound events | sequence, attempts, last delivery — for operators |
 | `POST /reconciliation/attendance`, `/reconciliation/leave-balances` | Compare an ERP snapshot with the HRMS mirror | **dry run by default**; reports `missing_in_hrms`, `missing_in_erp`, `unlinked_hrms_record`, `mismatched`; `apply=true` routes through the audited sync path |
@@ -638,7 +638,7 @@ Every tag below is also an OpenAPI tag declared in `main.py`. Auth column: **E**
 |  | `PATCH /attendance/corrections/{id}/approve\|reject` | — | **route removed — ERP confirms** |
 | **leaves** | `GET /leaves/periods`, `/types`, `/types/{id}`, `/balance/employee/{id}`, `/`, `/{id}` | Any | self-service via `leave.apply`/`allow_self`; management scope otherwise |
 | | `POST /leaves/`, `PATCH /leaves/{id}/cancel` | Any | self via `leave.apply`/`leave.cancel` |
-| **ERP leave master data** | `POST /integrations/erp/leaves/periods`, `/types`, `PATCH /types/{id}` | ERP (`leave-master:write`) | ERP-owned leave periods and types |
+| **ERP leave master data** | `POST /integrations/erp/leaves/periods`, `/types`, `PATCH /types/by-code/{leave_type_code}` | ERP (`leave-master:write`) | ERP-owned leave periods and types |
 |  | `PATCH /leaves/{id}/approve\|reject` | perm(`leave.approve`/`reject`) | scope + no self-approval |
 |  | `PATCH /leaves/{id}/cancellation/approve\|reject` | perm(`leave.approve`/`reject`) | scope + no self-approval |
 | **work-arrangements** | `GET /` , `GET /{id}` | Any | management scope else self |
@@ -964,14 +964,14 @@ Owner permissions exclude approval and HR operations permissions. The Owner stil
 | # | Flow | Calls | Notes |
 |---|---|---|---|
 | 1 | **Provision an employee + login** | `PUT /integrations/erp/employees/by-erp-id/{erp_id}`, `PUT /integrations/erp/employees/bulk` | First call requires code, name, phone and strong `initial_password`; later partial updates preserve password; status changes reconcile login access. The bulk form applies the same rules per item (savepoint-isolated) and returns the batch envelope |
-| 1b | **Onboard the hierarchy** | `PUT /integrations/erp/units/bulk`, `/departments/bulk`, `/designations/bulk` | Units before departments (`unit_id` is the local id); each page returns the batch envelope |
+| 1b | **Onboard the hierarchy** | `PUT /integrations/erp/units/bulk`, `/departments/bulk`, `/designations/bulk` | Units before departments; department references use `unit_erp_id`; each page returns the batch envelope |
 | 2 | **Daily attendance ingest** | `POST /integrations/erp/attendance/records/bulk` | one row per employee/date; `erp_record_id` idempotent; corrections vs conflicts are explicit item codes |
-| 3 | **Shift & roster sync** | `PUT /integrations/erp/shifts/by-erp-id/{erp_id}`, `POST /shifts/assignments/bulk`, `PATCH /shifts/assignments/{id}/cancel` | overlap prevention; dated assignments override `Employee.shift_id` |
+| 3 | **Shift & roster sync** | `PUT /integrations/erp/shifts/by-erp-id/{erp_id}`, `POST /shifts/assignments/bulk`, `PATCH /shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel` | Assignment identity uses employee ERP ID, shift ERP ID, and effective start date; overlap prevention remains enforced. |
 | 4 | **Holiday calendar sync** | `POST /integrations/erp/holidays/bulk` | keyed by `erp_holiday_id`; weekly-off generation lives in `holiday_admin` lists |
 | 5 | **Overtime sync** | `POST /integrations/erp/overtime/records/bulk` | keyed by `erp_event_id`; new rows must be `PENDING` with zero approved minutes because HRMS owns approve/decline |
 | 6 | **Leave outcome pull + ack** | `GET /integrations/erp/leaves/changes?cursor=&limit=` → `POST /integrations/erp/leaves/changes/ack` | unacknowledged outbox events in `sequence` order; `next_cursor` + `has_more`; ack is idempotent and partial acks are supported |
 | 7 | **Leave balance sync** | `POST /integrations/erp/leaves/balances/bulk` | ERP is the balance authority; upserts `allocated/used/pending` per employee+code+year |
-| 8 | **Password reset from ERP** | `POST /integrations/erp/employees/{id}/password-reset` | revokes sessions, forces change |
+| 8 | **Password reset from ERP** | `POST /integrations/erp/employees/by-erp-id/{erp_id}/password-reset` | revokes sessions, forces change |
 | 9 | **Health + reconciliation** | `GET /integrations/erp/sync/status`, `GET /sync/pending-events`, `POST /reconciliation/attendance`, `POST /reconciliation/leave-balances` | backlog age and per-entity batch history; dry-run discrepancy report, `apply=true` to repair through the audited sync path |
 
 ---

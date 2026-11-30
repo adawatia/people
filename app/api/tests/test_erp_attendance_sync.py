@@ -21,7 +21,7 @@ DAY = date(2026, 12, 7)
 
 async def _employee(session, suffix=None) -> Employee:
     suffix = suffix or uuid.uuid4().hex[:8]
-    employee = Employee(employee_code=f"AT{suffix}", first_name="Attend")
+    employee = Employee(employee_code=f"AT{suffix}", erp_id=f"employee-{suffix}", first_name="Attend")
     session.add(employee)
     await session.flush()
     return employee
@@ -29,7 +29,7 @@ async def _employee(session, suffix=None) -> Employee:
 
 def _record(employee: Employee, erp_id: str, **overrides) -> ErpAttendanceRecordCreate:
     payload = {
-        "employee_id": employee.id,
+        "employee_erp_id": employee.erp_id,
         "erp_record_id": erp_id,
         "attendance_date": DAY,
         "status": "PRESENT",
@@ -158,12 +158,12 @@ async def test_erp_adopts_an_hrms_created_row_for_the_same_day():
 async def test_an_omitted_shift_does_not_clear_the_existing_one():
     async with async_session_maker() as session:
         employee = await _employee(session)
-        shift = Shift(name=f"Shift {uuid.uuid4().hex[:6]}", start_time=time(9, 0), end_time=time(18, 0))
+        shift = Shift(erp_id=f"shift-{uuid.uuid4().hex}", name=f"Shift {uuid.uuid4().hex[:6]}", start_time=time(9, 0), end_time=time(18, 0))
         session.add(shift)
         await session.commit()
         erp_id = f"att-{uuid.uuid4().hex}"
 
-        await sync_records([_record(employee, erp_id, shift_id=shift.id)], session)
+        await sync_records([_record(employee, erp_id, shift_erp_id=shift.erp_id)], session)
         result = await sync_records([_record(employee, erp_id, worked_minutes=400)], session)
         assert [item.key for item in _items(result, "accepted")] == [erp_id]
         row = await session.scalar(select(AttendanceRecord).where(AttendanceRecord.erp_record_id == erp_id))
@@ -172,14 +172,14 @@ async def test_an_omitted_shift_does_not_clear_the_existing_one():
 
 
 @pytest.mark.asyncio
-async def test_unknown_employee_and_shift_fail_with_permanent_codes():
+async def test_unknown_employee_fails_and_unknown_shift_is_retryable():
     async with async_session_maker() as session:
         employee = await _employee(session)
         await session.commit()
 
         result = await sync_records(
             [
-                _record(employee, f"att-{uuid.uuid4().hex}", shift_id=987654321),
+                _record(employee, f"att-{uuid.uuid4().hex}", shift_erp_id="UNKNOWN-SHIFT"),
                 ErpAttendanceRecordCreate(
                     employee_code="NO-SUCH-EMPLOYEE",
                     erp_record_id=f"att-{uuid.uuid4().hex}",
@@ -190,8 +190,8 @@ async def test_unknown_employee_and_shift_fail_with_permanent_codes():
             session,
         )
         failed = _items(result, "failed")
-        assert {item.code for item in failed} == {"SHIFT_NOT_FOUND", "EMPLOYEE_NOT_FOUND"}
-        assert all(item.retryable is False for item in failed)
+        assert {item.code for item in failed} == {"UNKNOWN_SHIFT_ERP_ID", "EMPLOYEE_NOT_FOUND"}
+        assert {item.retryable for item in failed} == {False, True}
         assert result.accepted_count == 0 and result.received_count == 2
 
 
@@ -200,7 +200,7 @@ async def test_concurrent_identical_chunks_produce_one_row_one_duplicate():
     async with async_session_maker() as session:
         employee = await _employee(session)
         await session.commit()
-        employee_id = employee.id
+        employee_erp_id = employee.erp_id
     erp_id = f"att-{uuid.uuid4().hex}"
 
     async def worker():
@@ -208,7 +208,7 @@ async def test_concurrent_identical_chunks_produce_one_row_one_duplicate():
             return await sync_records(
                 [
                     ErpAttendanceRecordCreate(
-                        employee_id=employee_id,
+                        employee_erp_id=employee_erp_id,
                         erp_record_id=erp_id,
                         attendance_date=DAY,
                         status="PRESENT",
@@ -242,7 +242,7 @@ async def test_mixed_batch_commits_valid_items_and_a_retry_is_idempotent():
                 _record(employee, good),
                 # Different day: a second id for the *same* day could never be
                 # accepted, even after the shift is fixed.
-                _record(employee, bad, attendance_date=date(2026, 12, 9), shift_id=111111),
+                _record(employee, bad, attendance_date=date(2026, 12, 9), shift_erp_id="UNKNOWN-SHIFT"),
             ],
             session,
         )

@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.audit import add_audit_event
-from core.erp_sync import acquire_erp_upsert_lock
+from core.erp_sync import ErpReferenceMap, acquire_erp_upsert_lock, resolve_unit_id
 from db.models import Department, Organization, Unit, User
 from repositories.org_repo import OrgRepository
 from schemas.org import (
@@ -254,22 +254,29 @@ class OrgService:
         await self.session.commit()
         return DepartmentRead.model_validate(dept)
 
-    async def upsert_department(self, erp_id: str, data: DepartmentUpsert) -> DepartmentRead:
+    async def upsert_department(
+        self, erp_id: str, data: DepartmentUpsert, *, reference_map: ErpReferenceMap | None = None
+    ) -> DepartmentRead:
         await acquire_erp_upsert_lock(self.session, "department", erp_id)
         if "name" in data.model_fields_set and not data.name:
             raise HTTPException(status_code=422, detail="name cannot be empty")
-        if "unit_id" in data.model_fields_set and data.unit_id is None:
-            raise HTTPException(status_code=422, detail="unit_id cannot be null")
+        if "unit_erp_id" in data.model_fields_set and data.unit_erp_id is None:
+            raise HTTPException(status_code=422, detail="unit_erp_id cannot be null")
+        unit_id = (
+            reference_map.resolve_units(data.unit_erp_id, required=True)
+            if reference_map is not None and data.unit_erp_id is not None
+            else await resolve_unit_id(self.session, data.unit_erp_id)
+        )
         if "is_active" in data.model_fields_set and data.is_active is None:
             raise HTTPException(status_code=422, detail="is_active cannot be null")
         department = await self.repo.get_department_by_erp_id(erp_id)
         try:
             if department is None:
-                if not data.name or data.unit_id is None:
+                if not data.name or unit_id is None:
                     raise HTTPException(
-                        status_code=422, detail="name and unit_id are required when creating a department"
+                        status_code=422, detail="name and unit_erp_id are required when creating a department"
                     )
-                unit = await self.get_unit(data.unit_id)
+                unit = await self.get_unit(unit_id)
                 if unit.is_active is False and data.is_active is not False:
                     raise HTTPException(
                         status_code=409,
@@ -277,18 +284,18 @@ class OrgService:
                     )
                 department = await self.repo.create_department(
                     Department(
-                        **DepartmentCreate.model_validate(data.model_dump(exclude_unset=True)).model_dump(),
+                        **DepartmentCreate.model_validate({**data.model_dump(exclude={"unit_erp_id"}, exclude_unset=True), "unit_id": unit_id}).model_dump(),
                         erp_id=erp_id,
                     )
                 )
             else:
-                if data.unit_id is not None:
-                    unit = await self.get_unit(data.unit_id)
+                if unit_id is not None:
+                    unit = await self.get_unit(unit_id)
                     will_be_active = data.is_active if data.is_active is not None else department.is_active
                     if (
                         unit.is_active is False
                         and will_be_active
-                        and (data.unit_id != department.unit_id or data.is_active is True)
+                        and (unit_id != department.unit_id or data.is_active is True)
                     ):
                         raise HTTPException(
                             status_code=409,
@@ -301,8 +308,10 @@ class OrgService:
                             status_code=409,
                             detail="A department cannot be activated while its unit is inactive",
                         )
-                for key, value in data.model_dump(exclude_unset=True).items():
+                for key, value in data.model_dump(exclude={"unit_erp_id"}, exclude_unset=True).items():
                     setattr(department, key, value)
+                if unit_id is not None:
+                    department.unit_id = unit_id
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()

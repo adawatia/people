@@ -17,11 +17,12 @@ from schemas.attendance import ErpAttendanceRecordCreate
 async def test_attendance_bulk_preserves_retries_failures_and_chunk_lookup_count():
     suffix = uuid.uuid4().hex[:8]
     async with async_session_maker() as session:
-        employee = Employee(employee_code=f"PA{suffix}", first_name="Bulk")
+        employee = Employee(erp_id=f"employee-{suffix}", employee_code=f"PA{suffix}", first_name="Bulk")
         session.add(employee)
         await session.commit()
         employee_id = employee.id
         employee_code = employee.employee_code
+        employee_erp_id = employee.erp_id
 
         day = date(2026, 4, 1)
         first = f"att-{suffix}-first"
@@ -32,7 +33,7 @@ async def test_attendance_bulk_preserves_retries_failures_and_chunk_lookup_count
             ErpAttendanceRecordCreate(employee_code=employee_code, erp_record_id=first,
                                       attendance_date=day, status="PRESENT"),
             ErpAttendanceRecordCreate(employee_code=employee_code, erp_record_id=f"att-{suffix}-bad",
-                                      attendance_date=day + timedelta(days=1), shift_id=99999999, status="ABSENT"),
+                                      attendance_date=day + timedelta(days=1), shift_erp_id="UNKNOWN-SHIFT", status="ABSENT"),
             ErpAttendanceRecordCreate(employee_code=employee_code, erp_record_id=second,
                                       attendance_date=day, status="ABSENT"),
         ], session)
@@ -45,7 +46,7 @@ async def test_attendance_bulk_preserves_retries_failures_and_chunk_lookup_count
         # A second ERP record id may not silently take over an occupied date.
         conflict = next(item for item in failed if item.key == second)
         assert conflict.code == "ATTENDANCE_RECORD_CONFLICT" and conflict.retryable is False
-        assert next(item for item in failed if item.key.endswith("bad")).code == "SHIFT_NOT_FOUND"
+        assert next(item for item in failed if item.key.endswith("bad")).code == "UNKNOWN_SHIFT_ERP_ID"
         record = await session.scalar(select(AttendanceRecord).where(
             AttendanceRecord.employee_id == employee_id, AttendanceRecord.attendance_date == day
         ))
@@ -61,11 +62,11 @@ async def test_attendance_bulk_preserves_retries_failures_and_chunk_lookup_count
         event.listen(auth_engine.sync_engine, "before_cursor_execute", count_select)
         try:
             retry = await sync_records([
-                ErpAttendanceRecordCreate(employee_id=employee_id, erp_record_id=first,
+                ErpAttendanceRecordCreate(employee_erp_id=employee_erp_id, erp_record_id=first,
                                           attendance_date=day, status="PRESENT")
                 for _ in range(500)
             ] + [
-                ErpAttendanceRecordCreate(employee_id=employee_id, erp_record_id=f"att-{suffix}-next",
+                ErpAttendanceRecordCreate(employee_erp_id=employee_erp_id, erp_record_id=f"att-{suffix}-next",
                                           attendance_date=day + timedelta(days=1), status="PRESENT")
             ], session)
         finally:
@@ -81,20 +82,22 @@ async def test_attendance_bulk_preserves_retries_failures_and_chunk_lookup_count
 async def test_overtime_bulk_preserves_savepoints_and_chunk_lookup_count():
     suffix = uuid.uuid4().hex[:8]
     async with async_session_maker() as session:
-        employee = Employee(employee_code=f"PO{suffix}", first_name="Bulk")
-        attendance = AttendanceRecord(employee=employee, attendance_date=date(2026, 4, 1), status="PRESENT")
+        employee = Employee(erp_id=f"employee-{suffix}", employee_code=f"PO{suffix}", first_name="Bulk")
+        attendance = AttendanceRecord(employee=employee, erp_record_id=f"attendance-{suffix}", attendance_date=date(2026, 4, 1), status="PRESENT")
         session.add_all([employee, attendance])
         await session.commit()
+        employee_erp_id = employee.erp_id
+        attendance_erp_record_id = attendance.erp_record_id
 
         first = f"ot-{suffix}-first"
         result = await sync_overtime_bulk([
-            ErpOvertimeRecord(employee_code=employee.employee_code, attendance_record_id=attendance.id,
+            ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                               erp_event_id=first, calculated_minutes=60),
-            ErpOvertimeRecord(employee_code=employee.employee_code, attendance_record_id=attendance.id,
+            ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                               erp_event_id=first, calculated_minutes=60),
-            ErpOvertimeRecord(employee_code=employee.employee_code, attendance_record_id=attendance.id,
+            ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                               erp_event_id=f"ot-{suffix}-bad", calculated_minutes=60, status="APPROVED"),
-            ErpOvertimeRecord(employee_code=employee.employee_code, attendance_record_id=attendance.id,
+            ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                               erp_event_id=f"ot-{suffix}-second", calculated_minutes=30),
         ], session)
         assert len([i for i in result.items if i.status == "accepted"]) == 2
@@ -111,11 +114,11 @@ async def test_overtime_bulk_preserves_savepoints_and_chunk_lookup_count():
         event.listen(auth_engine.sync_engine, "before_cursor_execute", count_select)
         try:
             retry = await sync_overtime_bulk([
-                ErpOvertimeRecord(employee_id=employee.id, attendance_record_id=attendance.id,
+                ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                                   erp_event_id=first, calculated_minutes=60)
                 for _ in range(500)
             ] + [
-                ErpOvertimeRecord(employee_id=employee.id, attendance_record_id=attendance.id,
+                ErpOvertimeRecord(employee_erp_id=employee_erp_id, attendance_erp_record_id=attendance_erp_record_id,
                                   erp_event_id=f"ot-{suffix}-next", calculated_minutes=15)
             ], session)
         finally:

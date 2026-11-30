@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from utils.image_validation import validate_image_source
 
@@ -149,7 +149,8 @@ class DepartmentUpdate(BaseModel):
 
 
 class DepartmentUpsert(DepartmentUpdate):
-    unit_id: int | None = None
+    unit_erp_id: str | None = Field(default=None, min_length=1)
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"name": "Engineering", "code": "ENG", "unit_erp_id": "UNIT-LDH", "is_active": True}})
 
 
 class DepartmentRead(DepartmentBase):

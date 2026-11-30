@@ -44,6 +44,7 @@ class ErpHoliday(BaseModel):
     holiday_date: date
     description: str | None = None
     is_active: bool = True
+    model_config = {"extra": "forbid", "json_schema_extra": {"example": {"erp_holiday_id": "HOL-2026-IND", "name": "Independence Day", "holiday_date": "2026-08-15", "is_active": True}}}
 
 
 async def _default_calendar(session: AsyncSession) -> HolidayList:
