@@ -5,8 +5,8 @@
 .platform-brand-link { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; min-height: 44px; padding: 0 8px; text-decoration: none; }
 .platform-brand-symbol { display: block; width: 38px; height: 38px; flex-shrink: 0; }
 .platform-company-badge { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; overflow: hidden; border-radius: 10px; border: 1px solid var(--people-border); background: var(--people-canvas); color: var(--ui-primary); }
-.platform-company-badge--image { width: auto; max-width: 140px; height: 34px; border: 0; border-radius: 6px; background: transparent; }
-.platform-company-logo { width: auto; max-width: 100%; height: 100%; object-fit: contain; border-radius: 6px; }
+.platform-company-badge--image { width: auto; max-width: 140px; height: 34px; overflow: visible; border: 0; border-radius: 0; background: transparent; }
+.platform-company-logo { display: block; width: auto; max-width: 100%; height: 100%; object-fit: contain; }
 .platform-shell--collapsed .platform-company-badge--image { width: 36px; height: 36px; }
 .platform-powered-by { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--people-border); font-size: 11px; color: var(--people-muted); }
 .platform-powered-by a { color: inherit; text-decoration: none; }
@@ -51,7 +51,7 @@
 .platform-mobile-brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .platform-mobile-brand .platform-brand-symbol { width: 32px; height: 32px; }
 .platform-mobile-brand .platform-company-badge { width: 32px; height: 32px; border-radius: 8px; }
-.platform-mobile-brand .platform-company-badge--image { width: auto; max-width: 120px; height: 32px; border-radius: 6px; }
+.platform-mobile-brand .platform-company-badge--image { width: auto; max-width: 120px; height: 32px; border-radius: 0; }
 @media (min-width: 1024px) {
   .platform-sidebar { display: flex; }
   .platform-body { margin-left: var(--platform-sidebar-width); }

@@ -559,6 +559,14 @@ Config: `create_period`, `create_type`, `update_type`, `allocate_leaves` (writes
 
 ### 2.8 ERP integration contract (scoped HMAC authentication)
 
+**When to use which authentication headers:**
+
+| Endpoint group | Environment | Required headers |
+|---|---|---|
+| **`/api/v1/integrations/erp/**`** | `production` / `uat` (non-dev) | All 4 HMAC headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce` (16–128 chars), `X-ERP-Signature` (lowercase hex `HMAC-SHA256(secret, "{METHOD}\n{PATH_WITH_QUERY}\n{TIMESTAMP}\n{NONCE}\n{SHA256_BODY_HEX}")`) |
+| **`/api/v1/integrations/erp/**`** | `development` / `dev` / `test` / `local` | Either the 4 `X-ERP-*` HMAC headers **or** `X-API-Key: <ERP_API_KEY>` (leave all 4 `X-ERP-*` headers empty when using `X-API-Key`; in Swagger `/docs`, authorize via `ErpDevApiKey`) |
+| **Normal HRMS app APIs** (`/api/v1/org/**`, `/employees/**`, `/leaves/**`, `/attendance/**`, etc.) | All | `Authorization: Bearer <access_token>` (handled automatically by the Nuxt `/api/hrms/**` cookie BFF for browser users; `X-ERP-*` and `X-API-Key` are never used here) |
+
 | Method & path | Purpose | Idempotency / notes |
 |---|---|---|
 | `PUT /employees/by-erp-id/{erp_id}` | Create employee and linked login, then sync partial employee updates | First call requires code, name, phone, and strong initial password; retries preserve password; status transitions update login access and sessions. `role` selects the predefined HRMS role; `business_role` is resolved and stored by HRMS, not accepted as a second ERP input. |
@@ -1162,7 +1170,7 @@ These are verified against the current code and are the highest-value item in th
 
 ### C. Environment variables (backend)
 
-`DATABASE_URL`, `POSTGRES_HOST/PORT/USER/PASSWORD/DB`, `DB_POOL_SIZE` (default 10), `DB_MAX_OVERFLOW` (default 10), `DB_POOL_TIMEOUT_SECONDS` (default 30), `JWT_SECRET`, `ENVIRONMENT`, `EXPOSE_API_DOCS`, `ERP_API_CLIENTS`, `ERP_SIGNATURE_MAX_AGE_SECONDS`, `ERP_SYNC_STALE_AFTER_SECONDS` (backlog alarm threshold, default 86400), `ERP_OUTBOX_RETENTION_DAYS` (default 90), `ERP_API_KEY` (development only), `BOOTSTRAP_SEED_DATA`, `CORS_ORIGINS`, `SUPER_ADMIN_*`, `AUTH_THROTTLE_BACKEND`, `REDIS_URL`, `MFA_*`, `PASSWORD_*`, mail and logging settings. The synchronous health-check engine keeps its own 1+1 pool. Frontend: `NUXT_HRMS_API_BASE` (default `http://127.0.0.1:8000`).
+`DATABASE_URL`, `POSTGRES_HOST/PORT/USER/PASSWORD/DB`, `DB_POOL_SIZE` (default 10), `DB_MAX_OVERFLOW` (default 10), `DB_POOL_TIMEOUT_SECONDS` (default 30), `JWT_SECRET`, `ENVIRONMENT`, `EXPOSE_API_DOCS`, `ERP_API_CLIENTS`, `ERP_SIGNATURE_MAX_AGE_SECONDS`, `ERP_SYNC_STALE_AFTER_SECONDS` (backlog alarm threshold, default 86400), `ERP_API_KEY` (development only), `BOOTSTRAP_SEED_DATA`, `CORS_ORIGINS`, `SUPER_ADMIN_*`, `AUTH_THROTTLE_BACKEND`, `REDIS_URL`, `MFA_*`, `PASSWORD_*`, mail and logging settings. The synchronous health-check engine keeps its own 1+1 pool. Frontend: `NUXT_HRMS_API_BASE` (default `http://127.0.0.1:8000`).
 
 ### D. Glossary
 

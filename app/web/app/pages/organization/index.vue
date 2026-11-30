@@ -179,21 +179,18 @@ function departmentIsActive(department: Department) {
         class="people-card mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
       >
         <div class="flex min-w-0 items-center gap-4">
-          <span
-            class="grid shrink-0 place-items-center overflow-hidden"
-            :class="organization.logo_url && !orgLogoBroken
-              ? 'h-12 max-w-36 rounded-lg sm:h-14'
-              : 'size-12 rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-blue-ink)] sm:size-14'"
+          <img
+            v-if="organization.logo_url && !orgLogoBroken"
+            :src="organization.logo_url"
+            :alt="organization.name"
+            class="h-12 w-auto max-w-36 shrink-0 object-contain sm:h-14"
+            @error="orgLogoBroken = true"
           >
-            <img
-              v-if="organization.logo_url && !orgLogoBroken"
-              :src="organization.logo_url"
-              :alt="organization.name"
-              class="h-full w-auto max-w-full rounded-lg object-contain"
-              @error="orgLogoBroken = true"
-            >
+          <span
+            v-else
+            class="grid size-12 shrink-0 place-items-center rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-blue-ink)] sm:size-14"
+          >
             <UIcon
-              v-else
               name="i-lucide-building-2"
               class="size-6 sm:size-7"
             />
