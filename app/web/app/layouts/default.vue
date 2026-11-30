@@ -254,7 +254,10 @@ onMounted(() => {
           class="platform-brand-link"
           :aria-label="organizationName ? `${organizationName} — workspace` : 'Company workspace'"
         >
-          <span class="platform-company-badge">
+          <span
+            class="platform-company-badge"
+            :class="{ 'platform-company-badge--image': Boolean(organizationLogo && !companyLogoBroken) }"
+          >
             <img
               v-if="organizationLogo && !companyLogoBroken"
               :src="organizationLogo"
@@ -442,7 +445,10 @@ onMounted(() => {
           class="platform-mobile-brand"
           :aria-label="organizationName || 'Company workspace'"
         >
-          <span class="platform-company-badge">
+          <span
+            class="platform-company-badge"
+            :class="{ 'platform-company-badge--image': Boolean(organizationLogo && !companyLogoBroken) }"
+          >
             <img
               v-if="organizationLogo && !companyLogoBroken"
               :src="organizationLogo"

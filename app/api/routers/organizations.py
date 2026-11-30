@@ -7,7 +7,7 @@ from core.business_roles import SCOPE_ORGANIZATION, resolve_business_access
 from core.database import get_async_session
 from db.models import Employee, User
 from schemas import OrganizationRead
-from schemas.org import OrganizationBrandingUpdate
+from schemas.org import OrganizationBrandingUpdate, OrganizationUpdate
 from services.org_service import OrgService
 
 router = APIRouter(prefix="/org/organization", tags=["organization"])
@@ -41,6 +41,20 @@ async def _require_branding_admin(
     return user
 
 
+async def _require_technical_admin(
+    user: User = Depends(current_active_user),
+) -> User:
+    """Allow only Super Admin (Technical Administrator) accounts."""
+    if not user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Technical Administrators can update organization details.",
+        )
+    if user.must_change_password:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Password change required.")
+    return user
+
+
 @router.get("", response_model=OrganizationRead)
 async def get_organization(
     _: User = Depends(current_active_user),
@@ -48,6 +62,15 @@ async def get_organization(
 ) -> OrganizationRead:
     service = OrgService(session)
     return await service.get_organization()
+
+
+@router.patch("", response_model=OrganizationRead)
+async def update_organization_profile(
+    data: OrganizationUpdate,
+    actor: User = Depends(_require_technical_admin),
+    session: AsyncSession = Depends(get_async_session),
+) -> OrganizationRead:
+    return await OrgService(session).update_organization_profile(actor, data)
 
 
 @router.patch("/branding", response_model=OrganizationRead)

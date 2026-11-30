@@ -123,7 +123,7 @@ export default defineNuxtConfig({
     },
     workbox: {
       navigateFallback: '/offline.html',
-      navigateFallbackDenylist: [/^\/api\//],
+      navigateFallbackDenylist: [/^\/api\//, /^\/docs$/, /^\/redoc$/, /^\/openapi\.json$/],
       globPatterns: ['**/*.{js,css,html,png,svg,ico,woff2}'],
       runtimeCaching: [
         {
