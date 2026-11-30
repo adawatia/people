@@ -6,6 +6,7 @@ from decimal import Decimal
 from fastapi import HTTPException, status
 from sqlalchemy import select
 
+from core.audit import add_audit_event, changed_fields
 from db.models import (
     LeaveAllocation,
     LeaveBalance,
@@ -37,6 +38,14 @@ class LeaveMasterMixin:
             )
         period = LeavePeriod(**data.model_dump())
         created = await self.repo.create_period(period)
+        add_audit_event(
+            self.session,
+            actor=None,
+            action="ERP_LEAVE_PERIOD_CREATED",
+            entity_type="leave_period",
+            entity_id=str(created.id),
+            filters={"source": "ERP", "created_fields": sorted(data.model_fields_set)},
+        )
         await self.session.commit()
         await self.session.refresh(created)
         return LeavePeriodRead.model_validate(created)
@@ -58,6 +67,14 @@ class LeaveMasterMixin:
         leave_type = LeaveType(**data.model_dump())
         leave_type.code = normalized_code
         created = await self.repo.create_type(leave_type)
+        add_audit_event(
+            self.session,
+            actor=None,
+            action="ERP_LEAVE_TYPE_CREATED",
+            entity_type="leave_type",
+            entity_id=str(created.id),
+            filters={"source": "ERP", "created_fields": sorted(data.model_fields_set)},
+        )
         await self.session.commit()
         await self.session.refresh(created)
         return LeaveTypeRead.model_validate(created)
@@ -86,8 +103,18 @@ class LeaveMasterMixin:
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Leave type code '{update_data['code']}' already exists",
                 )
+        audit_fields = changed_fields(lt, update_data)
         for key, val in update_data.items():
             setattr(lt, key, val)
+        if audit_fields:
+            add_audit_event(
+                self.session,
+                actor=None,
+                action="LEAVE_TYPE_UPDATED",
+                entity_type="leave_type",
+                entity_id=str(lt.id),
+                filters={"updated_fields": audit_fields},
+            )
         await self.session.commit()
         await self.session.refresh(lt)
         return LeaveTypeRead.model_validate(lt)

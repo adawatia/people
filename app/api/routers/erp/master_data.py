@@ -136,7 +136,7 @@ async def upsert_units_bulk(
 
     async def apply(item) -> int:
         fields = item.model_dump(exclude={"erp_id"}, exclude_unset=True)
-        unit = await service.upsert_unit(item.erp_id, UnitUpdate(**fields))
+        unit = await service.upsert_unit(item.erp_id, UnitUpdate(**fields), audit=False)
         return unit.id
 
     await _apply_bulk(payload.units, apply, session, result)
@@ -182,7 +182,9 @@ async def upsert_departments_bulk(
 
     async def apply(item) -> int:
         fields = item.model_dump(exclude={"erp_id"}, exclude_unset=True)
-        department = await service.upsert_department(item.erp_id, DepartmentUpsert(**fields), reference_map=reference_map)
+        department = await service.upsert_department(
+            item.erp_id, DepartmentUpsert(**fields), reference_map=reference_map, audit=False
+        )
         return department.id
 
     await _apply_bulk(payload.departments, apply, session, result)
@@ -221,7 +223,7 @@ async def upsert_designations_bulk(
 
     async def apply(item) -> int:
         fields = item.model_dump(exclude={"erp_id"}, exclude_unset=True)
-        designation = await service.upsert_designation(item.erp_id, DesignationUpdate(**fields))
+        designation = await service.upsert_designation(item.erp_id, DesignationUpdate(**fields), audit=False)
         return designation.id
 
     await _apply_bulk(payload.designations, apply, session, result)

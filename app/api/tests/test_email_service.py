@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -68,13 +68,30 @@ async def test_send_smtp_sync_uses_starttls_and_credentials(mock_settings):
         mock_instance = MagicMock()
         mock_smtp.return_value.__enter__.return_value = mock_instance
 
-        service._send_smtp_sync(msg, "recipient@example.com")
+        assert service._send_smtp_sync(msg, "recipient@example.com") is True
 
         mock_smtp.assert_called_once_with(host="smtppro.zoho.com", port=587, timeout=15)
         mock_instance.ehlo.assert_called()
         mock_instance.starttls.assert_called_once()
         mock_instance.login.assert_called_once_with("notifications@example.com", "test-secure-password")
         mock_instance.send_message.assert_called_once_with(msg)
+
+
+@pytest.mark.asyncio
+async def test_missing_smtp_host_does_not_log_email_as_sent(mock_settings):
+    service = EmailService()
+    service.settings = mock_settings.model_copy(update={"mail_server": ""})
+    message = service._create_message("recipient@example.com", "Subject", "<p>Body</p>", "Body")
+
+    with patch("legacy.email.logger") as logger:
+        assert service._send_smtp_sync(message, "recipient@example.com") is False
+        logger.warning.assert_called_once()
+        logger.reset_mock()
+        with patch("legacy.email.asyncio.to_thread", new=AsyncMock(return_value=False)) as to_thread:
+            await service.send_email("recipient@example.com", "Subject", "<p>Body</p>", "Body")
+
+    to_thread.assert_awaited_once()
+    logger.info.assert_not_called()
 
 
 @pytest.mark.asyncio

@@ -200,17 +200,21 @@ def _http_code(status_code: int) -> str:
     }.get(status_code, "REQUEST_REJECTED")
 
 
-def log_erp_item_failure(key: str, exc: BaseException, batch_id: str, endpoint: str) -> None:
-    """Log the real cause server-side; never returned to the ERP."""
+def log_erp_item_failure(item_key: str, exc: BaseException, batch_id: str, endpoint: str) -> None:
+    """Log a redacted item failure with enough context for operations."""
+    code, _, retryable = classify_erp_error(exc)
     logger.warning(
-        "ERP item rejected",
+        "erp_item_failed",
         extra={
+            "event": "erp_item_failed",
             "erp_batch_id": batch_id,
             "erp_endpoint": endpoint,
-            "erp_item_key": key,
+            # ``item_key`` may be an employee identifier. Deliberately never emit it.
+            "error_code": code,
             "error_class": type(exc).__name__,
+            "retryable": retryable,
         },
-        exc_info=not isinstance(exc, (ErpItemError, HTTPException)),
+        exc_info=not isinstance(exc, (ErpItemError, HTTPException, DBAPIError)),
     )
 
 
@@ -250,3 +254,18 @@ async def record_batch(
             await session.flush()
     except Exception:  # pragma: no cover - audit best effort
         logger.exception("Could not record ERP batch audit row", extra={"erp_batch_id": result.batch_id})
+    logger.info(
+        "erp_batch_result_prepared",
+        extra={
+            "event": "erp_batch_result_prepared",
+            "erp_batch_id": result.batch_id,
+            "erp_endpoint": result.endpoint,
+            "client_id": client_id,
+            "received_count": result.received_count,
+            "accepted_count": result.accepted_count,
+            "duplicate_count": result.duplicate_count,
+            "failed_count": result.failed_count,
+            "retryable_failed_count": result.retryable_failed_count,
+            "error_code": failed_codes[0] if failed_codes else None,
+        },
+    )

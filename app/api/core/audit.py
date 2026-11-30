@@ -5,7 +5,18 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.logging import normalize_request_id, request_id_context
 from db.models import AuditLog, User
+
+
+def changed_fields(entity: object, values: dict[str, Any], *, aliases: dict[str, str] | None = None) -> list[str]:
+    """Return changed field names without recording old or new field values."""
+    field_aliases = aliases or {}
+    return sorted(
+        field_aliases.get(name, name)
+        for name, value in values.items()
+        if getattr(entity, name, None) != value
+    )
 
 
 def add_audit_event(
@@ -32,7 +43,7 @@ def add_audit_event(
             entity_type=entity_type,
             entity_id=entity_id,
             filters_json=json.dumps(filters or {}, sort_keys=True, default=str),
-            request_id=request_id,
+            request_id=normalize_request_id(request_id) or request_id_context.get(),
             ip_address=ip_address,
         )
     )

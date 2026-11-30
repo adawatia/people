@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 
+from core.audit import add_audit_event, changed_fields
 from core.erp_sync import acquire_erp_upsert_lock, resolve_unit_id
 from db.models import Department, Employee, Shift, Unit
 from schemas.shifts import (
@@ -151,9 +152,12 @@ class ShiftDefinitionsMixin:
         if "name" in data.model_fields_set and not data.name:
             raise HTTPException(status_code=422, detail="name cannot be empty")
         shift = await self.repo.get_by_erp_id(erp_id)
+        created = shift is None
         fields = data.model_dump(exclude_unset=True, exclude={"unit_erp_id"})
         if "unit_erp_id" in data.model_fields_set:
             fields["unit_id"] = await resolve_unit_id(self.session, data.unit_erp_id)
+        audit_aliases = {"unit_id": "unit_erp_id"}
+        audit_fields = sorted(data.model_fields_set) if created else []
         target_unit_id = fields.get("unit_id", shift.unit_id if shift is not None else None)
         target_active = fields.get("is_active", shift.is_active if shift is not None else True)
         unit = await self.session.get(Unit, target_unit_id) if target_unit_id is not None else None
@@ -183,8 +187,18 @@ class ShiftDefinitionsMixin:
                 if start == end:
                     raise HTTPException(status_code=400, detail="Shift start time and end time cannot be identical")
                 fields["is_cross_midnight"] = start > end
+                audit_fields = changed_fields(shift, fields, aliases=audit_aliases)
                 for key, value in fields.items():
                     setattr(shift, key, value)
+            if created or audit_fields:
+                add_audit_event(
+                    self.session,
+                    actor=None,
+                    action="ERP_SHIFT_CREATED" if created else "ERP_SHIFT_UPDATED",
+                    entity_type="shift",
+                    entity_id=str(shift.id),
+                    filters={"source": "ERP", "updated_fields": sorted(audit_fields)},
+                )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()

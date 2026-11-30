@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from fastapi import Request
 
+from core.logging import normalize_request_id
 from core.settings import get_settings
 
 
@@ -43,15 +44,17 @@ def user_agent(request: Request | None) -> str | None:
 def request_id(request: Request | None) -> str | None:
     """Correlation id for this request.
 
-    Prefers an id the caller supplied (gateway/BFF correlation), then the id the
-    request-logging middleware minted, so an audit event is always traceable to
-    the log line for the same request.
+    Prefers the canonical id installed by request middleware. Header fallbacks
+    support callers that use this helper outside that middleware.
     """
     if request is None:
         return None
-    value = request.headers.get("x-request-id") or request.headers.get("x-correlation-id")
+    state_value = normalize_request_id(getattr(request.state, "request_id", None))
+    if state_value:
+        return state_value
+    value = normalize_request_id(request.headers.get("x-request-id")) or normalize_request_id(
+        request.headers.get("x-correlation-id")
+    )
     if value:
-        return value[:100]
-    if request.state is not None:
-        return getattr(request.state, "request_id", None)
+        return value
     return None

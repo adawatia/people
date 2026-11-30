@@ -48,19 +48,22 @@ class EmailService:
                 logo_img.add_header("Content-Disposition", "inline", filename="logo.png")
                 msg.attach(logo_img)
             except Exception as e:
-                logger.warning("Failed to attach inline logo to email: %s", e)
+                logger.warning(
+                    "email_inline_attachment_failed",
+                    extra={"event": "email_inline_attachment_failed", "error_class": type(e).__name__},
+                )
 
         return msg
 
-    def _send_smtp_sync(self, msg: MIMEMultipart, to_email: str) -> None:
+    def _send_smtp_sync(self, msg: MIMEMultipart, to_email: str) -> bool:
         host = self.settings.mail_server
         port = self.settings.mail_port
         username = self.settings.mail_username
         password = self.settings.mail_password
 
         if not host:
-            logger.warning("SMTP configuration incomplete; email to %s skipped (host missing)", to_email)
-            return
+            logger.warning("email_skipped_missing_smtp_host", extra={"event": "email_skipped_missing_smtp_host"})
+            return False
 
         # Choose the correct connection class based on MAIL_SSL_TLS
         smtp_class = smtplib.SMTP_SSL if self.settings.mail_ssl_tls else smtplib.SMTP
@@ -75,6 +78,7 @@ class EmailService:
                 server.login(username, password)
             
             server.send_message(msg)
+        return True
 
     async def send_email(
         self,
@@ -88,11 +92,15 @@ class EmailService:
         """
         msg = self._create_message(to_email, subject, html_body, text_body)
         try:
-            await asyncio.to_thread(self._send_smtp_sync, msg, to_email)
-            logger.info("Email '%s' sent successfully to %s", subject, to_email)
+            sent = await asyncio.to_thread(self._send_smtp_sync, msg, to_email)
+            if sent:
+                logger.info("email_sent", extra={"event": "email_sent"})
         except Exception as exc:
             # Never log sensitive data or credentials
-            logger.error("Failed to send email to %s: %s", to_email, str(exc))
+            logger.error(
+                "email_delivery_failed",
+                extra={"event": "email_delivery_failed", "error_class": type(exc).__name__},
+            )
 
     async def send_password_reset_email(
         self,

@@ -131,6 +131,14 @@ class EmployeeLifecycleMixin:
         )
         emp = Employee(**payload)
         await self.repo.create(emp)
+        add_audit_event(
+            self.session,
+            actor=None,
+            action="EMPLOYEE_CREATED",
+            entity_type="employee",
+            entity_id=str(emp.id),
+            filters={"source": "ERP", "created_fields": sorted(data.model_fields_set)},
+        )
         if emp.business_role:
             add_audit_event(
                 self.session,
@@ -330,6 +338,7 @@ class EmployeeLifecycleMixin:
         commit: bool = True,
     ) -> EmployeeRead:
         emp = await self.get_employee(employee_id)
+        previous_status = emp.status
         emp.status = "INACTIVE"
         emp.exit_date = exit_date or now_ist().date()
         emp.exit_reason = exit_reason or "Deactivated by Administrator"
@@ -342,6 +351,15 @@ class EmployeeLifecycleMixin:
                 .where(AuthSession.user_id == emp.user_id, AuthSession.revoked_at.is_(None))
                 .values(revoked_at=now_ist())
             )
+        if previous_status != "INACTIVE":
+            add_audit_event(
+                self.session,
+                actor=None,
+                action="EMPLOYEE_DEACTIVATED",
+                entity_type="employee",
+                entity_id=str(emp.id),
+                filters={"previous_status": previous_status, "status": "INACTIVE"},
+            )
         if commit:
             await self.session.commit()
         else:
@@ -352,6 +370,7 @@ class EmployeeLifecycleMixin:
 
     async def activate_employee(self, employee_id: int, *, commit: bool = True) -> EmployeeRead:
         emp = await self.get_employee(employee_id)
+        previous_status = emp.status
         emp.status = "ACTIVE"
         emp.exit_date = None
         emp.exit_reason = None
@@ -359,6 +378,15 @@ class EmployeeLifecycleMixin:
             user = await self.session.get(User, emp.user_id)
             if user:
                 user.is_active = True
+        if previous_status != "ACTIVE":
+            add_audit_event(
+                self.session,
+                actor=None,
+                action="EMPLOYEE_ACTIVATED",
+                entity_type="employee",
+                entity_id=str(emp.id),
+                filters={"previous_status": previous_status, "status": "ACTIVE"},
+            )
         if commit:
             await self.session.commit()
         else:

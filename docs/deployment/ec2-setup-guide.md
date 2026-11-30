@@ -73,6 +73,20 @@ A complete, production-grade guide for deploying the **HR365° HRMS** monorepo o
 | **Process Daemon** | **`systemd`** | Built-in | Linux service manager keeping backend and frontend daemons active with boot-time startup. |
 | **Log Streaming** | **`journalctl`** | Built-in | Linux systemd log aggregator for streaming application logs in real time. |
 
+### Application Log Retention
+
+In production, the API writes one JSON event per line to stdout; systemd captures
+those events in the `hrms-backend` journal. Inspect recent events with
+`journalctl -u hrms-backend -n 100 --no-pager` and check disk use with
+`journalctl --disk-usage`. The application does not manage production log
+retention. Configure finite `SystemMaxUse` and `MaxRetentionSec` values in a
+systemd journald drop-in that match the environment's incident-response and
+privacy retention policy, then apply them with `systemctl restart systemd-journald`.
+
+Do not send request bodies, credentials, signatures, nonces, or ERP employee keys
+to logs. Use the request ID returned in the `X-Request-ID` response header to
+correlate application events with support reports.
+
 ---
 
 ## 3. Step-by-Step Deployment Walkthrough
