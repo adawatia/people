@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_, select
@@ -91,7 +91,7 @@ class ShiftAssignmentsMixin:
         return self.to_assignment_read(refreshed)
 
     async def resolve_bulk_assignment_targets(
-        self, data: BulkShiftAssignmentCreate
+        self, data: BulkShiftAssignmentCreate, *, require_erp_identity: bool = False
     ) -> tuple[Shift, list[Employee]]:
         """Validate request-level inputs and resolve the employees to assign.
 
@@ -119,6 +119,7 @@ class ShiftAssignmentsMixin:
                 .outerjoin(Department, Employee.department_id == Department.id)
                 .where(
                     Employee.status == "ACTIVE",
+                    *([Employee.erp_id.is_not(None)] if require_erp_identity else []),
                     or_(Employee.unit_id.is_(None), Unit.is_active.is_(True)),
                     or_(Employee.department_id.is_(None), Department.is_active.is_(True)),
                 )
@@ -261,6 +262,41 @@ class ShiftAssignmentsMixin:
         await self.session.commit()
         refreshed = await self.repo.get_assignment_by_id(assignment_id)
         return self.to_assignment_read(refreshed)
+
+    async def cancel_assignment_by_erp_identity(
+        self, employee_id: int, shift_id: int, effective_from: date
+    ) -> ShiftAssignmentRead:
+        """Cancel an assignment using its ERP-owned identities and start date."""
+        match_conditions = (
+            ShiftAssignment.employee_id == employee_id,
+            ShiftAssignment.shift_id == shift_id,
+            ShiftAssignment.effective_from == effective_from,
+        )
+        active_ids = list(
+            (
+                await self.session.scalars(
+                    select(ShiftAssignment.id)
+                    .where(*match_conditions, ShiftAssignment.status == "ACTIVE")
+                    .order_by(ShiftAssignment.id.desc())
+                    .limit(2)
+                )
+            ).all()
+        )
+        if len(active_ids) > 1:
+            raise HTTPException(status_code=409, detail="Multiple active assignments match the supplied ERP identities")
+        if active_ids:
+            return await self.cancel_assignment(active_ids[0])
+
+        cancelled_id = await self.session.scalar(
+            select(ShiftAssignment.id)
+            .where(*match_conditions, ShiftAssignment.status == "CANCELLED")
+            .order_by(ShiftAssignment.id.desc())
+            .limit(1)
+        )
+        if cancelled_id is None:
+            raise HTTPException(status_code=404, detail="Shift assignment not found for the supplied ERP identities")
+        assignment = await self.repo.get_assignment_by_id(cancelled_id)
+        return self.to_assignment_read(assignment)
 
     async def assignments_page(self, scope, **filters):
         page = await self.repo.assignments_page(scope, **filters)

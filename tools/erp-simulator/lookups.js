@@ -3,7 +3,7 @@
  *
  * These endpoints require human (bearer) authentication, not ERP machine auth,
  * so the page signs in as Super Admin (or a business user) to populate the
- * dropdowns that supply numeric IDs to the ERP write endpoints.
+ * dropdowns that supply ERP identities to the ERP write endpoints.
  *
  * Every paginated endpoint returns:
  *   { items: [...], total, page, page_size, total_pages, has_next, has_prev }
@@ -43,33 +43,33 @@ window.LOOKUP_SOURCES = {
   units: {
     label: "Units",
     path: "/api/v1/org/units?page_size=100",
-    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} (#${r.id})`,
-    valueOf: (r) => r.id,
+    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} — ${r.erp_id || "not ERP-linked"}`,
+    valueOf: (r) => r.erp_id,
   },
   departments: {
     label: "Departments",
     path: "/api/v1/org/departments?page_size=100",
-    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} (#${r.id})`,
-    valueOf: (r) => r.id,
+    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} — ${r.erp_id || "not ERP-linked"}`,
+    valueOf: (r) => r.erp_id,
   },
   designations: {
     label: "Designations",
     path: "/api/v1/designations/?page_size=100",
-    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} (#${r.id})`,
-    valueOf: (r) => r.id,
+    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} — ${r.erp_id || "not ERP-linked"}`,
+    valueOf: (r) => r.erp_id,
   },
   employees: {
     label: "Employees",
     path: "/api/v1/employees/?page_size=100",
     labelOf: (r) =>
-      `${r.employee_code} — ${r.first_name}${r.last_name ? ` ${r.last_name}` : ""} (#${r.id})`,
-    valueOf: (r) => r.id,
+      `${r.employee_code} — ${r.first_name}${r.last_name ? ` ${r.last_name}` : ""} (${r.erp_id || "not ERP-linked"})`,
+    valueOf: (r) => r.erp_id,
   },
   shifts: {
     label: "Shifts",
     path: "/api/v1/shifts/?page_size=100&is_active=true",
-    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} (#${r.id})`,
-    valueOf: (r) => r.id,
+    labelOf: (r) => `${r.name}${r.code ? ` [${r.code}]` : ""} — ${r.erp_id || "not ERP-linked"}`,
+    valueOf: (r) => r.erp_id,
   },
   shiftAssignments: {
     label: "Shift assignments",
@@ -81,13 +81,13 @@ window.LOOKUP_SOURCES = {
     label: "Attendance records",
     path: "/api/v1/attendance/?page_size=100",
     labelOf: (r) => `#${r.id} — emp ${r.employee_id} ${r.attendance_date} (${r.status})`,
-    valueOf: (r) => r.id,
+    valueOf: (r) => r.erp_record_id,
   },
   leaveTypes: {
     label: "Leave types",
     path: "/api/v1/leaves/types?page_size=100&is_active=true",
     labelOf: (r) => `${r.name} [${r.code}] (#${r.id})`,
-    valueOf: (r) => r.id,
+    valueOf: (r) => r.code,
   },
   leavePeriods: {
     label: "Leave periods",
@@ -119,5 +119,6 @@ window.extractOptions = function extractOptions(source, payload) {
   }
   return rows
     .filter(Boolean)
+    .filter((row) => source.valueOf(row) !== null && source.valueOf(row) !== undefined)
     .map((row) => ({ value: source.valueOf(row), label: source.labelOf(row), raw: row }));
 };

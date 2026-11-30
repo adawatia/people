@@ -39,9 +39,10 @@ async def enqueue_leave_event(
     must commit once; the event then becomes visible to the ERP atomically with
     the decision, or not at all.
     """
-    employee_code = await session.scalar(
-        select(Employee.employee_code).where(Employee.id == application.employee_id)
+    employee = await session.execute(
+        select(Employee.employee_code, Employee.erp_id).where(Employee.id == application.employee_id)
     )
+    employee_code, employee_erp_id = employee.one_or_none() or (None, None)
     leave_code = await session.scalar(
         select(LeaveType.code).where(LeaveType.id == application.leave_type_id)
     )
@@ -49,6 +50,7 @@ async def enqueue_leave_event(
     payload = {
         "leave_id": application.id,
         "employee_code": employee_code,
+        "employee_erp_id": employee_erp_id,
         "leave_code": leave_code,
         "from_date": application.from_date.isoformat(),
         "to_date": application.to_date.isoformat(),

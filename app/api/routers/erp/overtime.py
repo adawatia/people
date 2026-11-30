@@ -30,6 +30,7 @@ from core.erp_batch import (
     record_batch,
     resolve_batch_id,
 )
+from core.erp_sync import ErpReferenceMap, UnresolvedErpReferenceError
 from db.models import AttendanceRecord, Employee, OvertimeRecord
 
 router = APIRouter(prefix="/integrations/erp/overtime", tags=["erp-overtime"])
@@ -39,14 +40,14 @@ CHUNK_SIZE = 500
 
 class ErpOvertimeRecord(BaseModel):
     erp_event_id: str
-    employee_id: int | None = None
-    employee_code: str | None = None
-    attendance_record_id: int
+    employee_erp_id: str = Field(min_length=1)
+    attendance_erp_record_id: str = Field(min_length=1)
     overtime_start: datetime | None = None
     overtime_end: datetime | None = None
     calculated_minutes: int = Field(ge=0)
     approved_minutes: int = Field(default=0, ge=0)
     status: str = "PENDING"
+    model_config = {"extra": "forbid", "json_schema_extra": {"example": {"erp_event_id": "OT-2026-001", "employee_erp_id": "EMP-1001", "attendance_erp_record_id": "ERP-ATT-20260920-EMP001", "calculated_minutes": 45}}}
 
 
 async def sync_overtime_bulk(
@@ -59,25 +60,18 @@ async def sync_overtime_bulk(
     result = new_batch("overtime.records.bulk", batch_id or uuid.uuid4().hex, len(records))
     for start in range(0, len(records), CHUNK_SIZE):
         chunk = records[start : start + CHUNK_SIZE]
-        requested_ids = {item.employee_id for item in chunk if item.employee_id is not None}
-        requested_codes = {item.employee_code for item in chunk if item.employee_code}
-        employee_ids = set(await session.scalars(select(Employee.id).where(Employee.id.in_(requested_ids))))
-        employee_codes = dict(
+        references = await ErpReferenceMap.create(session, employee={item.employee_erp_id for item in chunk})
+        resolved_items = [item.model_copy(update={"employee_id": references.resolve_employees(item.employee_erp_id)}) for item in chunk]
+        attendance_rows = (
             (
                 await session.execute(
-                    select(Employee.employee_code, Employee.id).where(Employee.employee_code.in_(requested_codes))
-                )
-            ).all()
-        )
-        attendance_owners = dict(
-            (
-                await session.execute(
-                    select(AttendanceRecord.id, AttendanceRecord.employee_id).where(
-                        AttendanceRecord.id.in_({item.attendance_record_id for item in chunk})
+                    select(AttendanceRecord.erp_record_id, AttendanceRecord.id, AttendanceRecord.employee_id).where(
+                        AttendanceRecord.erp_record_id.in_({item.attendance_erp_record_id for item in chunk})
                     )
                 )
             ).all()
         )
+        attendance_targets = {erp_id: (local_id, employee_id) for erp_id, local_id, employee_id in attendance_rows}
         existing_events = dict(
             (
                 await session.execute(
@@ -89,15 +83,18 @@ async def sync_overtime_bulk(
         )
 
         outcomes: list[tuple[str, str, int | None]] = []
-        for item in chunk:
+        for item in resolved_items:
             try:
                 if existing_id := existing_events.get(item.erp_event_id):
                     outcomes.append(("duplicate", item.erp_event_id, existing_id))
                     continue
-                employee_id = (
-                    item.employee_id if item.employee_id in employee_ids else employee_codes.get(item.employee_code)
-                )
-                if employee_id is None or attendance_owners.get(item.attendance_record_id) != employee_id:
+                employee_id = item.employee_id
+                if employee_id is None:
+                    raise UnresolvedErpReferenceError("employee", item.employee_erp_id)
+                attendance_target = attendance_targets.get(item.attendance_erp_record_id)
+                if attendance_target is None:
+                    raise ErpItemError("ATTENDANCE_RECORD_NOT_FOUND", "Attendance ERP record not found", retryable=True)
+                if attendance_target[1] != employee_id:
                     raise ErpItemError(
                         "OVERTIME_TARGET_NOT_FOUND",
                         "Employee or attendance record not found, or they do not match",
@@ -120,7 +117,7 @@ async def sync_overtime_bulk(
                 async with session.begin_nested():
                     record = OvertimeRecord(
                         employee_id=employee_id,
-                        attendance_record_id=item.attendance_record_id,
+                        attendance_record_id=attendance_target[0],
                         calculated_minutes=item.calculated_minutes,
                         approved_minutes=item.approved_minutes,
                         status=item.status.upper(),

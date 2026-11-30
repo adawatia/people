@@ -42,17 +42,22 @@ def test_erp_master_data_has_one_write_route_per_external_identity():
         assert prefix + path not in paths
 
     retained = (
-        "/employees/{employee_id}/deactivate",
-        "/employees/{employee_id}/activate",
-        "/employees/{employee_id}/password-reset",
+        "/employees/by-erp-id/{erp_id}/deactivate",
+        "/employees/by-erp-id/{erp_id}/activate",
+        "/employees/by-erp-id/{erp_id}/password-reset",
         "/shifts/assignments",
         "/shifts/assignments/bulk",
-        "/shifts/assignments/{assignment_id}/cancel",
+        "/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel",
         "/leaves/periods",
         "/leaves/types",
-        "/leaves/types/{type_id}",
+        "/leaves/types/by-code/{leave_type_code}",
     )
     assert all(prefix + path in paths for path in retained)
+    assert prefix + "/employees/{employee_id}/deactivate" not in paths
+    assert prefix + "/employees/{employee_id}/activate" not in paths
+    assert prefix + "/employees/{employee_id}/password-reset" not in paths
+    assert prefix + "/shifts/assignments/{assignment_id}/cancel" not in paths
+    assert prefix + "/leaves/types/{type_id}" not in paths
     assert "/api/v1/auth/integrations/erp/employees/{employee_id}/password-reset" not in paths
 
     # Bulk upserts are additive page endpoints, not a second identity-keyed write
@@ -81,10 +86,13 @@ def test_employee_onboarding_is_exposed_only_through_erp_upsert():
     properties = app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]["properties"]
     assert "role" in properties
     assert "business_role" not in properties
+    assert not {"unit_id", "department_id", "designation_id", "shift_id", "reporting_manager_id"} & set(properties)
     request_schema = app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]
     assert request_schema["additionalProperties"] is False
     with pytest.raises(ValidationError, match="business_role"):
         EmployeeUpsert.model_validate({"business_role": "ORGANIZATION_OWNER"})
+    with pytest.raises(ValidationError):
+        EmployeeUpsert.model_validate({"unit_id": 17})
 
 
 def test_public_attendance_checkins_are_read_only():
@@ -102,7 +110,23 @@ def test_erp_leave_master_data_is_under_the_integration_namespace():
     assert set(paths["/api/v1/leaves/types"]) == {"get"}
     assert "/api/v1/integrations/erp/leaves/periods" in paths
     assert "/api/v1/integrations/erp/leaves/types" in paths
-    assert "/api/v1/integrations/erp/leaves/types/{type_id}" in paths
+    assert "/api/v1/integrations/erp/leaves/types/by-code/{leave_type_code}" in paths
+    assert "/api/v1/integrations/erp/leaves/types/{type_id}" not in paths
+
+
+def test_erp_shift_assignment_contract_uses_only_external_reference_ids():
+    schema = app.openapi()
+    path = (
+        "/api/v1/integrations/erp/shifts/assignments/by-erp-id/"
+        "{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel"
+    )
+    assert path in schema["paths"]
+    operation = schema["paths"]["/api/v1/integrations/erp/shifts/assignments"]["post"]
+    response_schema = operation["responses"]["201"]["content"]["application/json"]["schema"]
+    response_name = response_schema["$ref"].rsplit("/", 1)[-1]
+    response_fields = schema["components"]["schemas"][response_name]["properties"]
+    assert {"employee_erp_id", "shift_erp_id"} <= set(response_fields)
+    assert not {"id", "employee_id", "shift_id"} & set(response_fields)
 
 
 def test_collection_contracts_publish_search_not_q():

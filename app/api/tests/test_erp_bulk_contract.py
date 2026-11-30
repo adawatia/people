@@ -20,6 +20,7 @@ from core.erp_batch import (
     classify_erp_error,
     new_batch,
 )
+from core.erp_sync import UnresolvedErpReferenceError
 from db.models import AttendanceRecord, Employee, ErpSyncBatch, Holiday, HolidayList
 from routers.erp.attendance import sync_records_bulk
 from routers.erp.holidays import ErpHoliday, sync_holidays_bulk
@@ -33,7 +34,7 @@ PRINCIPAL = ErpPrincipal(client_id="contract-client", scopes=frozenset({"*"}))
 async def test_attendance_bulk_returns_the_envelope_and_records_the_batch():
     async with async_session_maker() as session:
         suffix = uuid.uuid4().hex[:8]
-        employee = Employee(employee_code=f"BC{suffix}", first_name="Contract")
+        employee = Employee(erp_id=f"employee-{suffix}", employee_code=f"BC{suffix}", first_name="Contract")
         session.add(employee)
         await session.commit()
 
@@ -41,7 +42,7 @@ async def test_attendance_bulk_returns_the_envelope_and_records_the_batch():
         payload = ErpAttendanceRecordBulkCreate(
             records=[
                 ErpAttendanceRecordCreate(
-                    employee_id=employee.id,
+                    employee_erp_id=employee.erp_id,
                     erp_record_id=f"bc-{suffix}",
                     attendance_date=date(2026, 12, 21),
                     status="PRESENT",
@@ -113,6 +114,13 @@ def test_error_classification_separates_transient_from_permanent():
     code, message, retryable = classify_erp_error(RuntimeError("secret sql detail"))
     assert (code, retryable) == ("INTERNAL_ERROR", True)
     assert "secret sql detail" not in message
+
+    code, message, retryable = classify_erp_error(UnresolvedErpReferenceError("unit", "UNIT-LDH"))
+    assert (code, message, retryable) == (
+        "UNKNOWN_UNIT_ERP_ID",
+        "Unknown unit_erp_id: UNIT-LDH",
+        True,
+    )
 
 
 def test_whole_batch_transient_failure_reports_503_with_retry_after():
@@ -203,11 +211,11 @@ async def test_duplicate_holiday_and_date_conflict_are_reported_separately():
 async def test_erp_cannot_set_overtime_status_or_approve_minutes():
     async with async_session_maker() as session:
         suffix = uuid.uuid4().hex[:8]
-        employee = Employee(employee_code=f"OT{suffix}", first_name="Overtime")
+        employee = Employee(erp_id=f"employee-{suffix}", employee_code=f"OT{suffix}", first_name="Overtime")
         session.add(employee)
         await session.flush()
         attendance = AttendanceRecord(
-            employee_id=employee.id, attendance_date=date(2026, 12, 23), status="PRESENT"
+            employee_id=employee.id, erp_record_id=f"attendance-{suffix}", attendance_date=date(2026, 12, 23), status="PRESENT"
         )
         session.add(attendance)
         await session.commit()
@@ -216,21 +224,21 @@ async def test_erp_cannot_set_overtime_status_or_approve_minutes():
             [
                 ErpOvertimeRecord(
                     erp_event_id=f"ot-{suffix}-a",
-                    employee_id=employee.id,
-                    attendance_record_id=attendance.id,
+                    employee_erp_id=employee.erp_id,
+                    attendance_erp_record_id=attendance.erp_record_id,
                     calculated_minutes=60,
                 ),
                 ErpOvertimeRecord(
                     erp_event_id=f"ot-{suffix}-b",
-                    employee_id=employee.id,
-                    attendance_record_id=attendance.id,
+                    employee_erp_id=employee.erp_id,
+                    attendance_erp_record_id=attendance.erp_record_id,
                     calculated_minutes=60,
                     status="APPROVED",
                 ),
                 ErpOvertimeRecord(
                     erp_event_id=f"ot-{suffix}-c",
-                    employee_id=employee.id,
-                    attendance_record_id=attendance.id,
+                    employee_erp_id=employee.erp_id,
+                    attendance_erp_record_id=attendance.erp_record_id,
                     calculated_minutes=60,
                     approved_minutes=30,
                 ),

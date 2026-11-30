@@ -19,7 +19,16 @@ from core.erp_batch import (
     record_batch,
     resolve_batch_id,
 )
-from core.erp_sync import acquire_erp_upsert_lock, acquire_erp_upsert_locks
+from core.erp_sync import (
+    ErpReferenceMap,
+    acquire_erp_upsert_lock,
+    acquire_erp_upsert_locks,
+    resolve_department_id,
+    resolve_designation_id,
+    resolve_employee_id,
+    resolve_shift_id,
+    resolve_unit_id,
+)
 from core.mobile import normalize_indian_mobile
 from db.models import Employee, User
 from schemas.employees import (
@@ -41,6 +50,7 @@ async def _apply_employee_upsert(
     data: EmployeeUpsert,
     user_manager: UserManager,
     session: AsyncSession,
+    references: ErpReferenceMap | None = None,
 ) -> int:
     """Apply one ERP employee upsert and return the employee id.
 
@@ -51,6 +61,21 @@ async def _apply_employee_upsert(
     """
     if data.erp_id is not None and data.erp_id != erp_id:
         raise HTTPException(status_code=422, detail="erp_id in the body must match the URL")
+    references = references or await ErpReferenceMap.create(
+        session,
+        unit=[data.unit_erp_id] if data.unit_erp_id else [],
+        department=[data.department_erp_id] if data.department_erp_id else [],
+        designation=[data.designation_erp_id] if data.designation_erp_id else [],
+        shift=[data.shift_erp_id] if data.shift_erp_id else [],
+        employee=[data.reporting_manager_erp_id] if data.reporting_manager_erp_id else [],
+    )
+    resolved_refs = {
+        "unit_id": references.resolve_units(data.unit_erp_id, required=True) if data.unit_erp_id else None,
+        "department_id": references.resolve_departments(data.department_erp_id, required=True) if data.department_erp_id else None,
+        "designation_id": references.resolve_designations(data.designation_erp_id, required=True) if data.designation_erp_id else None,
+        "shift_id": references.resolve_shifts(data.shift_erp_id, required=True) if data.shift_erp_id else None,
+        "reporting_manager_id": references.resolve_employees(data.reporting_manager_erp_id, required=True) if data.reporting_manager_erp_id else None,
+    }
     existing = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
     if existing is None:
         fields = data.model_dump(exclude_unset=True)
@@ -61,7 +86,7 @@ async def _apply_employee_upsert(
             onboarding = EmployeeOnboardingCreate.model_validate(fields)
         except ValidationError as exc:
             raise HTTPException(status_code=422, detail=exc.errors()) from exc
-        employee = await _create_employee_from_erp(onboarding, user_manager, session, commit=False)
+        employee = await _create_employee_from_erp(onboarding, user_manager, session, commit=False, resolved_refs=resolved_refs)
         return employee.id
 
     if "employee_code" in data.model_fields_set and not data.employee_code:
@@ -84,8 +109,27 @@ async def _apply_employee_upsert(
             "create_user_account",
             "username",
             "initial_password",
+            "unit_erp_id",
+            "department_erp_id",
+            "designation_erp_id",
+            "shift_erp_id",
+            "reporting_manager_erp_id",
         },
         exclude_unset=True,
+    )
+    reference_field_names = {
+        "unit_id": "unit_erp_id",
+        "department_id": "department_erp_id",
+        "designation_id": "designation_erp_id",
+        "shift_id": "shift_erp_id",
+        "reporting_manager_id": "reporting_manager_erp_id",
+    }
+    update_fields.update(
+        {
+            local_field: resolved_refs[local_field]
+            for local_field, erp_field in reference_field_names.items()
+            if erp_field in data.model_fields_set
+        }
     )
     previous_status = existing.status
     requested_status = update_fields.pop("status", None)
@@ -177,12 +221,20 @@ async def upsert_employees_bulk(
     result = new_batch("employees.bulk", batch_id, len(payload.employees))
     # One lock statement for the whole page instead of one per employee.
     await acquire_erp_upsert_locks(session, "employee", [item.erp_id for item in payload.employees])
+    reference_map = await ErpReferenceMap.create(
+        session,
+        unit={item.unit_erp_id for item in payload.employees if item.unit_erp_id},
+        department={item.department_erp_id for item in payload.employees if item.department_erp_id},
+        designation={item.designation_erp_id for item in payload.employees if item.designation_erp_id},
+        shift={item.shift_erp_id for item in payload.employees if item.shift_erp_id},
+        employee={item.reporting_manager_erp_id for item in payload.employees if item.reporting_manager_erp_id},
+    )
     for item in payload.employees:
         try:
             # A savepoint per employee: a rejected row rolls back only itself,
             # so the rest of the page can still be accepted in one transaction.
             async with session.begin_nested():
-                employee_id = await _apply_employee_upsert(item.erp_id, item, user_manager, session)
+                employee_id = await _apply_employee_upsert(item.erp_id, item, user_manager, session, reference_map)
                 await session.flush()
             result.add_accepted(item.erp_id, employee_id)
         except Exception as exc:
@@ -196,33 +248,43 @@ async def upsert_employees_bulk(
 
 
 @router.patch(
-    "/{employee_id}/deactivate",
+    "/by-erp-id/{erp_id}/deactivate",
     response_model=EmployeeRead,
-    summary="ERP deactivate employee",
+    summary="Deactivate employee by ERP identity",
+    description="Deactivates the employee identified by the ERP-owned erp_id; no HRMS numeric employee ID is required.",
     dependencies=[Depends(require_erp_scope("employees:write"))],
 )
 async def deactivate_employee_from_erp(
-    employee_id: int,
+    erp_id: str,
     payload: EmployeeDeactivateRequest | None = None,
     session: Annotated[AsyncSession, Depends(get_async_session)] = None,
 ) -> EmployeeRead:
+    employee = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
+    if employee is None:
+        from core.erp_sync import UnresolvedErpReferenceError
+        raise UnresolvedErpReferenceError("employee", erp_id)
     return await EmployeeService(session).deactivate_employee(
-        employee_id,
+        employee.id,
         exit_date=payload.exit_date if payload else None,
         exit_reason=payload.exit_reason if payload else None,
     )
 
 
 @router.patch(
-    "/{employee_id}/activate",
+    "/by-erp-id/{erp_id}/activate",
     response_model=EmployeeRead,
-    summary="ERP activate employee",
+    summary="Activate employee by ERP identity",
+    description="Activates the employee identified by the ERP-owned erp_id; no HRMS numeric employee ID is required.",
     dependencies=[Depends(require_erp_scope("employees:write"))],
 )
 async def activate_employee_from_erp(
-    employee_id: int, session: Annotated[AsyncSession, Depends(get_async_session)]
+    erp_id: str, session: Annotated[AsyncSession, Depends(get_async_session)]
 ) -> EmployeeRead:
-    return await EmployeeService(session).activate_employee(employee_id)
+    employee = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
+    if employee is None:
+        from core.erp_sync import UnresolvedErpReferenceError
+        raise UnresolvedErpReferenceError("employee", erp_id)
+    return await EmployeeService(session).activate_employee(employee.id)
 
 
 async def _create_employee_from_erp(
@@ -230,6 +292,7 @@ async def _create_employee_from_erp(
     user_manager: UserManager,
     session: AsyncSession,
     commit: bool = True,
+    resolved_refs: dict[str, int | None] | None = None,
 ) -> Employee:
     """Provision the employee and linked login from the ERP source of truth."""
     if not data.phone_number or not data.initial_password:
@@ -269,8 +332,15 @@ async def _create_employee_from_erp(
         await session.flush()
         employee_data = data.model_copy(update={"user_id": user.id})
         employee_data = employee_data.model_dump(
-            exclude={"create_user_account", "username", "initial_password"}, exclude_unset=True
+            exclude={"create_user_account", "username", "initial_password", "unit_erp_id", "department_erp_id", "designation_erp_id", "shift_erp_id", "reporting_manager_erp_id", "unit_id", "department_id", "designation_id", "shift_id", "reporting_manager_id"}, exclude_unset=True
         )
+        employee_data.update(resolved_refs or {
+            "unit_id": await resolve_unit_id(session, data.unit_erp_id),
+            "department_id": await resolve_department_id(session, data.department_erp_id),
+            "designation_id": await resolve_designation_id(session, data.designation_erp_id),
+            "shift_id": await resolve_shift_id(session, data.shift_erp_id),
+            "reporting_manager_id": await resolve_employee_id(session, data.reporting_manager_erp_id),
+        })
         employee = await EmployeeService(session).create_employee(EmployeeCreate(**employee_data), commit=False)
         if commit:
             await session.commit()

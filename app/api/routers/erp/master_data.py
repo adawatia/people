@@ -28,6 +28,7 @@ from core.erp_batch import (
     record_batch,
     resolve_batch_id,
 )
+from core.erp_sync import ErpReferenceMap
 from schemas import (
     DepartmentRead,
     OrganizationRead,
@@ -162,7 +163,8 @@ async def upsert_department(
     summary="Idempotently upsert multiple ERP departments",
     description=(
         "Applies the same rules as the single department upsert. Send units first: "
-        "`unit_id` is the local unit id resolved from the unit upsert response."
+        "`unit_erp_id` is the stable ERP unit identity, resolved by HRMS. "
+        "Unknown references are retryable so the ERP can sync the unit and retry."
     ),
 )
 async def upsert_departments_bulk(
@@ -174,10 +176,13 @@ async def upsert_departments_bulk(
 ) -> ErpBatchResult:
     service = OrgService(session)
     result = new_batch("departments.bulk", batch_id, len(payload.departments))
+    reference_map = await ErpReferenceMap.create(
+        session, unit={item.unit_erp_id for item in payload.departments if item.unit_erp_id}
+    )
 
     async def apply(item) -> int:
         fields = item.model_dump(exclude={"erp_id"}, exclude_unset=True)
-        department = await service.upsert_department(item.erp_id, DepartmentUpsert(**fields))
+        department = await service.upsert_department(item.erp_id, DepartmentUpsert(**fields), reference_map=reference_map)
         return department.id
 
     await _apply_bulk(payload.departments, apply, session, result)

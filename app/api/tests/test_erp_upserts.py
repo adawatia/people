@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException
 
 from core.database import async_session_maker
-from db.models import AuthSession, User, now_ist
+from db.models import AuthSession, Employee, User, now_ist
 from routers.erp.employees import upsert_employee_from_erp
 from schemas.designations import DesignationUpdate
 from schemas.employees import EmployeeCreate, EmployeeUpsert
@@ -45,7 +45,7 @@ async def test_erp_master_upserts_preserve_omitted_fields_and_support_retirement
             await org_service.upsert_department(department_id, DepartmentUpsert(name="Incomplete"))
         assert missing_department.value.status_code == 422
         department = await org_service.upsert_department(
-            department_id, DepartmentUpsert(name=f"Dept {suffix}", unit_id=unit.id, code=f"D{suffix}")
+            department_id, DepartmentUpsert(name=f"Dept {suffix}", unit_erp_id=unit.erp_id, code=f"D{suffix}")
         )
         department = await org_service.upsert_department(department_id, DepartmentUpsert(is_active=False))
         assert department.name == f"Dept {suffix}" and department.code == f"D{suffix}"
@@ -131,6 +131,32 @@ async def test_employee_upsert_preserves_password_and_reconciles_login_status():
 
 
 @pytest.mark.asyncio
+async def test_employee_upsert_applies_resolved_erp_reference_updates():
+    suffix = uuid.uuid4().hex[:8]
+    async with async_session_maker() as session:
+        org_service = OrgService(session)
+        await org_service.upsert_organization(f"org-ref-{suffix}", OrganizationCreate(name=f"Ref Org {suffix}"))
+        first_unit = await org_service.upsert_unit(f"unit-a-{suffix}", UnitUpdate(name=f"Unit A {suffix}"))
+        second_unit = await org_service.upsert_unit(f"unit-b-{suffix}", UnitUpdate(name=f"Unit B {suffix}"))
+        employee = Employee(
+            erp_id=f"employee-{suffix}",
+            employee_code=f"E{suffix}",
+            first_name="Reference",
+            unit_id=first_unit.id,
+        )
+        session.add(employee)
+        await session.commit()
+
+        updated = await upsert_employee_from_erp(
+            employee.erp_id,
+            EmployeeUpsert(unit_erp_id=second_unit.erp_id),
+            SimpleNamespace(),
+            session,
+        )
+        assert updated.unit_id == second_unit.id
+
+
+@pytest.mark.asyncio
 async def test_inactive_org_parents_block_new_assignments_without_cascading_child_flags():
     suffix = uuid.uuid4().hex[:8]
     async with async_session_maker() as session:
@@ -140,7 +166,7 @@ async def test_inactive_org_parents_block_new_assignments_without_cascading_chil
             f"unit-parent-{suffix}", UnitUpdate(name=f"Parent Unit {suffix}", code=f"U{suffix}")
         )
         department = await org_service.upsert_department(
-            f"dept-parent-{suffix}", DepartmentUpsert(name=f"Parent Dept {suffix}", unit_id=unit.id)
+            f"dept-parent-{suffix}", DepartmentUpsert(name=f"Parent Dept {suffix}", unit_erp_id=unit.erp_id)
         )
         employee = await EmployeeService(session).create_employee(
             EmployeeCreate(
@@ -153,7 +179,7 @@ async def test_inactive_org_parents_block_new_assignments_without_cascading_chil
         shift_service = ShiftService(session)
         shift = await shift_service.upsert_shift(
             f"shift-parent-{suffix}",
-            ShiftUpsert(name=f"Parent Shift {suffix}", start_time="09:00", end_time="18:00", unit_id=unit.id),
+            ShiftUpsert(name=f"Parent Shift {suffix}", start_time="09:00", end_time="18:00", unit_erp_id=unit.erp_id),
         )
         inactive_designation = await DesignationService(session).upsert_designation(
             f"designation-parent-{suffix}",
@@ -172,7 +198,7 @@ async def test_inactive_org_parents_block_new_assignments_without_cascading_chil
         assert listed_department.is_active is True and listed_department.unit_is_active is False
         with pytest.raises(HTTPException) as inactive_department:
             await org_service.upsert_department(
-                f"dept-new-{suffix}", DepartmentUpsert(name=f"New Dept {suffix}", unit_id=unit.id)
+                f"dept-new-{suffix}", DepartmentUpsert(name=f"New Dept {suffix}", unit_erp_id=unit.erp_id)
             )
         assert inactive_department.value.status_code == 409
         with pytest.raises(HTTPException) as employee_assignment:

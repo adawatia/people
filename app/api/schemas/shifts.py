@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ShiftBase(BaseModel):
@@ -46,7 +46,8 @@ class ShiftUpdate(BaseModel):
 
 
 class ShiftUpsert(ShiftUpdate):
-    unit_id: int | None = None
+    unit_erp_id: str | None = Field(default=None, min_length=1)
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"name": "General", "code": "GEN", "start_time": "09:00", "end_time": "18:00", "unit_erp_id": "UNIT-LDH", "is_active": True}})
 
 
 class ShiftRead(ShiftBase):
@@ -72,6 +73,25 @@ class BulkShiftAssignmentCreate(BaseModel):
     unit_id: int | None = None
 
 
+class ErpShiftAssignmentCreate(BaseModel):
+    employee_erp_id: str = Field(min_length=1)
+    shift_erp_id: str = Field(min_length=1)
+    effective_from: date
+    effective_to: date | None = None
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"employee_erp_id": "EMP-1001", "shift_erp_id": "SHIFT-GEN", "effective_from": "2026-09-20"}})
+
+
+class ErpBulkShiftAssignmentCreate(BaseModel):
+    shift_erp_id: str = Field(min_length=1)
+    effective_from: date
+    effective_to: date | None = None
+    employee_erp_ids: list[str] = Field(default_factory=list, max_length=1000)
+    department_erp_id: str | None = Field(default=None, min_length=1)
+    unit_erp_id: str | None = Field(default=None, min_length=1)
+
+    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": {"shift_erp_id": "SHIFT-GEN", "effective_from": "2026-09-20", "employee_erp_ids": ["EMP-1001", "EMP-1002"], "department_erp_id": "DEPT-ENG", "unit_erp_id": "UNIT-LDH"}})
+
+
 class ShiftAssignmentRead(BaseModel):
     id: int
     employee_id: int
@@ -90,6 +110,22 @@ class ShiftAssignmentRead(BaseModel):
     employee_code: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ErpShiftAssignmentRead(BaseModel):
+    """ERP-safe assignment response without HRMS surrogate identifiers."""
+
+    employee_erp_id: str
+    shift_erp_id: str
+    effective_from: date
+    effective_to: date | None = None
+    status: str
+    shift_name: str | None = None
+    shift_code: str | None = None
+    start_time: str | None = None
+    end_time: str | None = None
+    employee_name: str | None = None
+    employee_code: str | None = None
 
 
 class ShiftWindowDetail(BaseModel):

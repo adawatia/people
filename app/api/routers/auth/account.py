@@ -127,19 +127,21 @@ async def hr_password_reset(
 
 
 @erp_router.post(
-    "/employees/{employee_id}/password-reset",
-    summary="ERP set employee temporary password",
+    "/employees/by-erp-id/{erp_id}/password-reset",
+    summary="Set temporary password by ERP employee identity",
+    description="Resets the linked account for the employee identified by ERP erp_id, revokes existing sessions, and requires a password change.",
     dependencies=[Depends(require_erp_scope("identity:write"))],
 )
 async def erp_password_reset(
-    employee_id: int,
+    erp_id: str,
     payload: TemporaryPasswordRequest,
     request: Request,
     manager: UserManager = Depends(get_user_manager),
     session: AsyncSession = Depends(get_async_session),
 ):
-    employee = await session.get(Employee, employee_id)
+    employee = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
     if employee is None:
-        raise HTTPException(status_code=404, detail="Employee not found")
+        from core.erp_sync import UnresolvedErpReferenceError
+        raise UnresolvedErpReferenceError("employee", erp_id)
     return await _reset_password(employee, payload, manager, session, request=request, source="erp")
 

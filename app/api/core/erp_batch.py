@@ -28,7 +28,7 @@ from fastapi import Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
-from core.erp_sync import error_text
+from core.erp_sync import UnresolvedErpReferenceError, error_text
 from db.models import ErpSyncBatch, now_ist
 
 logger = logging.getLogger("hrms.erp")
@@ -166,6 +166,8 @@ def classify_erp_error(exc: BaseException) -> tuple[str, str, bool]:
     """
     if isinstance(exc, ErpItemError):
         return exc.code, exc.message, exc.retryable
+    if isinstance(exc, UnresolvedErpReferenceError):
+        return exc.code, error_text(exc.detail), True
     if isinstance(exc, HTTPException):
         return (
             _http_code(exc.status_code),

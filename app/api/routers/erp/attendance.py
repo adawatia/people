@@ -44,8 +44,8 @@ from core.erp_batch import (
     record_batch,
     resolve_batch_id,
 )
-from core.erp_sync import acquire_erp_upsert_locks
-from db.models import AttendanceRecord, Employee, Shift, now_ist
+from core.erp_sync import ErpReferenceMap, UnresolvedErpReferenceError, acquire_erp_upsert_locks
+from db.models import AttendanceRecord, Employee, now_ist
 from schemas.attendance import ErpAttendanceRecordBulkCreate, ErpAttendanceRecordCreate
 
 router = APIRouter(prefix="/integrations/erp/attendance", tags=["erp-attendance"])
@@ -63,7 +63,7 @@ TRACKED_FIELDS = (
 
 
 def _resolved_employee_id(item: ErpAttendanceRecordCreate, ids: set[int], codes: dict[str, int]) -> int | None:
-    if item.employee_id in ids:
+    if getattr(item, "employee_id", None) in ids:
         return item.employee_id
     return codes.get(item.employee_code)
 
@@ -203,7 +203,24 @@ async def sync_records(
     result = new_batch("attendance.records.bulk", batch_id or uuid.uuid4().hex, len(records))
     for start in range(0, len(records), CHUNK_SIZE):
         chunk = records[start : start + CHUNK_SIZE]
-        requested_ids = {item.employee_id for item in chunk if item.employee_id is not None}
+        requested_erp_ids = {item.employee_erp_id for item in chunk if item.employee_erp_id}
+        references = await ErpReferenceMap.create(
+            session,
+            employee=requested_erp_ids,
+            shift={item.shift_erp_id for item in chunk if item.shift_erp_id},
+        )
+        requested_ids: set[int] = set()
+        resolved_items = []
+        for item in chunk:
+            local_employee_id = references.resolve_employees(item.employee_erp_id) if item.employee_erp_id else None
+            if item.employee_erp_id and local_employee_id is None:
+                local_employee_id = -1
+            local_fields = {"employee_id": local_employee_id}
+            if "shift_erp_id" in item.model_fields_set:
+                local_fields["shift_id"] = references.resolve_shifts(item.shift_erp_id) if item.shift_erp_id else None
+            resolved_items.append(item.model_copy(update=local_fields))
+            if local_employee_id is not None:
+                requested_ids.add(local_employee_id)
         requested_codes = {item.employee_code for item in chunk if item.employee_code}
         employee_ids = (
             set(await session.scalars(select(Employee.id).where(Employee.id.in_(requested_ids))))
@@ -221,12 +238,8 @@ async def sync_records(
             if requested_codes
             else {}
         )
-        chunk_shift_ids = {item.shift_id for item in chunk if item.shift_id is not None}
-        shift_ids = (
-            set(await session.scalars(select(Shift.id).where(Shift.id.in_(chunk_shift_ids))))
-            if chunk_shift_ids
-            else set()
-        )
+        chunk_shift_ids = {references.resolve_shifts(item.shift_erp_id) for item in chunk if item.shift_erp_id}
+        shift_ids = {shift_id for shift_id in chunk_shift_ids if shift_id is not None}
         chunk_record_ids = {item.erp_record_id for item in chunk}
         event_rows = (
             (
@@ -242,7 +255,7 @@ async def sync_records(
         events = {row.erp_record_id: row for row in event_rows}
         date_keys = {
             (emp_id, item.attendance_date)
-            for item in chunk
+            for item in resolved_items
             if (emp_id := _resolved_employee_id(item, employee_ids, employee_codes)) is not None
         }
         date_rows = (
@@ -270,11 +283,15 @@ async def sync_records(
         )
 
         outcomes: list[tuple[str, str, int | None]] = []
-        for item in chunk:
-            employee_id = _resolved_employee_id(item, employee_ids, employee_codes)
+        for item in resolved_items:
             try:
+                if item.employee_erp_id and item.employee_id == -1:
+                    raise UnresolvedErpReferenceError("employee", item.employee_erp_id)
+                employee_id = _resolved_employee_id(item, employee_ids, employee_codes)
                 if employee_id is None:
                     raise ErpItemError("EMPLOYEE_NOT_FOUND", "Employee not found", retryable=False)
+                if item.shift_erp_id and item.shift_id is None:
+                    raise UnresolvedErpReferenceError("shift", item.shift_erp_id)
                 async with session.begin_nested():
                     status, local_id = await _apply_item(
                         session,
