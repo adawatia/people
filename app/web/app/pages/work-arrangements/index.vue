@@ -210,7 +210,7 @@ async function confirmCancellation() {
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
           :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-          search-placeholder="Search work arrangements"
+          search-placeholder="Search requests"
           @clear="list.clear"
         >
           <template #quick>
@@ -227,19 +227,16 @@ async function confirmCancellation() {
             </UButton>
           </template>
         </ListControls>
-        <div
+        <ListSkeleton
           v-if="pending && !requests"
-          class="grid gap-4 p-5 sm:grid-cols-2"
-        >
-          <USkeleton
-            v-for="index in 4"
-            :key="index"
-            class="h-40 rounded-2xl"
-          />
-        </div>
+          variant="cards"
+          :count="4"
+          class="p-5 !mt-0"
+        />
         <div
           v-if="filtered.length"
           class="grid gap-0 divide-y divide-[var(--people-border)] lg:grid-cols-2 lg:divide-x lg:divide-y-0"
+          :class="{ 'people-refetching': pending }"
         >
           <article
             v-for="item in filtered"
@@ -331,7 +328,8 @@ async function confirmCancellation() {
         v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
         :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
-        search-placeholder="Search employee name or code"
+        search-placeholder="Search name or code"
+        table-sorted
         @clear="list.clear"
       >
         <template #quick>
@@ -348,16 +346,11 @@ async function confirmCancellation() {
           </UButton>
         </template>
       </ListControls>
-      <div
+      <ListSkeleton
         v-if="pending && !requests"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="index in 5"
-          :key="index"
-          class="h-14 w-full"
-        />
-      </div>
+        variant="rows"
+        :count="5"
+      />
       <UAlert
         v-if="error"
         class="m-5"
@@ -369,50 +362,128 @@ async function confirmCancellation() {
       />
       <div
         v-if="filtered.length"
-        class="divide-y divide-[var(--people-border)]"
+        :class="{ 'people-refetching': pending }"
       >
-        <article
-          v-for="item in filtered"
-          :key="item.id"
-          class="flex flex-wrap items-center gap-3 p-5 sm:px-6"
-        >
-          <EmployeeAvatar
-            :src="item.employee_photo_url"
-            :name="item.employee_name || `Employee #${item.employee_id}`"
-          />
-          <div class="min-w-0 flex-1">
-            <p class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </p>
-            <p class="text-xs text-muted">
-              {{ configFor(item.arrangement_type).label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
-            </p>
-            <p class="mt-1 text-sm text-muted">
-              {{ item.reason }}
-            </p>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <StatusBadge :status="item.status" />
-            <ApprovalTrail :summary="item.approval_summary" />
-            <UDropdownMenu
-              :items="[[
-                { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
-                { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
-              ]]"
-              :content="{ align: 'end' }"
-            >
-              <UTooltip :text="t('workflow.actions.moreOptions')">
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  :aria-label="t('workflow.actions.moreOptions')"
+        <div class="divide-y divide-[var(--people-border)] md:hidden">
+          <article
+            v-for="item in filtered"
+            :key="item.id"
+            class="flex items-start gap-3 p-4"
+          >
+            <EmployeeAvatar
+              :src="item.employee_photo_url"
+              :name="item.employee_name || `Employee #${item.employee_id}`"
+            />
+            <div class="min-w-0 flex-1">
+              <p class="font-semibold">
+                {{ item.employee_name || `Employee #${item.employee_id}` }}
+              </p>
+              <p class="text-xs text-muted">
+                {{ configFor(item.arrangement_type).label }} · {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
+              </p>
+              <p class="mt-1 text-sm text-muted">
+                {{ item.reason }}
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <StatusBadge :status="item.status" />
+              <ApprovalTrail :summary="item.approval_summary" />
+              <UDropdownMenu
+                :items="[[
+                  { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
+                  { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
+                ]]"
+                :content="{ align: 'end' }"
+              >
+                <UTooltip :text="t('workflow.actions.moreOptions')">
+                  <UButton
+                    icon="i-lucide-ellipsis-vertical"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :aria-label="t('workflow.actions.moreOptions')"
+                  />
+                </UTooltip>
+              </UDropdownMenu>
+            </div>
+          </article>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="people-table min-w-[780px]">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Arrangement</th>
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Dates"
+                  column="created_at"
                 />
-              </UTooltip>
-            </UDropdownMenu>
-          </div>
-        </article>
+                <th>Reason</th>
+                <ListSortableTh
+                  v-model:sort-by="list.sortBy.value"
+                  v-model:sort-order="list.sortOrder.value"
+                  label="Status"
+                  column="status"
+                />
+                <th class="text-right">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in filtered"
+                :key="item.id"
+              >
+                <td>
+                  <div class="flex items-center gap-2.5">
+                    <EmployeeAvatar
+                      :src="item.employee_photo_url"
+                      :name="item.employee_name || `Employee #${item.employee_id}`"
+                      size="sm"
+                    />
+                    <span class="font-semibold">{{ item.employee_name || `Employee #${item.employee_id}` }}</span>
+                  </div>
+                </td>
+                <td>{{ configFor(item.arrangement_type).label }}</td>
+                <td class="whitespace-nowrap">
+                  {{ formatDate(item.from_date) }}<span v-if="item.to_date !== item.from_date"> – {{ formatDate(item.to_date) }}</span>
+                </td>
+                <td class="max-w-xs truncate text-muted">
+                  {{ item.reason }}
+                </td>
+                <td>
+                  <div class="flex items-center gap-1.5">
+                    <StatusBadge :status="item.status" />
+                    <ApprovalTrail :summary="item.approval_summary" />
+                  </div>
+                </td>
+                <td class="text-right">
+                  <UDropdownMenu
+                    :items="[[
+                      { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) },
+                      { label: `Copy ID #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyArrangementId(item.id) }
+                    ]]"
+                    :content="{ align: 'end' }"
+                  >
+                    <UTooltip :text="t('workflow.actions.moreOptions')">
+                      <UButton
+                        icon="i-lucide-ellipsis-vertical"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                        :aria-label="t('workflow.actions.moreOptions')"
+                      />
+                    </UTooltip>
+                  </UDropdownMenu>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
       <ListEmptyState
         v-else-if="!pending && !error"

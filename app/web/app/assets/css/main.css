@@ -51,11 +51,16 @@
   --people-peach-ink: #9a4f0a;
   --people-yellow-ink: #925d07;
   --people-rose-ink: #b42336;
-  --emploi-logo-badge: #287448;
-  --emploi-logo-slot: #bdddc5;
-  --emploi-logo-person: #ffffff;
-  --emploi-logo-text: #123f27;
-  --emploi-logo-sub: #617168;
+  --hr365-logo-badge: #287448;
+  --hr365-logo-slot: #bdddc5;
+  --hr365-logo-person: #ffffff;
+  --hr365-logo-text: #123f27;
+  --hr365-logo-sub: #617168;
+  --emploi-logo-badge: var(--hr365-logo-badge);
+  --emploi-logo-slot: var(--hr365-logo-slot);
+  --emploi-logo-person: var(--hr365-logo-person);
+  --emploi-logo-text: var(--hr365-logo-text);
+  --emploi-logo-sub: var(--hr365-logo-sub);
 }
 
 html, body { background: var(--people-canvas); }
@@ -65,7 +70,7 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 @utility people-card {
   border: 1px solid var(--people-border);
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--people-surface) 96%, transparent);
+  background: var(--people-surface);
 }
 
 @utility people-icon {
@@ -107,11 +112,16 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   --people-peach-ink: #fab387;
   --people-yellow-ink: #f9e2af;
   --people-rose-ink: #f38ba8;
-  --emploi-logo-badge: #a6e3a1;
-  --emploi-logo-slot: #313244;
-  --emploi-logo-person: #181825;
-  --emploi-logo-text: #cdd6f4;
-  --emploi-logo-sub: #a6adc8;
+  --hr365-logo-badge: #a6e3a1;
+  --hr365-logo-slot: #313244;
+  --hr365-logo-person: #181825;
+  --hr365-logo-text: #cdd6f4;
+  --hr365-logo-sub: #a6adc8;
+  --emploi-logo-badge: var(--hr365-logo-badge);
+  --emploi-logo-slot: var(--hr365-logo-slot);
+  --emploi-logo-person: var(--hr365-logo-person);
+  --emploi-logo-text: var(--hr365-logo-text);
+  --emploi-logo-sub: var(--hr365-logo-sub);
 }
 
 @layer base {
@@ -125,6 +135,70 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 @utility people-page { min-width: 0; }
 @utility people-remote-select { display: flex; align-items: center; gap: 4px; width: 100%; min-width: 0; }
 @utility people-data-feedback { margin-block: 12px; color: var(--people-muted); font-size: 13px; line-height: 1.6; }
+@utility people-refetching { opacity: 0.6; transition: opacity 200ms ease; pointer-events: none; }
+
+@utility people-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+
+  & thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--people-canvas);
+    border-bottom: 1px solid var(--people-border);
+    padding: 0.625rem 0.875rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--people-muted);
+    white-space: nowrap;
+  }
+
+  & tbody tr {
+    border-bottom: 1px solid var(--people-border);
+    transition: background-color 120ms ease;
+  }
+
+  & tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  & tbody tr:hover {
+    background: color-mix(in srgb, var(--people-forest) 28%, transparent);
+  }
+
+  & tbody td {
+    padding: 0.625rem 0.875rem;
+    vertical-align: middle;
+  }
+}
+
+@keyframes people-indeterminate {
+  0% { transform: translateX(-100%) scaleX(0.35); }
+  50% { transform: translateX(60%) scaleX(0.6); }
+  100% { transform: translateX(220%) scaleX(0.35); }
+}
+
+@utility people-progress-bar {
+  transform-origin: left center;
+  animation: people-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .people-progress-bar {
+    animation: none;
+    transform: translateX(0) scaleX(1);
+  }
+  .people-refetching {
+    transition: none;
+  }
+}
 
 @utility hr365-wordmark {
   display: inline-flex;
@@ -134,7 +208,7 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
   letter-spacing: -0.025em;
   line-height: 1;
 }
-@utility hr365-wordmark-hr { font-weight: 800; color: var(--emploi-logo-text); }
+@utility hr365-wordmark-hr { font-weight: 800; color: var(--hr365-logo-text); }
 @utility hr365-wordmark-num { font-weight: 600; color: var(--ui-primary); }
 @utility hr365-wordmark-deg { position: relative; top: -0.26em; font-weight: 700; color: var(--ui-primary); font-size: 0.74em; margin-left: 1px; }
 

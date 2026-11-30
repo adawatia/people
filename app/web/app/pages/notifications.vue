@@ -97,7 +97,7 @@ async function markAll() {
     <ListControls
       v-model:search="list.search.value"
       :active="list.active.value"
-      search-placeholder="Search notification titles"
+      search-placeholder="Search notifications"
       @clear="list.clear"
     >
       <template #quick>
@@ -128,16 +128,11 @@ async function markAll() {
       v-else
       class="people-card mt-5 overflow-hidden"
     >
-      <div
+      <ListSkeleton
         v-if="pending && !notifications"
-        class="space-y-3 p-5"
-      >
-        <USkeleton
-          v-for="i in 5"
-          :key="i"
-          class="h-20 w-full"
-        />
-      </div>
+        variant="rows"
+        :count="5"
+      />
       <ListEmptyState
         v-else-if="!error && !visible.length"
         :title="list.active.value ? 'No matching notifications' : 'You’re all caught up'"
@@ -148,6 +143,7 @@ async function markAll() {
       />
       <div
         v-else-if="visible.length"
+        :class="{ 'people-refetching': pending }"
         class="divide-y divide-[var(--people-border)]"
       >
         <div

@@ -106,7 +106,7 @@ const summaryItems = computed(() => [
       v-model:sort-order="list.sortOrder.value"
       :sorts="sortOptions"
       :active="list.active.value"
-      search-placeholder="Search holiday calendars"
+      search-placeholder="Search calendars"
       @clear="list.clear"
     >
       <UFormField
@@ -270,22 +270,22 @@ const summaryItems = computed(() => [
                 tabindex="0"
                 aria-label="Holiday table"
               >
-                <table class="w-full min-w-[640px] text-left text-sm">
-                  <thead class="bg-muted/5 text-xs uppercase tracking-wide text-muted">
+                <table class="people-table min-w-[640px]">
+                  <thead>
                     <tr>
-                      <th class="px-6 py-3 font-semibold">
+                      <th>
                         Date
                       </th>
-                      <th class="px-4 py-3 font-semibold">
+                      <th>
                         Day
                       </th>
-                      <th class="px-4 py-3 font-semibold">
+                      <th>
                         Holiday
                       </th>
-                      <th class="px-4 py-3 font-semibold">
+                      <th>
                         Type
                       </th>
-                      <th class="px-6 py-3 font-semibold">
+                      <th>
                         Description
                       </th>
                     </tr>

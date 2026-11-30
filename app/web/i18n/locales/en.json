@@ -364,7 +364,7 @@
       "attendance": "Attendance matrix",
       "leave": "Leave summary"
     },
-    "searchPlaceholder": "Search employee name or code",
+    "searchPlaceholder": "Search name or code",
     "sorts": {
       "employeeCode": "Employee code",
       "name": "Name"
@@ -444,5 +444,38 @@
       "setupKey": "Setup key",
       "setupKeyInstructions": "In your authenticator app choose “Enter a setup key” and pick Time-based."
     }
+  },
+  "pwa": {
+    "updateTitle": "Update available",
+    "updateDescription": "A new version of HR365° is ready. Reload to apply updates.",
+    "reload": "Reload",
+    "later": "Later",
+    "installTitle": "Install HR365°",
+    "installDescription": "Add HR365° to your device for faster launch and an app-like workspace.",
+    "installAction": "Install app",
+    "notNow": "Not now",
+    "iosInstallDescription": "Tap the Share button in Safari, then choose “Add to Home Screen”."
+  },
+  "notificationsCenter": {
+    "view": "View",
+    "enableDesktop": "Desktop alerts",
+    "desktopOn": "Alerts on",
+    "desktopEnabledTitle": "Desktop alerts enabled",
+    "desktopEnabledDesc": "You will receive pop-up alerts when new notifications arrive.",
+    "desktopBlockedTitle": "Notifications blocked",
+    "desktopBlockedDesc": "Allow notifications for this site in your browser settings to enable desktop alerts.",
+    "emptyTitle": "No recent notifications",
+    "emptyDesc": "New updates and approval alerts will appear here.",
+    "viewAll": "View all notifications"
+  },
+  "banners": {
+    "regionLabel": "System banners",
+    "offlineTitle": "You are offline",
+    "offlineDescription": "Changes cannot be saved until your connection is restored.",
+    "onlineTitle": "Back online",
+    "mfaTitle": "Protect your account with two-factor authentication",
+    "mfaDescription": "Enable an authenticator app in Settings for stronger sign-in security.",
+    "reviewSecurity": "Review security",
+    "dismiss": "Dismiss"
   }
 }

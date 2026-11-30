@@ -11,6 +11,6 @@ const brandLabel = computed(() => (isTechnical.value ? 'HR365° — technical ad
     class="auth-brand"
     :aria-label="brandLabel"
   >
-    <EmploiLogo :size="38" />
+    <Hr365Logo :size="38" />
   </NuxtLink>
 </template>

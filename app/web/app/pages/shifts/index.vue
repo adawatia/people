@@ -82,7 +82,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-order="definitionList.sortOrder.value"
       :active="definitionList.active.value"
       :sorts="[{ label: 'Name', value: 'name' }, { label: 'Code', value: 'code' }, { label: 'Start time', value: 'start_time' }]"
-      search-placeholder="Search shift definitions"
+      search-placeholder="Search shifts"
       @clear="definitionList.clear"
     />
     <ListControls
@@ -92,7 +92,8 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:sort-order="assignmentList.sortOrder.value"
       :active="assignmentList.active.value"
       :sorts="[{ label: 'Effective date', value: 'effective_from' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search employee name or code"
+      search-placeholder="Search name or code"
+      table-sorted
       @clear="assignmentList.clear"
     />
     <UAlert
@@ -104,18 +105,14 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       title="Updates could not be loaded"
       description="We couldn’t refresh shift details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh shifts', onClick: () => refresh() }]"
-    /><div
+    /><ListSkeleton
       v-if="pending && !data"
-      class="mt-5 grid gap-4 md:grid-cols-2"
-    >
-      <USkeleton
-        v-for="i in 4"
-        :key="i"
-        class="h-40 rounded-2xl"
-      />
-    </div><section
+      variant="cards"
+      :count="4"
+    /><section
       v-else-if="tab === 'definitions'"
       class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      :class="{ 'people-refetching': pending }"
     >
       <article
         v-for="item in data?.shifts"
@@ -168,32 +165,86 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
         @reset="assignmentList.clear"
       /><div
         v-if="data?.assignments.length"
-        class="divide-y divide-(--people-border)"
+        :class="{ 'people-refetching': pending }"
       >
-        <article
-          v-for="item in data.assignments"
-          :key="item.id"
-          class="grid gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-center sm:px-6"
-        >
-          <div>
-            <p class="font-semibold">
-              {{ item.employee_name || `Employee #${item.employee_id}` }}
-            </p><p class="mt-1 text-xs text-muted">
-              {{ item.employee_code }}
-            </p>
-          </div><div>
-            <p class="font-medium">
-              {{ item.shift_name || `Shift #${item.shift_id}` }}
-            </p><p class="mt-1 text-xs text-muted">
-              From {{ item.effective_from }}<span v-if="item.effective_to"> to {{ item.effective_to }}</span>
-            </p>
-          </div><UBadge
-            :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
-            variant="soft"
+        <div class="divide-y divide-(--people-border) md:hidden">
+          <article
+            v-for="item in data.assignments"
+            :key="item.id"
+            class="grid gap-3 p-4"
           >
-            {{ item.status }}
-          </UBadge>
-        </article>
+            <div>
+              <p class="font-semibold">
+                {{ item.employee_name || `Employee #${item.employee_id}` }}
+              </p><p class="mt-1 text-xs text-muted">
+                {{ item.employee_code }}
+              </p>
+            </div><div>
+              <p class="font-medium">
+                {{ item.shift_name || `Shift #${item.shift_id}` }}
+              </p><p class="mt-1 text-xs text-muted">
+                From {{ item.effective_from }}<span v-if="item.effective_to"> to {{ item.effective_to }}</span>
+              </p>
+            </div><UBadge
+              :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
+              variant="soft"
+              class="w-fit"
+            >
+              {{ item.status }}
+            </UBadge>
+          </article>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="people-table min-w-[680px]">
+            <thead>
+              <tr>
+                <th>Employee</th>
+                <th>Code</th>
+                <th>Shift</th>
+                <ListSortableTh
+                  v-model:sort-by="assignmentList.sortBy.value"
+                  v-model:sort-order="assignmentList.sortOrder.value"
+                  label="Effective"
+                  column="effective_from"
+                />
+                <ListSortableTh
+                  v-model:sort-by="assignmentList.sortBy.value"
+                  v-model:sort-order="assignmentList.sortOrder.value"
+                  label="Status"
+                  column="status"
+                  align="right"
+                />
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in data.assignments"
+                :key="item.id"
+              >
+                <td class="font-semibold">
+                  {{ item.employee_name || `Employee #${item.employee_id}` }}
+                </td>
+                <td class="text-muted">
+                  {{ item.employee_code }}
+                </td>
+                <td>{{ item.shift_name || `Shift #${item.shift_id}` }}</td>
+                <td>
+                  {{ item.effective_from }}<span v-if="item.effective_to"> – {{ item.effective_to }}</span>
+                </td>
+                <td class="text-right">
+                  <UBadge
+                    :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
+                    variant="soft"
+                    size="sm"
+                  >
+                    {{ item.status }}
+                  </UBadge>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
     <ListEmptyState

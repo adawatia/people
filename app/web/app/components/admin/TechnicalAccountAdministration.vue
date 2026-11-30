@@ -342,21 +342,21 @@ function clearAccountFilters() {
       </div>
 
       <div class="hidden overflow-x-auto lg:block">
-        <table class="w-full min-w-[900px] text-left text-sm">
-          <thead class="border-b border-[var(--people-border)] text-xs uppercase tracking-wide text-muted">
+        <table class="people-table min-w-[900px]">
+          <thead>
             <tr>
-              <th class="px-3 py-3">
+              <th>
                 Account
-              </th><th class="px-3 py-3">
+              </th><th>
                 Role
-              </th><th class="px-3 py-3">
+              </th><th>
                 Security
-              </th><th class="px-3 py-3 text-right">
+              </th><th class="text-right">
                 Support actions
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--people-border)]">
+          <tbody>
             <tr
               v-for="account in data.items"
               :key="account.id"

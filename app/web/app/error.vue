@@ -13,7 +13,7 @@ const isUnavailable = computed(() => (props.error.statusCode ?? 500) >= 500)
       role="alert"
     >
       <div class="mb-9">
-        <EmploiLogo :size="30" />
+        <Hr365Logo :size="30" />
       </div>
       <h1 class="mb-4 text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
         {{ isUnavailable ? t('error.unavailableTitle') : t('error.notFoundTitle') }}

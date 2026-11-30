@@ -436,13 +436,13 @@ onMounted(async () => {
           Turn this on to require an authenticator code after every new password sign-in. Existing sessions are not interrupted.
         </p>
       </div>
-      <p
+      <div
         v-if="loadingMfa"
         role="status"
-        class="text-sm text-muted"
       >
-        Loading verification status…
-      </p>
+        <span class="sr-only">Loading verification status…</span>
+        <USkeleton class="h-10 w-64 rounded-lg" />
+      </div>
       <UAlert
         v-if="mfaStatusError"
         color="error"

@@ -1,6 +1,6 @@
 # AWS EC2 Deployment Guide — People HRMS
 
-A complete, production-grade guide for deploying the **People HRMS (Emploi)** monorepo on an **AWS EC2 `t3.small`** instance for testing and staging.
+A complete, production-grade guide for deploying the **HR365° HRMS** monorepo on an **AWS EC2 `t3.small`** instance for testing and staging.
 
 ---
 

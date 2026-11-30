@@ -16,17 +16,33 @@ watch([() => props.total, () => props.loading], () => {
 
 <template>
   <nav
+    v-if="total > 0 || loading"
     :aria-label="t('common.resultsPagination')"
-    class="my-4 flex flex-wrap items-center justify-between gap-4 border-t border-default pt-4"
+    class="my-4 flex flex-col gap-3 border-t border-[var(--people-border)] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
   >
-    <p
-      class="text-sm text-muted"
-      aria-live="polite"
-    >
-      {{ t('common.showingRange', { start, end, total, label: label || t('common.results') }) }}
-    </p>
-    <div class="hidden items-center gap-3 sm:flex">
-      <span class="text-sm text-muted">{{ t('common.pageOf', { page, pages }) }}</span>
+    <div class="flex items-center justify-between gap-3 sm:contents">
+      <p
+        class="text-sm text-muted tabular-nums"
+        aria-live="polite"
+      >
+        {{ t('common.showingRange', { start, end, total, label: label || t('common.results') }) }}
+      </p>
+      <UFormField
+        :label="t('common.rowsPerPage')"
+        orientation="horizontal"
+        class="shrink-0 sm:order-3"
+      >
+        <USelect
+          v-model="pageSize"
+          :items="[10, 25, 50, 100]"
+          :disabled="loading"
+          :aria-label="t('common.rowsPerPage')"
+          class="w-20 max-sm:min-h-11"
+        />
+      </UFormField>
+    </div>
+
+    <div class="hidden items-center justify-center sm:order-2 sm:flex">
       <UPagination
         v-model:page="page"
         :total="total"
@@ -35,20 +51,25 @@ watch([() => props.total, () => props.loading], () => {
         :sibling-count="1"
       />
     </div>
+
     <div class="flex w-full items-center justify-between gap-2 sm:hidden">
       <UButton
         variant="outline"
         color="neutral"
+        icon="i-lucide-chevron-left"
         class="min-h-11"
         :disabled="loading || page <= 1"
         @click="page--"
       >
         {{ t('common.previous') }}
       </UButton>
-      <span class="text-sm">{{ t('common.pageOf', { page, pages }) }}</span>
+      <span class="text-sm font-medium text-muted tabular-nums">
+        {{ t('common.pageOf', { page, pages }) }}
+      </span>
       <UButton
         variant="outline"
         color="neutral"
+        trailing-icon="i-lucide-chevron-right"
         class="min-h-11"
         :disabled="loading || page >= pages"
         @click="page++"
@@ -56,18 +77,5 @@ watch([() => props.total, () => props.loading], () => {
         {{ t('common.next') }}
       </UButton>
     </div>
-    <UFormField
-      :label="t('common.rowsPerPage')"
-      orientation="horizontal"
-      class="max-sm:w-full max-sm:justify-between"
-    >
-      <USelect
-        v-model="pageSize"
-        :items="[10, 25, 50, 100]"
-        :disabled="loading"
-        :aria-label="t('common.rowsPerPage')"
-        class="max-sm:min-h-11"
-      />
-    </UFormField>
   </nav>
 </template>

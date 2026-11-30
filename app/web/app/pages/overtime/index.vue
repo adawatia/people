@@ -173,7 +173,8 @@ const overtimeChartOption = computed<ECOption>(() => ({
           v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
           :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
-          :search-placeholder="selfService ? 'Search overtime records' : 'Search employee name or code'"
+          :search-placeholder="selfService ? 'Search overtime' : 'Search name or code'"
+          table-sorted
           @clear="list.clear"
         >
           <template #quick>
@@ -190,16 +191,11 @@ const overtimeChartOption = computed<ECOption>(() => ({
             </UButton>
           </template>
         </ListControls>
-        <div
+        <ListSkeleton
           v-if="pending && !data"
-          class="space-y-3 p-5"
-        >
-          <USkeleton
-            v-for="i in 4"
-            :key="i"
-            class="h-16 w-full"
-          />
-        </div>
+          variant="rows"
+          :count="4"
+        />
         <ListEmptyState
           v-else-if="!error && !filtered.length"
           title="No overtime records"
@@ -210,60 +206,140 @@ const overtimeChartOption = computed<ECOption>(() => ({
         />
         <div
           v-else-if="filtered.length"
-          class="divide-y divide-(--people-border)"
+          :class="{ 'people-refetching': pending }"
         >
-          <article
-            v-for="item in filtered"
-            :key="item.id"
-            class="grid gap-4 p-5 sm:grid-cols-[1fr_auto_auto] sm:items-center sm:px-6"
-          >
-            <div>
-              <p class="font-medium">
-                {{ selfService ? item.attendance_date || `Attendance record #${item.attendance_record_id}` : item.employee_name || `Employee #${item.employee_id}` }}
-              </p><p class="mt-1 text-xs text-muted">
-                {{ item.employee_code }} · {{ item.attendance_date }} · Reference #{{ item.id }}
-              </p>
-            </div><div class="grid grid-cols-2 gap-5 text-sm sm:text-right">
-              <div>
-                <p class="text-xs text-muted">
-                  Calculated
-                </p><p class="mt-1 font-semibold tabular-nums">
-                  {{ hours(item.calculated_minutes) }}
-                </p>
-              </div><div>
-                <p class="text-xs text-muted">
-                  Approved
-                </p><p class="mt-1 font-semibold tabular-nums">
-                  {{ hours(item.approved_minutes) }}
-                </p>
-              </div>
-            </div><div class="flex flex-wrap items-center justify-end gap-1.5">
-              <ApprovalTrail :summary="item.approval_summary" />
-              <StatusBadge :status="item.status" />
-              <UDropdownMenu
-                :items="[[
-                  ...(!selfService ? [{ label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }] : []),
-                  { label: `Copy reference #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
-                ]]"
-                :content="{ align: 'end' }"
-              >
-                <UTooltip :text="t('workflow.actions.moreOptions')">
-                  <UButton
-                    icon="i-lucide-ellipsis-vertical"
-                    color="neutral"
-                    variant="ghost"
-                    size="xs"
-                    :aria-label="t('workflow.actions.moreOptions')"
-                  />
-                </UTooltip>
-              </UDropdownMenu>
-            </div><p
-              v-if="item.rejection_reason"
-              class="text-sm text-error sm:col-span-3"
+          <div class="divide-y divide-(--people-border) md:hidden">
+            <article
+              v-for="item in filtered"
+              :key="item.id"
+              class="grid gap-4 p-4"
             >
-              {{ item.rejection_reason }}
-            </p>
-          </article>
+              <div>
+                <p class="font-medium">
+                  {{ selfService ? item.attendance_date || `Attendance record #${item.attendance_record_id}` : item.employee_name || `Employee #${item.employee_id}` }}
+                </p><p class="mt-1 text-xs text-muted">
+                  {{ item.employee_code }} · {{ item.attendance_date }} · Reference #{{ item.id }}
+                </p>
+              </div><div class="grid grid-cols-2 gap-5 text-sm">
+                <div>
+                  <p class="text-xs text-muted">
+                    Calculated
+                  </p><p class="mt-1 font-semibold tabular-nums">
+                    {{ hours(item.calculated_minutes) }}
+                  </p>
+                </div><div>
+                  <p class="text-xs text-muted">
+                    Approved
+                  </p><p class="mt-1 font-semibold tabular-nums">
+                    {{ hours(item.approved_minutes) }}
+                  </p>
+                </div>
+              </div><div class="flex flex-wrap items-center justify-end gap-1.5">
+                <ApprovalTrail :summary="item.approval_summary" />
+                <StatusBadge :status="item.status" />
+                <UDropdownMenu
+                  :items="[[
+                    ...(!selfService ? [{ label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }] : []),
+                    { label: `Copy reference #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
+                  ]]"
+                  :content="{ align: 'end' }"
+                >
+                  <UTooltip :text="t('workflow.actions.moreOptions')">
+                    <UButton
+                      icon="i-lucide-ellipsis-vertical"
+                      color="neutral"
+                      variant="ghost"
+                      size="xs"
+                      :aria-label="t('workflow.actions.moreOptions')"
+                    />
+                  </UTooltip>
+                </UDropdownMenu>
+              </div><p
+                v-if="item.rejection_reason"
+                class="text-sm text-error"
+              >
+                {{ item.rejection_reason }}
+              </p>
+            </article>
+          </div>
+
+          <div class="hidden overflow-x-auto md:block">
+            <table class="people-table min-w-[740px]">
+              <thead>
+                <tr>
+                  <th>{{ selfService ? 'Reference' : 'Employee' }}</th>
+                  <ListSortableTh
+                    v-model:sort-by="list.sortBy.value"
+                    v-model:sort-order="list.sortOrder.value"
+                    label="Date"
+                    column="attendance_date"
+                  />
+                  <th class="text-right">
+                    Calculated
+                  </th>
+                  <th class="text-right">
+                    Approved
+                  </th>
+                  <ListSortableTh
+                    v-model:sort-by="list.sortBy.value"
+                    v-model:sort-order="list.sortOrder.value"
+                    label="Status"
+                    column="status"
+                  />
+                  <th class="text-right">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in filtered"
+                  :key="item.id"
+                >
+                  <td>
+                    <p class="font-semibold">
+                      {{ selfService ? `#${item.id}` : item.employee_name || `Employee #${item.employee_id}` }}
+                    </p>
+                    <p class="text-xs text-muted">
+                      {{ selfService ? `Attendance #${item.attendance_record_id}` : `${item.employee_code || ''} · #${item.id}` }}
+                    </p>
+                  </td>
+                  <td>{{ item.attendance_date }}</td>
+                  <td class="text-right font-medium">
+                    {{ hours(item.calculated_minutes) }}
+                  </td>
+                  <td class="text-right font-medium">
+                    {{ hours(item.approved_minutes) }}
+                  </td>
+                  <td>
+                    <div class="flex items-center gap-1.5">
+                      <StatusBadge :status="item.status" />
+                      <ApprovalTrail :summary="item.approval_summary" />
+                    </div>
+                  </td>
+                  <td class="text-right">
+                    <UDropdownMenu
+                      :items="[[
+                        ...(!selfService ? [{ label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.employee_id}`) }] : []),
+                        { label: `Copy reference #${item.id}`, icon: 'i-lucide-copy', onSelect: () => copyOvertimeId(item.id) }
+                      ]]"
+                      :content="{ align: 'end' }"
+                    >
+                      <UTooltip :text="t('workflow.actions.moreOptions')">
+                        <UButton
+                          icon="i-lucide-ellipsis-vertical"
+                          color="neutral"
+                          variant="ghost"
+                          size="xs"
+                          :aria-label="t('workflow.actions.moreOptions')"
+                        />
+                      </UTooltip>
+                    </UDropdownMenu>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
     </template>
