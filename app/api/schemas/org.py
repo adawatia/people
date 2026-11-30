@@ -19,6 +19,25 @@ class OrganizationBase(BaseModel):
     email: str | None = None
     website: str | None = None
     tax_id: str | None = None
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "DATLABS",
+                "short_name": "DAT",
+                "industry": "Software & IT",
+                "address_line1": "Guru Nanak Nagar, 33 Feet Road",
+                "address_line2": "Mundian Kalan",
+                "city": "Ludhiana",
+                "state": "Punjab",
+                "country": "India",
+                "postal_code": "141015",
+                "phone": "918437330408",
+                "email": "sales@datlabs.in",
+                "website": "datlabs.in",
+                "tax_id": "123456789",
+            }
+        }
+    )
 
 
 class OrganizationCreate(OrganizationBase):
@@ -39,6 +58,25 @@ class OrganizationUpdate(BaseModel):
     email: str | None = None
     website: str | None = None
     tax_id: str | None = None
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "DATLABS",
+                "short_name": "DAT",
+                "industry": "Software & IT",
+                "address_line1": "Guru Nanak Nagar, 33 Feet Road",
+                "address_line2": "Mundian Kalan",
+                "city": "Ludhiana",
+                "state": "Punjab",
+                "country": "India",
+                "postal_code": "141015",
+                "phone": "918437330408",
+                "email": "sales@datlabs.in",
+                "website": "datlabs.in",
+                "tax_id": "123456789",
+            }
+        }
+    )
 
     @field_validator("name")
     @classmethod
@@ -138,7 +176,19 @@ class UnitBase(BaseModel):
 
 class UnitCreate(UnitBase):
     model_config = ConfigDict(
-        json_schema_extra={"example": {"name": "Mumbai Unit", "code": "MUM", "city": "Mumbai", "is_active": True}}
+        json_schema_extra={
+            "example": {
+                "name": "Ludhiana Unit",
+                "code": "LDH",
+                "address_line1": "Guru Nanak Nagar, 33 Feet Road",
+                "address_line2": "Mundian Kalan",
+                "city": "Ludhiana",
+                "state": "Punjab",
+                "country": "India",
+                "postal_code": "141015",
+                "is_active": True,
+            }
+        }
     )
 
 
@@ -152,7 +202,21 @@ class UnitUpdate(BaseModel):
     country: str | None = None
     postal_code: str | None = None
     is_active: bool | None = None
-    model_config = ConfigDict(json_schema_extra={"example": {"name": "Mumbai Unit", "is_active": False}})
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {
+                "name": "Ludhiana Unit",
+                "code": "LDH",
+                "address_line1": "Guru Nanak Nagar, 33 Feet Road",
+                "address_line2": "Mundian Kalan",
+                "city": "Ludhiana",
+                "state": "Punjab",
+                "country": "India",
+                "postal_code": "141015",
+                "is_active": True,
+            }
+        }
+    )
 
 
 class UnitRead(UnitBase):

@@ -303,7 +303,17 @@ def custom_openapi() -> dict:
         "name": "X-ERP-Signature",
         "description": (
             "HMAC-SHA256 over METHOD, path with query, X-ERP-Timestamp, X-ERP-Nonce, and the SHA-256 body hash, "
-            "joined by newlines. X-ERP-Client-ID, X-ERP-Timestamp, X-ERP-Nonce, and X-ERP-Signature are all required."
+            "joined by newlines. X-ERP-Client-ID, X-ERP-Timestamp, X-ERP-Nonce, and X-ERP-Signature are all required. "
+            "For development/test static key auth, use ErpDevApiKey (X-API-Key) instead."
+        ),
+    }
+    schemes["ErpDevApiKey"] = {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": (
+            "Development-only static API key matching ERP_API_KEY in .env "
+            "(accepted only when ENVIRONMENT is development, dev, test, or local)."
         ),
     }
     for path_item in schema.get("paths", {}).values():
@@ -318,7 +328,7 @@ def custom_openapi() -> dict:
             continue
         for operation in path_item.values():
             if isinstance(operation, dict):
-                operation["security"] = [{"ErpHmac": []}]
+                operation["security"] = [{"ErpHmac": []}, {"ErpDevApiKey": []}]
     app.openapi_schema = schema
     return schema
 
