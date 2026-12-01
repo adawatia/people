@@ -236,3 +236,60 @@ async def test_short_client_secret_is_rejected(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         await _authenticate(request, headers)
     assert exc.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_configured_client_id_over_audit_storage_limit_is_rejected(monkeypatch):
+    oversized_client_id = "c" * 101
+    request, headers = _signed_request()
+    monkeypatch.setattr(
+        erp_auth,
+        "get_settings",
+        lambda: _settings(
+            erp_api_clients=json.dumps(
+                {oversized_client_id: {"secret": SECRET, "scopes": ["attendance:write"]}}
+            )
+        ),
+    )
+
+    with pytest.raises(HTTPException) as exc:
+        await erp_auth.authenticate_erp_client(
+            request,
+            legacy_key=None,
+            client_id=oversized_client_id,
+            timestamp=headers["timestamp"],
+            nonce=headers["nonce"],
+            signature=headers["signature"],
+            session=None,
+        )
+
+    assert exc.value.status_code == 403
+    erp_auth.record_audit_event.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_client_id_at_audit_storage_limit_is_accepted(monkeypatch):
+    boundary_client_id = "c" * 100
+    request, headers = _signed_request()
+    monkeypatch.setattr(
+        erp_auth,
+        "get_settings",
+        lambda: _settings(
+            erp_api_clients=json.dumps(
+                {boundary_client_id: {"secret": SECRET, "scopes": ["attendance:write"]}}
+            )
+        ),
+    )
+
+    principal = await erp_auth.authenticate_erp_client(
+        request,
+        legacy_key=None,
+        client_id=boundary_client_id,
+        timestamp=headers["timestamp"],
+        nonce=headers["nonce"],
+        signature=headers["signature"],
+        session=None,
+    )
+
+    assert principal.client_id == boundary_client_id
+    erp_auth.record_audit_event.assert_awaited_once()

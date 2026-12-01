@@ -6,10 +6,56 @@ import json
 import logging
 import logging.config
 import os
+import re
+import traceback
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 
 _configured = False
+request_id_context: ContextVar[str | None] = ContextVar("request_id", default=None)
+
+# Log fields are intentionally allowlisted. Passing arbitrary ``extra`` data to
+# a logger must never serialize request payloads, secrets, or PII by accident.
+_STRUCTURED_FIELDS = (
+    "event",
+    "request_id",
+    "method",
+    "route_template",
+    "status_code",
+    "duration_ms",
+    "client_ip",
+    "client_id",
+    "erp_batch_id",
+    "erp_endpoint",
+    "error_code",
+    "error_class",
+    "exception_class",
+    "reason",
+    "retryable",
+    "received_count",
+    "accepted_count",
+    "duplicate_count",
+    "failed_count",
+    "retryable_failed_count",
+)
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,100}$")
+_DEVELOPMENT_ENVIRONMENTS = {"development", "dev", "test", "local"}
+
+
+def normalize_request_id(value: str | None) -> str | None:
+    """Return a bounded, log-safe request id or None for untrusted input."""
+    if value is None:
+        return None
+    candidate = value.strip()
+    return candidate if _REQUEST_ID_PATTERN.fullmatch(candidate) else None
+
+
+def effective_log_format(configured: str | None, environment: str) -> str:
+    """Keep deployed environments machine-readable; allow console logs locally."""
+    if environment.lower() not in _DEVELOPMENT_ENVIRONMENTS:
+        return "json"
+    return (configured or "console").lower() if (configured or "console").lower() in {"console", "json"} else "console"
 
 
 class JsonFormatter(logging.Formatter):
@@ -17,24 +63,30 @@ class JsonFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         payload = {
-            "timestamp": datetime.now(UTC).isoformat(),
+            "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
         }
-        for key in (
-            "event",
-            "method",
-            "path",
-            "status_code",
-            "duration_ms",
-            "client_ip",
-            "user_agent",
-        ):
+        for key in _STRUCTURED_FIELDS:
             if hasattr(record, key):
                 payload[key] = getattr(record, key)
+        if payload.get("request_id") is None:
+            current_request_id = request_id_context.get()
+            if current_request_id:
+                payload["request_id"] = current_request_id
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            exc_type, _, traceback_obj = record.exc_info
+            payload["exception_class"] = exc_type.__name__ if exc_type else "Exception"
+            if traceback_obj:
+                payload["stacktrace"] = [
+                    {
+                        "file": os.path.basename(frame.filename),
+                        "line": frame.lineno,
+                        "function": frame.name,
+                    }
+                    for frame in traceback.extract_tb(traceback_obj)
+                ]
         return json.dumps(payload, default=str)
 
 
@@ -65,9 +117,8 @@ def setup_logging(settings=None) -> logging.Logger:
         level = "INFO"
 
     environment = str(getattr(settings, "environment", "development") or "development").lower()
-    log_format = str(getattr(settings, "log_format", "") or "").lower() or os.getenv(
-        "LOG_FORMAT", "json" if environment == "production" else "console"
-    ).lower()
+    configured_format = str(getattr(settings, "log_format", "") or "").lower() or os.getenv("LOG_FORMAT")
+    log_format = effective_log_format(configured_format, environment)
 
     console_formatter = "json" if log_format == "json" else "console"
     handlers: list[str] = ["console"]
@@ -80,7 +131,9 @@ def setup_logging(settings=None) -> logging.Logger:
         },
     }
 
-    log_file = _resolve_log_file(settings)
+    # Production output is stdout-only so systemd/journald owns collection and
+    # retention; local rotating files remain available for development tools.
+    log_file = _resolve_log_file(settings) if environment in _DEVELOPMENT_ENVIRONMENTS else None
     if log_file is not None:
         handlers.append("file")
         handler_cfg["file"] = {

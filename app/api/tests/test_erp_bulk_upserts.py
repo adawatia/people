@@ -14,9 +14,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import Response
+from sqlalchemy import select
 
 from core.database import async_session_maker
 from core.erp_auth import ErpPrincipal
+from db.models import AuditLog, ErpSyncBatch
 from routers.erp.employees import upsert_employees_bulk
 from routers.erp.master_data import upsert_designations_bulk, upsert_units_bulk
 from schemas.employees import EmployeeBulkUpsert, EmployeeBulkUpsertItem
@@ -138,6 +140,17 @@ async def test_bulk_master_data_reports_per_item_outcomes():
         assert [item.key for item in accepted(units)] == [unit_id]
         assert [item.key for item in failed(units)] == [f"{unit_id}-bad"]
         assert failed(units)[0].code == "VALIDATION_ERROR"
+        unit_audit_actions = list(
+            await session.scalars(
+                select(AuditLog.action).where(
+                    AuditLog.entity_type == "unit",
+                    AuditLog.entity_id == str(accepted(units)[0].id),
+                )
+            )
+        )
+        assert not any(action.startswith("ERP_UNIT_") for action in unit_audit_actions)
+        batch_audit = await session.get(ErpSyncBatch, units.batch_id)
+        assert batch_audit is not None and batch_audit.received_count == 2 and batch_audit.failed_count == 1
 
         retried = await upsert_units_bulk(
             Response(),

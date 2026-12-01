@@ -7,9 +7,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import and_, func, or_, select
 
 from core.database import async_session_maker
-from db.models import AuthSession, Employee, User, now_ist
+from db.models import AuditLog, AuthSession, Employee, User, now_ist
 from routers.erp.employees import upsert_employee_from_erp
 from schemas.designations import DesignationUpdate
 from schemas.employees import EmployeeCreate, EmployeeUpsert
@@ -26,7 +27,9 @@ async def test_erp_master_upserts_preserve_omitted_fields_and_support_retirement
     suffix = uuid.uuid4().hex[:8]
     async with async_session_maker() as session:
         org_service = OrgService(session)
-        await org_service.upsert_organization(f"org-{suffix}", OrganizationCreate(name=f"ERP Org {suffix}"))
+        organization = await org_service.upsert_organization(
+            f"org-{suffix}", OrganizationCreate(name=f"ERP Org {suffix}")
+        )
 
         unit_id = f"unit-{suffix}"
         with pytest.raises(HTTPException) as missing_unit:
@@ -73,6 +76,76 @@ async def test_erp_master_upserts_preserve_omitted_fields_and_support_retirement
         shifted = await shift_service.upsert_shift(f"shift-{suffix}", ShiftUpsert(start_time="22:00"))
         assert shifted.id == shift.id and shifted.name == f"Shift {suffix}"
         assert shifted.is_cross_midnight is True
+
+        audited_entities = (
+            ("organization", organization.id),
+            ("unit", unit.id),
+            ("department", department.id),
+            ("designation", designation.id),
+            ("shift", shift.id),
+        )
+        audit_actions = set(
+            await session.scalars(
+                select(AuditLog.action).where(
+                    or_(
+                        *(
+                            and_(AuditLog.entity_type == entity_type, AuditLog.entity_id == str(entity_id))
+                            for entity_type, entity_id in audited_entities
+                        )
+                    ),
+                    AuditLog.action.in_(
+                        {
+                            "ERP_ORGANIZATION_CREATED",
+                            "ERP_ORGANIZATION_UPDATED",
+                            "ERP_UNIT_CREATED",
+                            "ERP_UNIT_UPDATED",
+                            "ERP_DEPARTMENT_CREATED",
+                            "ERP_DEPARTMENT_UPDATED",
+                            "ERP_DESIGNATION_CREATED",
+                            "ERP_DESIGNATION_UPDATED",
+                            "ERP_SHIFT_CREATED",
+                            "ERP_SHIFT_UPDATED",
+                        }
+                    ),
+                )
+            )
+        )
+        assert audit_actions >= {
+            "ERP_ORGANIZATION_CREATED",
+            "ERP_UNIT_CREATED",
+            "ERP_DEPARTMENT_CREATED",
+            "ERP_DESIGNATION_CREATED",
+            "ERP_SHIFT_CREATED",
+        }
+
+        async def audit_count(entity_type: str, entity_id: int) -> int:
+            return int(
+                await session.scalar(
+                    select(func.count(AuditLog.id)).where(
+                        AuditLog.entity_type == entity_type,
+                        AuditLog.entity_id == str(entity_id),
+                    )
+                )
+                or 0
+            )
+
+        unit_audits_before_retry = await audit_count("unit", unit.id)
+        await org_service.upsert_unit(unit_id, UnitUpdate(is_active=True))
+        assert await audit_count("unit", unit.id) == unit_audits_before_retry
+
+        department_audits_before_retry = await audit_count("department", department.id)
+        await org_service.upsert_department(department_id, DepartmentUpsert(is_active=False))
+        assert await audit_count("department", department.id) == department_audits_before_retry
+
+        designation_audits_before_retry = await audit_count("designation", designation.id)
+        await designation_service.upsert_designation(
+            f"desig-{suffix}", DesignationUpdate(is_active=False)
+        )
+        assert await audit_count("designation", designation.id) == designation_audits_before_retry
+
+        shift_audits_before_retry = await audit_count("shift", shift.id)
+        await shift_service.upsert_shift(f"shift-{suffix}", ShiftUpsert(start_time="22:00"))
+        assert await audit_count("shift", shift.id) == shift_audits_before_retry
 
 
 @pytest.mark.asyncio
@@ -128,6 +201,16 @@ async def test_employee_upsert_preserves_password_and_reconciles_login_status():
         await upsert_employee_from_erp(erp_id, EmployeeUpsert(status="ACTIVE"), manager, session)
         await session.refresh(row)
         assert row.is_active is True and row.hashed_password == "saved-hash"
+        lifecycle_actions = set(
+            await session.scalars(
+                select(AuditLog.action).where(
+                    AuditLog.entity_type == "employee",
+                    AuditLog.entity_id == str(employee.id),
+                    AuditLog.action.in_({"EMPLOYEE_CREATED", "EMPLOYEE_DEACTIVATED", "EMPLOYEE_ACTIVATED"}),
+                )
+            )
+        )
+        assert lifecycle_actions == {"EMPLOYEE_CREATED", "EMPLOYEE_DEACTIVATED", "EMPLOYEE_ACTIVATED"}
 
 
 @pytest.mark.asyncio

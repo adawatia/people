@@ -24,7 +24,8 @@ from core.auth import (
 )
 from core.database import auth_engine, check_database_connection, get_engine
 from core.erp_nonce_store import NonceStore, set_global_nonce_store
-from core.logging import setup_logging
+from core.logging import normalize_request_id, request_id_context, setup_logging
+from core.request_context import client_ip as request_client_ip
 from core.settings import get_settings
 from routers import auth_mfa, auth_sessions
 
@@ -36,7 +37,7 @@ logger = setup_logging(settings)
 # Non-fatal hardening reminders (per-worker throttling, MFA disabled, ...) so an
 # operator learns about a weakened posture from the logs rather than an incident.
 for _warning in settings.security_warnings():
-    logger.warning("security configuration", extra={"event": "security_config_warning", "detail": _warning})
+    logger.warning("security configuration", extra={"event": "security_config_warning", "reason": _warning})
 
 
 @asynccontextmanager
@@ -176,37 +177,55 @@ setup_rate_limits(app)
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     start = time.perf_counter()
-    # One correlation id per request, reused by the security audit so a support
-    # ticket can be tied back to the exact login/refresh/revocation it describes.
-    # An id supplied by the caller (a gateway, or the BFF) is preserved.
-    correlation_id = request.headers.get("x-request-id", "").strip()[:100] or uuid.uuid4().hex
+    # Preserve a safe gateway id, otherwise mint one. The context variable makes
+    # it available to service and security logs emitted during this request.
+    correlation_id = normalize_request_id(request.headers.get("x-request-id")) or uuid.uuid4().hex
+    context_token = request_id_context.set(correlation_id)
     request.state.request_id = correlation_id
     common = {
         "method": request.method,
-        "path": request.url.path,
-        "client_ip": request.client.host if request.client else None,
-        "user_agent": request.headers.get("user-agent"),
+        "client_ip": request_client_ip(request),
         "request_id": correlation_id,
     }
     logger.info("request_started", extra={"event": "request_started", **common})
 
     try:
-        response = await call_next(request)
-    except Exception:
-        logger.exception("request_failed", extra={"event": "request_failed", **common})
-        raise
+        try:
+            response = await call_next(request)
+        except Exception:
+            route = request.scope.get("route")
+            logger.exception(
+                "request_failed",
+                extra={
+                    "event": "request_failed",
+                    **common,
+                    "route_template": getattr(route, "path", "unmatched"),
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+                },
+            )
+            raise
 
-    response.headers["X-Request-ID"] = correlation_id
-    logger.info(
-        "request_completed",
-        extra={
-            "event": "request_completed",
-            **common,
-            "status_code": response.status_code,
-            "duration_ms": round((time.perf_counter() - start) * 1000, 2),
-        },
-    )
-    return response
+        response.headers["X-Request-ID"] = correlation_id
+        route = request.scope.get("route")
+        if response.status_code >= 500:
+            log_method = logger.error
+        elif response.status_code >= 400:
+            log_method = logger.warning
+        else:
+            log_method = logger.info
+        log_method(
+            "request_completed",
+            extra={
+                "event": "request_completed",
+                **common,
+                "route_template": getattr(route, "path", "unmatched"),
+                "status_code": response.status_code,
+                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
+            },
+        )
+        return response
+    finally:
+        request_id_context.reset(context_token)
 
 
 from routers import (

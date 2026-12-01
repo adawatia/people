@@ -2,7 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.audit import add_audit_event
+from core.audit import add_audit_event, changed_fields
 from core.erp_sync import ErpReferenceMap, acquire_erp_upsert_lock, resolve_unit_id
 from db.models import Department, Organization, Unit, User
 from repositories.org_repo import OrgRepository
@@ -121,6 +121,10 @@ class OrgService:
             raise HTTPException(status_code=422, detail="name cannot be empty")
         try:
             org = await self.repo.get_organization()
+            created = org is None
+            audit_fields = sorted(fields) if created else changed_fields(org, fields)
+            if not created and org.erp_id != erp_id:
+                audit_fields.append("erp_id")
             if org is None:
                 if not fields.get("name"):
                     raise HTTPException(status_code=422, detail="name is required when creating the organization")
@@ -129,6 +133,15 @@ class OrgService:
                 for key, value in fields.items():
                     setattr(org, key, value)
                 org.erp_id = erp_id
+            if created or audit_fields:
+                add_audit_event(
+                    self.session,
+                    actor=None,
+                    action="ERP_ORGANIZATION_CREATED" if created else "ERP_ORGANIZATION_UPDATED",
+                    entity_type="organization",
+                    entity_id=str(org.id),
+                    filters={"source": "ERP", "updated_fields": sorted(audit_fields)},
+                )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()
@@ -179,7 +192,7 @@ class OrgService:
         refreshed = await self.repo.get_unit_by_id(unit_id)
         return UnitRead.model_validate(refreshed)
 
-    async def upsert_unit(self, erp_id: str, data: UnitUpdate) -> UnitRead:
+    async def upsert_unit(self, erp_id: str, data: UnitUpdate, *, audit: bool = True) -> UnitRead:
         await acquire_erp_upsert_lock(self.session, "unit", erp_id)
         if "name" in data.model_fields_set and not data.name:
             raise HTTPException(status_code=422, detail="name cannot be empty")
@@ -187,6 +200,10 @@ class OrgService:
             raise HTTPException(status_code=422, detail="is_active cannot be null")
         unit = await self.repo.get_unit_by_erp_id(erp_id)
         try:
+            created = unit is None
+            audit_fields = sorted(data.model_fields_set) if created else changed_fields(
+                unit, data.model_dump(exclude_unset=True)
+            )
             if unit is None:
                 if not data.name:
                     raise HTTPException(status_code=422, detail="name is required when creating a unit")
@@ -205,6 +222,15 @@ class OrgService:
             else:
                 for key, value in data.model_dump(exclude_unset=True).items():
                     setattr(unit, key, value)
+            if audit and (created or audit_fields):
+                add_audit_event(
+                    self.session,
+                    actor=None,
+                    action="ERP_UNIT_CREATED" if created else "ERP_UNIT_UPDATED",
+                    entity_type="unit",
+                    entity_id=str(unit.id),
+                    filters={"source": "ERP", "updated_fields": audit_fields},
+                )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()
@@ -255,7 +281,12 @@ class OrgService:
         return DepartmentRead.model_validate(dept)
 
     async def upsert_department(
-        self, erp_id: str, data: DepartmentUpsert, *, reference_map: ErpReferenceMap | None = None
+        self,
+        erp_id: str,
+        data: DepartmentUpsert,
+        *,
+        reference_map: ErpReferenceMap | None = None,
+        audit: bool = True,
     ) -> DepartmentRead:
         await acquire_erp_upsert_lock(self.session, "department", erp_id)
         if "name" in data.model_fields_set and not data.name:
@@ -271,6 +302,11 @@ class OrgService:
             raise HTTPException(status_code=422, detail="is_active cannot be null")
         department = await self.repo.get_department_by_erp_id(erp_id)
         try:
+            created = department is None
+            department_fields = data.model_dump(exclude={"unit_erp_id"}, exclude_unset=True)
+            audit_fields = sorted(data.model_fields_set) if created else changed_fields(department, department_fields)
+            if not created and unit_id is not None and department.unit_id != unit_id:
+                audit_fields.append("unit_erp_id")
             if department is None:
                 if not data.name or unit_id is None:
                     raise HTTPException(
@@ -312,6 +348,15 @@ class OrgService:
                     setattr(department, key, value)
                 if unit_id is not None:
                     department.unit_id = unit_id
+            if audit and (created or audit_fields):
+                add_audit_event(
+                    self.session,
+                    actor=None,
+                    action="ERP_DEPARTMENT_CREATED" if created else "ERP_DEPARTMENT_UPDATED",
+                    entity_type="department",
+                    entity_id=str(department.id),
+                    filters={"source": "ERP", "updated_fields": sorted(audit_fields)},
+                )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()

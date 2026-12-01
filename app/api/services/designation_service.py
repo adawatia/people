@@ -2,6 +2,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.audit import add_audit_event, changed_fields
 from core.erp_sync import acquire_erp_upsert_lock
 from db.models import Designation
 from repositories.designation_repo import DesignationRepository
@@ -74,7 +75,7 @@ class DesignationService:
         await self.session.refresh(designation)
         return designation
 
-    async def upsert_designation(self, erp_id: str, data: DesignationUpdate) -> Designation:
+    async def upsert_designation(self, erp_id: str, data: DesignationUpdate, *, audit: bool = True) -> Designation:
         await acquire_erp_upsert_lock(self.session, "designation", erp_id)
         if "name" in data.model_fields_set and not data.name:
             raise HTTPException(status_code=422, detail="name cannot be empty")
@@ -82,6 +83,9 @@ class DesignationService:
             raise HTTPException(status_code=422, detail="is_active cannot be null")
         designation = await self.repo.get_by_erp_id(erp_id)
         try:
+            created = designation is None
+            fields = data.model_dump(exclude_unset=True)
+            audit_fields = sorted(data.model_fields_set) if created else changed_fields(designation, fields)
             if designation is None:
                 if not data.name:
                     raise HTTPException(status_code=422, detail="name is required when creating a designation")
@@ -90,8 +94,17 @@ class DesignationService:
                 )
                 await self.repo.create(designation)
             else:
-                for key, value in data.model_dump(exclude_unset=True).items():
+                for key, value in fields.items():
                     setattr(designation, key, value)
+            if audit and (created or audit_fields):
+                add_audit_event(
+                    self.session,
+                    actor=None,
+                    action="ERP_DESIGNATION_CREATED" if created else "ERP_DESIGNATION_UPDATED",
+                    entity_type="designation",
+                    entity_id=str(designation.id),
+                    filters={"source": "ERP", "updated_fields": audit_fields},
+                )
             await self.session.commit()
         except IntegrityError as exc:
             await self.session.rollback()
