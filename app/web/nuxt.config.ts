@@ -99,6 +99,14 @@ export default defineNuxtConfig({
     }
   },
 
+  // Installed collections are served locally, matching the self-only CSP.
+  // A slow icon request must not fall back to a blocked external API.
+  icon: {
+    provider: 'server',
+    fallbackToApi: false,
+    serverBundle: { collections: ['lucide', 'simple-icons'] }
+  },
+
   pwa: {
     registerType: 'prompt',
     manifest: {

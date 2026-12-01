@@ -68,11 +68,11 @@ def test_erp_employee_photo_upsert_and_profile_visibility():
                 session.add(org)
                 await session.flush()
 
-            unit = Unit(organization_id=org.id, name=f"Photo Unit {suffix}", code=f"PU_{suffix}")
+            unit = Unit(organization_id=org.id, erp_id=f"photo-unit-{suffix}", name=f"Photo Unit {suffix}", code=f"PU_{suffix}")
             session.add(unit)
             await session.flush()
 
-            dept = Department(unit_id=unit.id, name=f"Photo Dept {suffix}", code=f"PD_{suffix}")
+            dept = Department(unit_id=unit.id, erp_id=f"photo-dept-{suffix}", name=f"Photo Dept {suffix}", code=f"PD_{suffix}")
             session.add(dept)
             await session.flush()
 
@@ -86,10 +86,10 @@ def test_erp_employee_photo_upsert_and_profile_visibility():
                             first_name="Asha",
                             last_name="Nair",
                             official_email=f"asha.{suffix}@example.com",
-                            phone_number="9876543210",
+                            phone_number=f"9{int(suffix, 16):09d}",
                             initial_password="StrongPassword!123",
-                            unit_id=unit.id,
-                            department_id=dept.id,
+                            unit_erp_id=unit.erp_id,
+                            department_erp_id=dept.erp_id,
                             # Raw Oracle-style Base64 string without data: prefix
                             photo_url=SAMPLE_PNG_B64,
                         ),

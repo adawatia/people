@@ -122,3 +122,9 @@ export interface TechnicalAccountActionResponse {
 export interface TemporaryPasswordResponse extends TechnicalAccountActionResponse {
   temporary_password: string
 }
+
+/** Internal HR reset result; the API never returns the password. */
+export interface HrPasswordResetResponse {
+  message: string
+  sessions_revoked: boolean
+}

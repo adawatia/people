@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from core.database import async_session_maker
+from core.erp_sync import acquire_erp_upsert_locks
 from db.models import AttendanceRecord, AuditLog, Employee, Shift
 from routers.erp.attendance import sync_records
 from schemas.attendance import ErpAttendanceRecordCreate
@@ -255,3 +256,61 @@ async def test_mixed_batch_commits_valid_items_and_a_retry_is_idempotent():
         )
         assert [item.key for item in _items(retry, "duplicate")] == [good]
         assert [item.key for item in _items(retry, "accepted")] == [bad]
+
+
+@pytest.mark.asyncio
+async def test_explicit_null_shift_clears_the_assignment_and_replays_as_duplicate():
+    async with async_session_maker() as session:
+        employee = await _employee(session)
+        shift = Shift(erp_id=f"shift-{uuid.uuid4().hex}", name="Clear shift", start_time=time(9), end_time=time(18))
+        session.add(shift)
+        await session.commit()
+        erp_id = f"att-{uuid.uuid4().hex}"
+        await sync_records([_record(employee, erp_id, shift_erp_id=shift.erp_id)], session)
+        cleared = await sync_records([_record(employee, erp_id, shift_erp_id=None)], session)
+        assert cleared.accepted_count == 1 and cleared.failed_count == 0
+        row = await session.scalar(select(AttendanceRecord).where(AttendanceRecord.erp_record_id == erp_id))
+        assert row.shift_id is None
+        replay = await sync_records([_record(employee, erp_id, shift_erp_id=None)], session)
+        assert replay.duplicate_count == 1 and replay.failed_count == 0
+
+
+@pytest.mark.asyncio
+async def test_waiting_correction_reads_the_record_after_acquiring_the_lock(monkeypatch):
+    from routers.erp import attendance
+
+    async with async_session_maker() as writer:
+        employee = await _employee(writer)
+        await writer.commit()
+        erp_id = f"att-{uuid.uuid4().hex}"
+        await acquire_erp_upsert_locks(writer, "attendance", [f"{employee.id}:{DAY.isoformat()}"])
+        writer.add(AttendanceRecord(
+            employee_id=employee.id, attendance_date=DAY, erp_record_id=erp_id,
+            source="ERP", status="PRESENT", punch_in=time(9), punch_out=time(18), worked_minutes=480,
+        ))
+        await writer.flush()
+        waiting = asyncio.Event()
+
+        async def wait_for_lock(session, entity, keys):
+            waiting.set()
+            await acquire_erp_upsert_locks(session, entity, keys)
+
+        monkeypatch.setattr(attendance, "acquire_erp_upsert_locks", wait_for_lock)
+
+        async def correct():
+            async with async_session_maker() as session:
+                return await sync_records([_record(employee, erp_id, worked_minutes=420)], session)
+
+        task = asyncio.create_task(correct())
+        try:
+            await asyncio.wait_for(waiting.wait(), timeout=10)
+            await writer.commit()
+            result = await asyncio.wait_for(task, timeout=10)
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        assert result.accepted_count == 1 and result.duplicate_count == 0 and result.failed_count == 0
+        row = await writer.scalar(select(AttendanceRecord).where(AttendanceRecord.erp_record_id == erp_id))
+        await writer.refresh(row)
+        assert row.worked_minutes == 420

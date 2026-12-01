@@ -27,7 +27,7 @@ const year = computed({
 })
 
 const dataKey = computed(() => `reports:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}:${tab.value}`)
-const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, async (_app, { signal }) => {
+const { data: rawData, pending, error, refresh } = await useLazyAsyncData(dataKey, async (_app, { signal }) => {
   if (tab.value === 'attendance') {
     if (!canAttendanceReport.value) return { attendance: null, leave: null }
     const validMonth = /^\d{4}-\d{2}$/.test(month.value) ? month.value : defaultMonth
@@ -222,24 +222,325 @@ const leaveChartOption = computed<ECOption>(() => {
       <USkeleton class="h-96" />
     </div>
 
-    <ReportsAttendanceMatrix
+    <section
       v-else-if="tab === 'attendance' && data?.attendance"
-      :attendance="data.attendance"
-      :days="days"
-      :status-legend="STATUS_LEGEND"
-      :status-class="statusClass"
-      :employee-tooltip="employeeTooltip"
-      :day-tooltip="dayTooltip"
-      :summary-tooltip="summaryTooltip"
-    />
+      class="people-card mt-5 overflow-hidden border border-[var(--people-border)]"
+    >
+      <!-- Status Legend + Scroll Guidance Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--people-border)] bg-[var(--people-surface)] px-4 py-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UTooltip
+            v-for="code in STATUS_LEGEND"
+            :key="code"
+            :text="t(`reports.statuses.${code}`)"
+          >
+            <span class="inline-flex items-center gap-1.5 rounded-md border border-[var(--people-border)] bg-[var(--people-canvas)] px-2 py-0.5 text-[11px]">
+              <span
+                class="inline-flex h-4 min-w-5 items-center justify-center rounded px-1 font-semibold leading-none"
+                :class="statusClass(code)"
+              >{{ code }}</span>
+              <span class="hidden text-muted sm:inline">{{ t(`reports.statuses.${code}`) }}</span>
+            </span>
+          </UTooltip>
+        </div>
+        <span class="hidden items-center gap-1 text-[11px] text-muted md:inline-flex">
+          <UIcon
+            name="i-lucide-pin"
+            class="size-3.5 text-primary"
+          />
+          <span>{{ t('reports.scrollHint') }}</span>
+        </span>
+      </div>
 
-    <ReportsLeaveSummary
+      <!-- Desktop & Tablet Matrix with Sticky Left Employee + Sticky Right P/A/HD/L Summary -->
+      <div
+        class="people-matrix-scroll hidden md:block"
+        role="region"
+        :aria-label="t('reports.matrixRegionLabel')"
+        aria-describedby="attendance-matrix-caption"
+        tabindex="0"
+      >
+        <table class="people-matrix-table text-center text-xs">
+          <caption
+            id="attendance-matrix-caption"
+            class="sr-only"
+          >
+            {{ t('reports.matrixCaption') }}
+          </caption>
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                class="people-sticky-left border-b border-r border-[var(--people-border)] px-4 py-2.5 text-left text-xs font-semibold"
+              >
+                {{ t('reports.columns.employee') }}
+              </th>
+              <th
+                v-for="day in days"
+                :key="day"
+                scope="col"
+                class="people-matrix-day border-b border-[var(--people-border)] px-1 py-2.5 text-center font-semibold text-muted tabular-nums"
+              >
+                {{ day }}
+              </th>
+              <th
+                scope="col"
+                class="people-sticky-right border-b border-l border-[var(--people-border)] px-2 py-2 text-center"
+              >
+                <div class="grid grid-cols-4 gap-1 text-[11px] font-semibold">
+                  <UTooltip :text="t('reports.statuses.P')">
+                    <span class="rounded bg-[var(--people-mint)]/60 py-0.5 text-[var(--people-mint-ink)]">
+                      {{ t('reports.columns.presentShort') }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip :text="t('reports.statuses.A')">
+                    <span class="rounded bg-[var(--people-rose)]/60 py-0.5 text-[var(--people-rose-ink)]">
+                      {{ t('reports.columns.absentShort') }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip :text="t('reports.statuses.HD')">
+                    <span class="rounded bg-[var(--people-yellow)]/60 py-0.5 text-[var(--people-yellow-ink)]">
+                      {{ t('reports.columns.halfDayShort') }}
+                    </span>
+                  </UTooltip>
+                  <UTooltip :text="t('reports.statuses.L')">
+                    <span class="rounded bg-[var(--people-lavender)]/60 py-0.5 text-[var(--people-lavender-ink)]">
+                      {{ t('reports.columns.leaveShort') }}
+                    </span>
+                  </UTooltip>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="row in data?.attendance?.items"
+              :key="row.employee_id"
+              class="group"
+            >
+              <th
+                scope="row"
+                class="people-sticky-left border-b border-r border-[var(--people-border)] px-4 py-2 text-left font-normal transition-colors group-hover:bg-[var(--people-canvas)]"
+              >
+                <UTooltip :text="employeeTooltip(row)">
+                  <div class="people-sticky-left-inner">
+                    <p class="truncate font-semibold text-[var(--people-text)]">
+                      {{ row.employee_name }}
+                    </p>
+                    <p class="mt-0.5 truncate text-[11px] text-muted">
+                      {{ row.employee_code }} · {{ row.department_name || '—' }}
+                    </p>
+                  </div>
+                </UTooltip>
+              </th>
+              <td
+                v-for="day in days"
+                :key="day"
+                class="people-matrix-day border-b border-[var(--people-border)] px-1 py-1.5 text-center transition-colors group-hover:bg-[var(--people-canvas)]"
+              >
+                <UTooltip :text="dayTooltip(day, row.day_status_map[day])">
+                  <span
+                    class="people-day-pill inline-flex items-center justify-center rounded-md px-1 text-[11px] font-semibold leading-none"
+                    :class="statusClass(row.day_status_map[day])"
+                  >{{ row.day_status_map[day] || '·' }}</span>
+                </UTooltip>
+              </td>
+              <td class="people-sticky-right border-b border-l border-[var(--people-border)] px-2 py-2 transition-colors group-hover:bg-[var(--people-canvas)]">
+                <UTooltip :text="summaryTooltip(row)">
+                  <div class="grid grid-cols-4 gap-1 text-center text-xs font-semibold tabular-nums">
+                    <span
+                      class="rounded py-0.5"
+                      :class="row.total_present > 0 ? 'bg-[var(--people-mint)]/55 text-[var(--people-mint-ink)]' : 'text-muted'"
+                    >{{ row.total_present }}</span>
+                    <span
+                      class="rounded py-0.5"
+                      :class="row.total_absent > 0 ? 'bg-[var(--people-rose)]/55 text-[var(--people-rose-ink)]' : 'text-muted'"
+                    >{{ row.total_absent }}</span>
+                    <span
+                      class="rounded py-0.5"
+                      :class="row.total_half_day > 0 ? 'bg-[var(--people-yellow)]/55 text-[var(--people-yellow-ink)]' : 'text-muted'"
+                    >{{ row.total_half_day }}</span>
+                    <span
+                      class="rounded py-0.5"
+                      :class="row.total_leave > 0 ? 'bg-[var(--people-lavender)]/55 text-[var(--people-lavender-ink)]' : 'text-muted'"
+                    >{{ row.total_leave }}</span>
+                  </div>
+                </UTooltip>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile Compact Cards with Always-Visible P/A/HD/L Summary + Horizontal Day Strip -->
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
+        <article
+          v-for="row in data?.attendance?.items"
+          :key="row.employee_id"
+          class="space-y-3 p-4"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold">
+                {{ row.employee_name }}
+              </p>
+              <p class="mt-0.5 truncate text-xs text-muted">
+                {{ row.employee_code }} · {{ row.department_name || '—' }}
+              </p>
+            </div>
+            <div class="grid shrink-0 grid-cols-4 gap-1 text-center text-[11px] font-semibold tabular-nums">
+              <span class="rounded bg-[var(--people-mint)]/70 px-1.5 py-0.5 text-[var(--people-mint-ink)]">
+                {{ t('reports.columns.presentShort') }} {{ row.total_present }}
+              </span>
+              <span class="rounded bg-[var(--people-rose)]/70 px-1.5 py-0.5 text-[var(--people-rose-ink)]">
+                {{ t('reports.columns.absentShort') }} {{ row.total_absent }}
+              </span>
+              <span class="rounded bg-[var(--people-yellow)]/70 px-1.5 py-0.5 text-[var(--people-yellow-ink)]">
+                {{ t('reports.columns.halfDayShort') }} {{ row.total_half_day }}
+              </span>
+              <span class="rounded bg-[var(--people-lavender)]/70 px-1.5 py-0.5 text-[var(--people-lavender-ink)]">
+                {{ t('reports.columns.leaveShort') }} {{ row.total_leave }}
+              </span>
+            </div>
+          </div>
+
+          <div
+            class="flex gap-1.5 overflow-x-auto pb-1"
+            role="region"
+            :aria-label="row.employee_name"
+            tabindex="0"
+          >
+            <div
+              v-for="day in days"
+              :key="day"
+              class="flex shrink-0 flex-col items-center gap-1 rounded-lg border border-[var(--people-border)] bg-[var(--people-canvas)] px-1.5 py-1"
+            >
+              <span class="text-[10px] font-medium text-muted tabular-nums">{{ day }}</span>
+              <span
+                class="people-mobile-pill inline-flex items-center justify-center rounded px-1 text-[10px] font-semibold leading-none"
+                :class="statusClass(row.day_status_map[day])"
+              >{{ row.day_status_map[day] || '·' }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section
       v-else-if="tab === 'leave' && data?.leave"
-      :leave="data.leave"
-      :year="year"
-      :chart-option="leaveChartOption"
-      :chart-theme="chartTheme"
-    />
+      class="people-card mt-5 overflow-hidden border border-[var(--people-border)]"
+    >
+      <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
+        <h3 class="font-semibold">
+          {{ t('reports.leaveChartTitle') }}
+        </h3>
+        <p class="mt-1 text-sm text-muted">
+          {{ t('reports.leaveChartSubtitle', { year }) }}
+        </p>
+        <ClientOnly>
+          <VChart
+            :theme="chartTheme"
+            class="mt-4 h-72 w-full"
+            :option="leaveChartOption"
+            autoresize
+            :aria-label="t('reports.leaveChartLabel')"
+          />
+          <template #fallback>
+            <USkeleton class="mt-4 h-72 w-full" />
+          </template>
+        </ClientOnly>
+      </div>
+
+      <div class="hidden overflow-x-auto md:block">
+        <table class="w-full min-w-[720px] text-left text-sm">
+          <thead class="bg-muted/5 text-xs text-muted">
+            <tr>
+              <th class="px-6 py-3">
+                {{ t('reports.columns.employee') }}
+              </th>
+              <th class="px-4 py-3">
+                {{ t('reports.columns.leaveType') }}
+              </th>
+              <th class="px-4 py-3 text-right">
+                {{ t('reports.columns.allocated') }}
+              </th>
+              <th class="px-4 py-3 text-right">
+                {{ t('reports.columns.used') }}
+              </th>
+              <th class="px-4 py-3 text-right">
+                {{ t('reports.columns.pending') }}
+              </th>
+              <th class="px-6 py-3 text-right">
+                {{ t('reports.columns.available') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--people-border)]">
+            <tr
+              v-for="row in data?.leave?.items"
+              :key="`${row.employee_id}-${row.leave_type_code}`"
+            >
+              <td class="people-leave-emp px-6 py-3">
+                <UTooltip :text="`${row.employee_name} (${row.employee_code})`">
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold">
+                      {{ row.employee_name }}
+                    </p>
+                    <p class="truncate text-xs text-muted">
+                      {{ row.employee_code }}
+                    </p>
+                  </div>
+                </UTooltip>
+              </td>
+              <td class="people-leave-type px-4 py-3">
+                <UTooltip :text="row.leave_type_name">
+                  <span class="block truncate">{{ row.leave_type_name }}</span>
+                </UTooltip>
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums">
+                {{ row.allocated }}
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums">
+                {{ row.used }}
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums">
+                {{ row.pending }}
+              </td>
+              <td class="px-6 py-3 text-right font-semibold tabular-nums">
+                {{ row.available }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
+        <article
+          v-for="row in data?.leave?.items"
+          :key="`${row.employee_id}-${row.leave_type_code}`"
+          class="p-4"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-semibold">
+                {{ row.employee_name }}
+              </p>
+              <p class="mt-0.5 truncate text-xs text-muted">
+                {{ row.employee_code }} · {{ row.leave_type_name }}
+              </p>
+            </div>
+            <p class="shrink-0 text-xl font-semibold tabular-nums">
+              {{ row.available }}
+            </p>
+          </div>
+          <div class="mt-3 grid grid-cols-3 gap-2 text-xs text-muted tabular-nums">
+            <span>{{ row.allocated }} {{ t('reports.columns.allocated') }}</span>
+            <span>{{ row.used }} {{ t('reports.columns.used') }}</span>
+            <span>{{ row.pending }} {{ t('reports.columns.pending') }}</span>
+          </div>
+        </article>
+      </div>
+    </section>
 
     <ListPagination
       v-if="tab === 'attendance' ? data?.attendance : data?.leave"
@@ -252,98 +553,3 @@ const leaveChartOption = computed<ECOption>(() => {
     />
   </div>
 </template>
-
-<style scoped>
-.people-matrix-scroll {
-  width: 100%;
-  max-width: 100%;
-  max-block-size: min(68dvh, 640px);
-  overflow: auto;
-  isolation: isolate;
-  overscroll-behavior: contain;
-}
-
-.people-matrix-table {
-  width: 100%;
-  min-width: max-content;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.people-matrix-table :is(th, td) {
-  white-space: nowrap;
-  overflow-wrap: normal;
-}
-
-.people-matrix-day {
-  width: 2.5rem;
-  min-width: 2.5rem;
-}
-
-.people-matrix-table thead th.people-matrix-day {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 20;
-  background: var(--people-canvas);
-}
-
-.people-sticky-left {
-  position: sticky;
-  inset-inline-start: 0;
-  z-index: 15;
-  width: 13rem;
-  min-width: 13rem;
-  max-width: 13rem;
-  background: var(--people-surface);
-  box-shadow: 6px 0 12px -8px rgb(15 23 42 / 0.16);
-}
-
-.people-sticky-right {
-  position: sticky;
-  inset-inline-end: 0;
-  z-index: 15;
-  width: 11rem;
-  min-width: 11rem;
-  max-width: 11rem;
-  background: var(--people-surface);
-  box-shadow: -6px 0 12px -8px rgb(15 23 42 / 0.16);
-}
-
-.people-matrix-table thead th.people-sticky-left,
-.people-matrix-table thead th.people-sticky-right {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 30;
-  background: var(--people-surface);
-}
-
-.people-sticky-left-inner {
-  min-width: 0;
-  max-width: 11rem;
-}
-
-.people-matrix-table tbody tr.group:hover th.people-sticky-left,
-.people-matrix-table tbody tr.group:hover td.people-sticky-right {
-  background: var(--people-canvas);
-}
-
-.people-day-pill {
-  min-width: 2rem;
-  height: 1.5rem;
-  white-space: nowrap;
-}
-
-.people-mobile-pill {
-  min-width: 1.75rem;
-  height: 1.25rem;
-  white-space: nowrap;
-}
-
-.people-leave-emp {
-  max-width: 15rem;
-}
-
-.people-leave-type {
-  max-width: 12rem;
-}
-</style>

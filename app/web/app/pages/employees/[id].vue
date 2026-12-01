@@ -7,14 +7,32 @@ const route = useRoute()
 const api = useHrmsApi()
 const list = useListState({ sort_order: 'desc' })
 const employeeId = computed(() => Number(route.params.id))
-const { data: rawData, pending, error, refresh } = await useAsyncData(`employee-${employeeId.value}`, async () => {
+const { canResetEmployee } = useHrPasswordReset()
+const resetOpen = ref(false)
+watch(employeeId, () => {
+  resetOpen.value = false
+})
+function targetEmployeeId() {
   if (!Number.isInteger(employeeId.value) || employeeId.value <= 0) {
     throw createError({ statusCode: 404, statusMessage: 'Employee not found' })
   }
-  const [employee, history] = await Promise.all([api.request<Employee>(`employees/${employeeId.value}`), api.request<PaginatedResponse<EmployeeWorkHistory>>(`employees/${employeeId.value}/work-history`, { query: list.query.value })])
-  return { employee, history }
-}, { watch: [list.query, employeeId] })
-const data = useRetainedData(rawData)
+  return employeeId.value
+}
+// Profile and history load together, but paging/filtering history only refetches history.
+const profileRequest = useAsyncData(() => `employee-profile-${employeeId.value}`, (_app, { signal }) =>
+  api.request<Employee>(`employees/${targetEmployeeId()}`, { signal }))
+const historyRequest = useAsyncData(() => `employee-history-${employeeId.value}`, (_app, { signal }) =>
+  api.request<PaginatedResponse<EmployeeWorkHistory>>(`employees/${targetEmployeeId()}/work-history`, {
+    signal, query: list.query.value
+  }), { watch: [list.query] })
+const [profileState, historyState] = await Promise.all([profileRequest, historyRequest])
+const { pending, error, refresh } = profileState
+const { pending: historyPending, error: historyError, refresh: refreshHistory } = historyState
+const employee = useRetainedData(profileState.data)
+const history = useRetainedData(historyState.data)
+const data = computed(() => employee.value?.id === employeeId.value
+  ? { employee: employee.value, history: history.value }
+  : null)
 useSeoMeta({ title: () => data.value?.employee.full_name || 'Employee profile' })
 const formatDate = (value?: string | null) => {
   if (!value) return '—'
@@ -78,6 +96,16 @@ const formatDate = (value?: string | null) => {
                 {{ data.employee.designation_name || 'No designation' }} · {{ data.employee.employee_code }}
               </p>
             </div>
+            <UButton
+              v-if="canResetEmployee(data.employee.id)"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-key-round"
+              :disabled="pending || !!error"
+              @click="resetOpen = true"
+            >
+              Reset password
+            </UButton>
           </div>
         </div>
       </section>
@@ -156,17 +184,37 @@ const formatDate = (value?: string | null) => {
           </h3><p class="mt-1 text-sm text-muted">
             Organization and designation changes over time
           </p>
-        </div><div
-          v-if="!data.history.items.length"
+        </div>
+        <DataFeedback
+          :pending="historyPending"
+          :error="historyError"
+          :has-data="Boolean(data.history)"
+        />
+        <UAlert
+          v-if="historyError"
+          class="m-5"
+          color="warning"
+          variant="soft"
+          title="Work history could not be loaded"
+          description="The employee profile is available. Try loading their work history again."
+          :actions="[{ label: 'Retry work history', onClick: () => refreshHistory() }]"
+          role="alert"
+        />
+        <ListSkeleton
+          v-if="historyPending && !data.history"
+          :count="3"
+        />
+        <div
+          v-else-if="!historyError && !data.history?.items.length"
           class="p-8 text-center text-sm text-muted"
         >
           No work history recorded.
         </div><div
-          v-else
+          v-else-if="data.history?.items.length"
           class="divide-y divide-[var(--people-border)]"
         >
           <article
-            v-for="item in data.history.items"
+            v-for="item in data.history?.items"
             :key="item.id"
             class="flex gap-4 p-5 sm:px-6"
           >
@@ -196,7 +244,13 @@ const formatDate = (value?: string | null) => {
       v-model:page-size="list.pageSize.value"
       :total="data?.history?.total || 0"
       :total-pages="data?.history?.total_pages"
-      :loading="pending"
+      :loading="historyPending"
+    />
+    <EmployeesPasswordResetModal
+      v-if="resetOpen && data && !pending && !error && canResetEmployee(data.employee.id)"
+      :key="data.employee.id"
+      :employee="data.employee"
+      @close="resetOpen = false"
     />
   </div>
 </template>

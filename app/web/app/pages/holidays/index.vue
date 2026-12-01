@@ -60,7 +60,7 @@ const weeklyOffLabel = (value?: string | null) => value ? value.charAt(0) + valu
 const holidays = computed(() => [...(selected.value?.holidays || [])].sort((a, b) => a.holiday_date.localeCompare(b.holiday_date)))
 const holidayCount = computed(() => holidays.value.filter(item => !item.is_weekly_off).length)
 const weeklyOffCount = computed(() => holidays.value.filter(item => item.is_weekly_off).length)
-const today = new Date().toISOString().slice(0, 10)
+const today = localDateKey()
 const nextHoliday = computed(() => holidays.value.find(item => !item.is_weekly_off && item.holiday_date > today))
 
 const monthGroups = computed(() => {

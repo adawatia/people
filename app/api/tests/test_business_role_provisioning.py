@@ -105,7 +105,7 @@ def test_legacy_role_only_create_produces_coherent_scope_columns_and_an_audit_ro
             # A unit HR admin must not accidentally have organization reach.
             assert scope_for_employee(employee).unit_ids == {unit.id}
 
-            assert await _audit_actions(session, created.id) == ["EMPLOYEE_ROLE_GRANTED"]
+            assert await _audit_actions(session, created.id) == ["EMPLOYEE_CREATED", "EMPLOYEE_ROLE_GRANTED"]
 
     run_async(_test())
 
@@ -146,7 +146,7 @@ def test_promoting_hr_to_organization_scope_keeps_the_role_and_is_audited(unique
             assert scope_for_employee(employee).organization is True
 
             actions = await _audit_actions(session, created.id)
-            assert actions == ["EMPLOYEE_ROLE_GRANTED", "EMPLOYEE_ROLE_CHANGED"]
+            assert actions == ["EMPLOYEE_CREATED", "EMPLOYEE_ROLE_GRANTED", "EMPLOYEE_ROLE_CHANGED"]
 
     run_async(_test())
 
@@ -209,7 +209,7 @@ def test_transferring_a_unit_hr_admin_moves_their_scope_with_them(unique_suffix)
                 is False
             )
             # The scope change is auditable (§13).
-            assert await _audit_actions(session, created.id) == ["EMPLOYEE_ROLE_GRANTED", "EMPLOYEE_ROLE_CHANGED"]
+            assert await _audit_actions(session, created.id) == ["EMPLOYEE_CREATED", "EMPLOYEE_ROLE_GRANTED", "EMPLOYEE_ROLE_CHANGED"]
 
     run_async(_test())
 
@@ -235,6 +235,6 @@ def test_plain_employee_creation_writes_no_role_audit_row(unique_suffix):
             employee = await session.get(Employee, created.id)
             assert employee.business_role is None
             assert employee.access_scope == "SELF"
-            assert await _audit_actions(session, created.id) == []
+            assert await _audit_actions(session, created.id) == ["EMPLOYEE_CREATED"]
 
     run_async(_test())

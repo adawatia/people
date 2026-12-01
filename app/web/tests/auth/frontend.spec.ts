@@ -49,7 +49,7 @@ async function setup(page: Page, workspace = 'HR', overrides: Record<string, unk
   await page.waitForFunction(() => (document.querySelector('#__nuxt') as Element & { __vue_app__?: { config: { globalProperties: { $nuxt?: { isHydrating: boolean } } } } })?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await page.getByLabel(workspace === 'TECHNICAL' ? 'Technical username' : 'Mobile number or username').fill('preview')
   await page.getByLabel('Password', { exact: true }).fill('synthetic-password')
-  await page.getByRole('button', { name: workspace === 'TECHNICAL' ? 'Sign in to administration' : 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.locator('.dashboard-summary dd').first()).toContainText(/\d/)
   await page.addStyleTag({ content: '#nuxt-devtools-container{display:none!important}' })
   await expect(page.locator('.nuxt-loading-indicator')).toHaveCSS('opacity', '0')
@@ -95,7 +95,7 @@ test('reports displays its page while data is still loading', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Loading results')
   release?.()
-  await expect(page.getByRole('cell', { name: 'Preview Employee', exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: /Preview Employee/ })).toBeVisible()
 })
 
 const routes = ['Dashboard', 'Employees', 'Attendance', 'Leave management', 'Work arrangements', 'Overtime', 'Approvals', 'Shifts', 'Holidays', 'Organization', 'Reports', 'Notifications', 'Profile', 'Settings']
@@ -212,14 +212,14 @@ test('frontend failed refresh retains records, retry and empty results stay dist
   await setup(page)
   await visit(page, 'Employees')
   await page.route('**/api/hrms/employees/?**', r => r.fulfill({ status: 503, json: { detail: 'Synthetic failure' } }))
-  await page.getByRole('textbox', { name: 'Search', exact: true }).fill('failure')
+  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('failure')
   await expect(page.getByText('Showing results from the last successful update.', { exact: false })).toBeVisible()
   await expect(page.locator('.people-page').getByRole('link', { name: /Preview Employee/ }).first()).toBeVisible()
   await page.unroute('**/api/hrms/employees/?**')
   await page.getByRole('button', { name: 'Refresh people' }).click()
   await expect(page.getByText('Showing results from the last successful update.', { exact: false })).toHaveCount(0)
   await page.route('**/api/hrms/employees/?**', r => r.fulfill({ json: paged([]) }))
-  await page.getByRole('textbox', { name: 'Search', exact: true }).fill('no matching results')
+  await page.getByRole('searchbox', { name: 'Search', exact: true }).fill('no matching results')
   await expect(page.locator('.people-page').getByRole('link', { name: /Preview Employee/ })).toHaveCount(0)
   await expect(page.getByText('No employees found', { exact: true })).toBeVisible()
 })
@@ -260,12 +260,13 @@ test('approval rejection keeps existing validation and explicit cancellation', a
   await setup(page)
   await visit(page, 'Approvals')
   await page.getByRole('button', { name: 'Reject', exact: true }).first().click()
-  const dialog = page.getByRole('dialog', { name: 'Reject request', exact: true })
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('heading', { name: 'Reject leave request', exact: true })).toBeVisible()
   await dialog.getByLabel('Rejection reason').fill('a')
-  await expect(dialog.getByRole('button', { name: 'Reject request', exact: true })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Confirm rejection', exact: true })).toBeDisabled()
   await dialog.getByLabel('Rejection reason').fill('Synthetic reason')
-  await expect(dialog.getByRole('button', { name: 'Reject request', exact: true })).toBeEnabled()
-  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog.getByRole('button', { name: 'Confirm rejection', exact: true })).toBeEnabled()
+  await dialog.getByRole('button', { name: 'Keep waiting', exact: true }).click()
   await expect(page.locator('[role=dialog]')).toHaveCount(0)
 })
 
@@ -284,7 +285,7 @@ test('dependent filters, rows per page and notification actions', async ({ page 
   await expect(page).not.toHaveURL(/page=2/)
   await visit(page, 'Notifications')
   await page.getByRole('button', { name: 'Mark all read', exact: true }).click()
-  await expect(page.getByText('All caught up')).toBeVisible()
+  await expect(page.getByText('All caught up', { exact: true })).toBeVisible()
 })
 
 test('report tabs retain data alternatives and labeled period controls', async ({ page }) => {
@@ -296,4 +297,70 @@ test('report tabs retain data alternatives and labeled period controls', async (
   await expect(page.getByLabel('Year', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Leave allocation and usage' })).toBeVisible()
   await expect(page.locator('.people-page').getByText('Preview Employee').first()).toBeVisible()
+})
+
+test('work history search refetches history without refetching the employee profile', async ({ page }) => {
+  await setup(page)
+  await visit(page, 'Employees')
+  let profileRequests = 0
+  let historyRequests = 0
+  await page.route('**/api/hrms/employees/901', (r) => {
+    profileRequests++
+    return r.fulfill({ json: emp })
+  })
+  await page.route('**/api/hrms/employees/901/work-history**', (r) => {
+    historyRequests++
+    const search = new URL(r.request().url()).searchParams.get('search')
+    return r.fulfill({ json: paged([{ id: 1, from_date: '2025-01-01', remarks: search ? 'Filtered transfer' : 'Initial assignment' }]) })
+  })
+  await page.getByRole('link', { name: /Preview Employee/ }).filter({ visible: true }).first().click()
+  await expect(page.getByText('Initial assignment', { exact: true })).toBeVisible()
+  await page.getByPlaceholder('Search history notes').fill('transfer')
+  await expect(page.getByText('Filtered transfer', { exact: true })).toBeVisible()
+  expect(historyRequests).toBe(2)
+  expect(profileRequests).toBe(1)
+})
+
+test('work history failure preserves the profile and can be retried independently', async ({ page }) => {
+  await setup(page)
+  await visit(page, 'Employees')
+  let fail = true
+  await page.route('**/api/hrms/employees/901/work-history**', r => fail
+    ? r.fulfill({ status: 503, json: { detail: 'History unavailable' } })
+    : r.fulfill({ json: paged([{ id: 1, from_date: '2025-01-01', remarks: 'Recovered history' }]) }))
+  await page.getByRole('link', { name: /Preview Employee/ }).filter({ visible: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Preview Employee', exact: true })).toBeVisible()
+  await expect(page.getByText('Work history could not be loaded', { exact: true })).toBeVisible()
+  fail = false
+  await page.getByRole('button', { name: 'Retry work history' }).click()
+  await expect(page.getByText('Recovered history', { exact: true })).toBeVisible()
+  await expect(page.getByText('Work history could not be loaded', { exact: true })).not.toBeVisible()
+})
+
+test('employee and overtime copy actions do not report success when clipboard access fails', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async () => { throw new DOMException('Clipboard denied', 'NotAllowedError') } }
+    })
+  })
+  await setup(page)
+  for (const [destination, action] of [['Employees', 'Copy employee code'], ['Overtime', 'Copy reference #1']]) {
+    await visit(page, destination!)
+    await page.getByRole('button', { name: 'More options', exact: true }).filter({ visible: true }).first().click()
+    await page.getByRole('menuitem', { name: action!, exact: true }).click()
+    await expect(page.getByText('Could not copy to clipboard', { exact: true }).last()).toBeVisible()
+    await expect(page.getByText(/^Copied /)).not.toBeVisible()
+  }
+})
+
+test.describe('local calendar defaults', () => {
+  test.use({ timezoneId: 'Asia/Kolkata' })
+
+  test('overtime starts in the local month when UTC is still in the previous month', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-30T20:00:00Z'))
+    await setup(page)
+    await visit(page, 'Overtime')
+    await expect(page.getByLabel('Overtime month', { exact: true })).toHaveValue('2026-12')
+  })
 })
