@@ -29,7 +29,7 @@ from schemas.shifts import (
 )
 from services.shift_service import ShiftService
 
-router = APIRouter(prefix="/integrations/erp/shifts", tags=["erp-shifts"])
+router = APIRouter(prefix="/shifts", tags=["erp-shifts"])
 
 
 @router.put(

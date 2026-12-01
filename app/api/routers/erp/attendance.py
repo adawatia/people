@@ -48,7 +48,7 @@ from core.erp_sync import ErpReferenceMap, UnresolvedErpReferenceError, acquire_
 from db.models import AttendanceRecord, Employee, now_ist
 from schemas.attendance import ErpAttendanceRecordBulkCreate, ErpAttendanceRecordCreate
 
-router = APIRouter(prefix="/integrations/erp/attendance", tags=["erp-attendance"])
+router = APIRouter(prefix="/attendance", tags=["erp-attendance"])
 
 CHUNK_SIZE = 500
 TRACKED_FIELDS = (

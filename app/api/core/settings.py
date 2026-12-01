@@ -149,6 +149,11 @@ class Settings(BaseSettings):
     password_breach_check_url: str = Field(default="", alias="PASSWORD_BREACH_CHECK_URL")
 
     @property
+    def internal_docs_enabled(self) -> bool:
+        """Production never publishes the internal API contract."""
+        return self.environment.lower() != "production" and (self.is_development or self.expose_api_docs)
+
+    @property
     def is_development(self) -> bool:
         return self.environment.lower() in {"development", "dev", "test", "local"}
 

@@ -3,22 +3,22 @@
 import pytest
 from pydantic import ValidationError
 
-from main import app
+from main import app, erp_app
 from schemas.employees import EmployeeUpsert
 
 
 def test_erp_ingestion_uses_only_canonical_bulk_routes():
-    paths = app.openapi()["paths"]
+    paths = erp_app.openapi()["paths"]
 
-    assert "/api/v1/integrations/erp/attendance/records" not in paths
-    assert "/api/v1/integrations/erp/leaves/balances" not in paths
-    assert "/api/v1/integrations/erp/attendance/records/bulk" in paths
-    assert "/api/v1/integrations/erp/leaves/balances/bulk" in paths
+    assert "/v1/attendance/records" not in paths
+    assert "/v1/leaves/balances" not in paths
+    assert "/v1/attendance/records/bulk" in paths
+    assert "/v1/leaves/balances/bulk" in paths
 
 
 def test_erp_master_data_has_one_write_route_per_external_identity():
-    paths = app.openapi()["paths"]
-    prefix = "/api/v1/integrations/erp"
+    paths = erp_app.openapi()["paths"]
+    prefix = "/v1"
     upserts = (
         "/organization/{erp_id}",
         "/units/by-erp-id/{erp_id}",
@@ -77,17 +77,17 @@ def test_erp_master_data_has_one_write_route_per_external_identity():
 
 
 def test_employee_onboarding_is_exposed_only_through_erp_upsert():
-    paths = app.openapi()["paths"]
+    paths = erp_app.openapi()["paths"]
 
-    assert "/api/v1/employees/onboard" not in paths
-    operation = paths["/api/v1/integrations/erp/employees/by-erp-id/{erp_id}"]["put"]
-    assert set(paths["/api/v1/integrations/erp/employees/by-erp-id/{erp_id}"]) == {"put"}
+    assert "/api/v1/employees/onboard" not in app.openapi()["paths"]
+    operation = paths["/v1/employees/by-erp-id/{erp_id}"]["put"]
+    assert set(paths["/v1/employees/by-erp-id/{erp_id}"]) == {"put"}
     schema_ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-    properties = app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]["properties"]
+    properties = erp_app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]["properties"]
     assert "role" in properties
     assert "business_role" not in properties
     assert not {"unit_id", "department_id", "designation_id", "shift_id", "reporting_manager_id"} & set(properties)
-    request_schema = app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]
+    request_schema = erp_app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]
     assert request_schema["additionalProperties"] is False
     with pytest.raises(ValidationError, match="business_role"):
         EmployeeUpsert.model_validate({"business_role": "ORGANIZATION_OWNER"})
@@ -102,26 +102,26 @@ def test_public_attendance_checkins_are_read_only():
 
 
 def test_erp_leave_master_data_is_under_the_integration_namespace():
-    paths = app.openapi()["paths"]
+    paths = erp_app.openapi()["paths"]
 
-    assert "/api/v1/leaves/periods" in paths
-    assert set(paths["/api/v1/leaves/periods"]) == {"get"}
-    assert "/api/v1/leaves/types" in paths
-    assert set(paths["/api/v1/leaves/types"]) == {"get"}
-    assert "/api/v1/integrations/erp/leaves/periods" in paths
-    assert "/api/v1/integrations/erp/leaves/types" in paths
-    assert "/api/v1/integrations/erp/leaves/types/by-code/{leave_type_code}" in paths
-    assert "/api/v1/integrations/erp/leaves/types/{type_id}" not in paths
+    assert "/api/v1/leaves/periods" in app.openapi()["paths"]
+    assert set(app.openapi()["paths"]["/api/v1/leaves/periods"]) == {"get"}
+    assert "/api/v1/leaves/types" in app.openapi()["paths"]
+    assert set(app.openapi()["paths"]["/api/v1/leaves/types"]) == {"get"}
+    assert "/v1/leaves/periods" in paths
+    assert "/v1/leaves/types" in paths
+    assert "/v1/leaves/types/by-code/{leave_type_code}" in paths
+    assert "/v1/leaves/types/{type_id}" not in paths
 
 
 def test_erp_shift_assignment_contract_uses_only_external_reference_ids():
-    schema = app.openapi()
+    schema = erp_app.openapi()
     path = (
-        "/api/v1/integrations/erp/shifts/assignments/by-erp-id/"
+        "/v1/shifts/assignments/by-erp-id/"
         "{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel"
     )
     assert path in schema["paths"]
-    operation = schema["paths"]["/api/v1/integrations/erp/shifts/assignments"]["post"]
+    operation = schema["paths"]["/v1/shifts/assignments"]["post"]
     response_schema = operation["responses"]["201"]["content"]["application/json"]["schema"]
     response_name = response_schema["$ref"].rsplit("/", 1)[-1]
     response_fields = schema["components"]["schemas"][response_name]["properties"]
@@ -138,14 +138,14 @@ def test_collection_contracts_publish_search_not_q():
 
 
 def test_erp_bulk_and_feed_operations_have_explicit_response_schemas():
-    paths = app.openapi()["paths"]
+    paths = erp_app.openapi()["paths"]
     operations = (
-        paths["/api/v1/integrations/erp/attendance/records/bulk"]["post"],
-        paths["/api/v1/integrations/erp/holidays/bulk"]["post"],
-        paths["/api/v1/integrations/erp/overtime/records/bulk"]["post"],
-        paths["/api/v1/integrations/erp/leaves/balances/bulk"]["post"],
-        paths["/api/v1/integrations/erp/leaves/changes"]["get"],
-        paths["/api/v1/integrations/erp/leaves/changes/ack"]["post"],
+        paths["/v1/attendance/records/bulk"]["post"],
+        paths["/v1/holidays/bulk"]["post"],
+        paths["/v1/overtime/records/bulk"]["post"],
+        paths["/v1/leaves/balances/bulk"]["post"],
+        paths["/v1/leaves/changes"]["get"],
+        paths["/v1/leaves/changes/ack"]["post"],
     )
     for operation in operations:
         assert "application/json" in operation["responses"]["200"]["content"]

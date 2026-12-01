@@ -24,7 +24,7 @@ from core.erp_nonce_store import NonceStore
 
 CLIENT_ID = "erp-test-client"
 SECRET = "s" * 48
-PATH = "/api/v1/integrations/erp/attendance/records/bulk"
+PATH = "/erp/v1/attendance/records/bulk"
 
 
 def _settings(**overrides):

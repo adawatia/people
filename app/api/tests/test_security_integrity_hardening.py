@@ -75,7 +75,7 @@ async def test_erp_hmac_authentication_enforces_scope_and_nonce_replay(monkeypat
     set_global_nonce_store(NonceStore())
     timestamp = str(int(time.time()))
     nonce = "unique-nonce-12345"
-    path = "/api/v1/integrations/erp/attendance"
+    path = "/erp/v1/attendance"
     signature = _signature(secret, "POST", path, timestamp, nonce)
 
     principal = await authenticate_erp_client(

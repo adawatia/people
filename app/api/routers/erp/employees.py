@@ -42,7 +42,7 @@ from schemas.employees import (
 )
 from services.employee_service import EmployeeService
 
-router = APIRouter(prefix="/integrations/erp/employees", tags=["erp-employees"])
+router = APIRouter(prefix="/employees", tags=["erp-employees"])
 
 
 async def _apply_employee_upsert(

@@ -42,7 +42,7 @@ This is the single reference that explains **how the codebase is wired** (archit
                 │ Bearer <access token>  · NUXT_HRMS_API_BASE (default :8000)
                 ▼
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ app/api — FastAPI (default :8000)  · all routes under /api/v1                │
+│ app/api — FastAPI (default :8000)  · internal /api/v1; ERP /erp/v1         │
 │  routers/  → HTTP shape, auth dependencies, scoping entry point              │
 │  services/ → domain rules, transactions, cross-entity side effects           │
 │  repositories/ → focused queries & persistence primitives                    │
@@ -55,7 +55,7 @@ This is the single reference that explains **how the codebase is wired** (archit
 │ PostgreSQL (DATABASE_URL) + Alembic migrations (app/api/alembic/versions)    │
 └──────────────────────────────────────────────────────────────────────────────┘
                 ▲
-                │ Scoped HMAC headers  · /api/v1/integrations/erp/**
+                │ Scoped HMAC headers  · /erp/v1/**
 ┌───────────────┴──────────────────────────────────────────────────────────────┐
 │ ERP (external system of record) — one-way authoritative writes INTO HRMS     │
 │   employees · logins · units/departments/designations · shifts & assignments │
@@ -78,6 +78,29 @@ pnpm install
 pnpm dev                            # http://localhost:3000
 pnpm build && pnpm lint && pnpm typecheck
 ```
+
+The main `app` owns internal `/api/v1` routes and the shared resource lifespan.
+A separate `erp_app` (ERP Sync API, version 1.0.0) is mounted at `/erp` and
+contains all ERP `/v1` routers, including employee password reset.
+Each application explicitly configures CORS, rate-limit middleware/state and
+exception handling; ERP endpoint dependencies retain HMAC authentication and scopes.
+Database sessions, schemas, services and the Redis nonce store remain shared.
+Parent request logging wraps mounted ERP requests and supplies correlation IDs.
+`core/rate_limits.py` resolves FastAPI lazy router contexts for SlowAPI and
+leaves mounted routes to their child middleware, preventing duplicate limit checks.
+
+| Documentation | Internal app | ERP app |
+|---|---|---|
+| Swagger | `/docs` | `/erp/docs` |
+| ReDoc | `/redoc` | `/erp/redoc` |
+| OpenAPI JSON | `/openapi.json` | `/erp/openapi.json` |
+| Production visibility | Always disabled, including with `EXPOSE_API_DOCS=true` | Enabled; ERP operations only |
+
+In other environments internal docs retain `is_development or EXPOSE_API_DOCS` behavior.
+ERP endpoint paths are `/erp/v1/...`; the endpoint table in §2.8 uses paths
+relative to that prefix. The previous `/api/v1/integrations/erp/...` paths have
+been removed, so ERP clients must update URLs and their HMAC signing targets.
+Nuxt forwards `/erp/**` unchanged to FastAPI, including docs and raw query strings.
 
 ### 1.3 Ownership boundary — the single most important rule
 
@@ -259,7 +282,7 @@ Three authentication **domains**, one users table:
 ```
                     ┌─ business users  → /login        (all workforce roles)
 PEOPLE HRMS auth ───┼─ Super Admin     → /admin/login   (password + MFA, stricter session policy)
-                    └─ ERP machines   → /api/v1/integrations/erp/**  (scoped HMAC)
+                    └─ ERP machines   → /erp/v1/**  (scoped HMAC)
 ```
 
 Authentication answers *who you are*; a business role never selects a login endpoint, and permissions/scope are resolved only afterwards (§2.6).
@@ -475,7 +498,7 @@ Derived rules worth remembering:
 
 #### 2.7.1 Attendance engine (`services/attendance_service.py`)
 
-* **Ingest**: processed attendance is accepted only through `POST /integrations/erp/attendance/records/bulk`. Raw punch history remains read-only through `GET /attendance/checkins`.
+* **Ingest**: processed attendance is accepted only through `POST /erp/v1/attendance/records/bulk`. Raw punch history remains read-only through `GET /attendance/checkins`.
 * **Processing** (`process_attendance_for_employee_date` / `process_attendance_batch`, exposed as `POST /attendance/process` with `attendance.process`):
   1. Resolve the shift window for the date (dated assignment beats the ERP default shift; handles cross-midnight and `begin_check_in_before_minutes`).
   2. Classify the day: `WEEKLY_OFF`, `HOLIDAY`, `ON_LEAVE` (from approved leave), `WORK_FROM_HOME` (from approved arrangement) before computing work time.
@@ -563,8 +586,8 @@ Config: `create_period`, `create_type`, `update_type`, `allocate_leaves` (writes
 
 | Endpoint group | Environment | Required headers |
 |---|---|---|
-| **`/api/v1/integrations/erp/**`** | `production` / `uat` (non-dev) | All 4 HMAC headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce` (16–128 chars), `X-ERP-Signature` (lowercase hex `HMAC-SHA256(secret, "{METHOD}\n{PATH_WITH_QUERY}\n{TIMESTAMP}\n{NONCE}\n{SHA256_BODY_HEX}")`) |
-| **`/api/v1/integrations/erp/**`** | `development` / `dev` / `test` / `local` | Either the 4 `X-ERP-*` HMAC headers **or** `X-API-Key: <ERP_API_KEY>` (leave all 4 `X-ERP-*` headers empty when using `X-API-Key`; in Swagger `/docs`, authorize via `ErpDevApiKey`) |
+| **`/erp/v1/**`** | `production` / `uat` (non-dev) | All 4 HMAC headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce` (16–128 chars), `X-ERP-Signature` (lowercase hex `HMAC-SHA256(secret, "{METHOD}\n{PATH_WITH_QUERY}\n{TIMESTAMP}\n{NONCE}\n{SHA256_BODY_HEX}")`) |
+| **`/erp/v1/**`** | `development` / `dev` / `test` / `local` | Either the 4 `X-ERP-*` HMAC headers **or** `X-API-Key: <ERP_API_KEY>` (leave all 4 `X-ERP-*` headers empty when using `X-API-Key`; in Swagger `/erp/docs`, authorize via `ErpDevApiKey`) |
 | **Normal HRMS app APIs** (`/api/v1/org/**`, `/employees/**`, `/leaves/**`, `/attendance/**`, etc.) | All | `Authorization: Bearer <access_token>` (handled automatically by the Nuxt `/api/hrms/**` cookie BFF for browser users; `X-ERP-*` and `X-API-Key` are never used here) |
 
 | Method & path | Purpose | Idempotency / notes |
@@ -638,7 +661,7 @@ Every tag below is also an OpenAPI tag declared in `main.py`. Auth column: **E**
 |  | `PATCH /attendance/corrections/{id}/approve\|reject` | — | **route removed — ERP confirms** |
 | **leaves** | `GET /leaves/periods`, `/types`, `/types/{id}`, `/balance/employee/{id}`, `/`, `/{id}` | Any | self-service via `leave.apply`/`allow_self`; management scope otherwise |
 | | `POST /leaves/`, `PATCH /leaves/{id}/cancel` | Any | self via `leave.apply`/`leave.cancel` |
-| **ERP leave master data** | `POST /integrations/erp/leaves/periods`, `/types`, `PATCH /types/by-code/{leave_type_code}` | ERP (`leave-master:write`) | ERP-owned leave periods and types |
+| **ERP leave master data** | `POST /erp/v1/leaves/periods`, `/types`, `PATCH /types/by-code/{leave_type_code}` | ERP (`leave-master:write`) | ERP-owned leave periods and types |
 |  | `PATCH /leaves/{id}/approve\|reject` | perm(`leave.approve`/`reject`) | scope + no self-approval |
 |  | `PATCH /leaves/{id}/cancellation/approve\|reject` | perm(`leave.approve`/`reject`) | scope + no self-approval |
 | **work-arrangements** | `GET /` , `GET /{id}` | Any | management scope else self |
@@ -927,7 +950,7 @@ The correction-request action is not available to a plain employee: it is hidden
 
 **Password operations.** `POST /auth/hr/employees/{id}/password-reset` sets a temporary password (policy-validated), sets `must_change_password`, and revokes all of the user's refresh sessions. This is the supported "reset a locked-out employee" path; the login page tells users to contact HR for exactly this reason.
 
-**Organization (`/organization`) / Holidays (`/holidays`).** Viewer-only by design; writes live under `/integrations/erp/**`.
+**Organization (`/organization`) / Holidays (`/holidays`).** Viewer-only by design; writes live under `/erp/v1/**`.
 
 **Reports.** Attendance matrix and leave summary forced to the caller's unit (or, for organization HR, honouring the requested unit/department filter); HR is the only role with `salary_cost.*`, `reports.overtime`, `system.configure`, `audit.view`.
 
@@ -963,16 +986,16 @@ Owner permissions exclude approval and HR operations permissions. The Owner stil
 
 | # | Flow | Calls | Notes |
 |---|---|---|---|
-| 1 | **Provision an employee + login** | `PUT /integrations/erp/employees/by-erp-id/{erp_id}`, `PUT /integrations/erp/employees/bulk` | First call requires code, name, phone and strong `initial_password`; later partial updates preserve password; status changes reconcile login access. The bulk form applies the same rules per item (savepoint-isolated) and returns the batch envelope |
-| 1b | **Onboard the hierarchy** | `PUT /integrations/erp/units/bulk`, `/departments/bulk`, `/designations/bulk` | Units before departments; department references use `unit_erp_id`; each page returns the batch envelope |
-| 2 | **Daily attendance ingest** | `POST /integrations/erp/attendance/records/bulk` | one row per employee/date; `erp_record_id` idempotent; corrections vs conflicts are explicit item codes |
-| 3 | **Shift & roster sync** | `PUT /integrations/erp/shifts/by-erp-id/{erp_id}`, `POST /shifts/assignments/bulk`, `PATCH /shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel` | Assignment identity uses employee ERP ID, shift ERP ID, and effective start date; overlap prevention remains enforced. |
-| 4 | **Holiday calendar sync** | `POST /integrations/erp/holidays/bulk` | keyed by `erp_holiday_id`; weekly-off generation lives in `holiday_admin` lists |
-| 5 | **Overtime sync** | `POST /integrations/erp/overtime/records/bulk` | keyed by `erp_event_id`; new rows must be `PENDING` with zero approved minutes because HRMS owns approve/decline |
-| 6 | **Leave outcome pull + ack** | `GET /integrations/erp/leaves/changes?cursor=&limit=` → `POST /integrations/erp/leaves/changes/ack` | unacknowledged outbox events in `sequence` order; `next_cursor` + `has_more`; ack is idempotent and partial acks are supported |
-| 7 | **Leave balance sync** | `POST /integrations/erp/leaves/balances/bulk` | ERP is the balance authority; upserts `allocated/used/pending` per employee+code+year |
-| 8 | **Password reset from ERP** | `POST /integrations/erp/employees/by-erp-id/{erp_id}/password-reset` | revokes sessions, forces change |
-| 9 | **Health + reconciliation** | `GET /integrations/erp/sync/status`, `GET /sync/pending-events`, `POST /reconciliation/attendance`, `POST /reconciliation/leave-balances` | backlog age and per-entity batch history; dry-run discrepancy report, `apply=true` to repair through the audited sync path |
+| 1 | **Provision an employee + login** | `PUT /erp/v1/employees/by-erp-id/{erp_id}`, `PUT /erp/v1/employees/bulk` | First call requires code, name, phone and strong `initial_password`; later partial updates preserve password; status changes reconcile login access. The bulk form applies the same rules per item (savepoint-isolated) and returns the batch envelope |
+| 1b | **Onboard the hierarchy** | `PUT /erp/v1/units/bulk`, `/departments/bulk`, `/designations/bulk` | Units before departments; department references use `unit_erp_id`; each page returns the batch envelope |
+| 2 | **Daily attendance ingest** | `POST /erp/v1/attendance/records/bulk` | one row per employee/date; `erp_record_id` idempotent; corrections vs conflicts are explicit item codes |
+| 3 | **Shift & roster sync** | `PUT /erp/v1/shifts/by-erp-id/{erp_id}`, `POST /shifts/assignments/bulk`, `PATCH /shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel` | Assignment identity uses employee ERP ID, shift ERP ID, and effective start date; overlap prevention remains enforced. |
+| 4 | **Holiday calendar sync** | `POST /erp/v1/holidays/bulk` | keyed by `erp_holiday_id`; weekly-off generation lives in `holiday_admin` lists |
+| 5 | **Overtime sync** | `POST /erp/v1/overtime/records/bulk` | keyed by `erp_event_id`; new rows must be `PENDING` with zero approved minutes because HRMS owns approve/decline |
+| 6 | **Leave outcome pull + ack** | `GET /erp/v1/leaves/changes?cursor=&limit=` → `POST /erp/v1/leaves/changes/ack` | unacknowledged outbox events in `sequence` order; `next_cursor` + `has_more`; ack is idempotent and partial acks are supported |
+| 7 | **Leave balance sync** | `POST /erp/v1/leaves/balances/bulk` | ERP is the balance authority; upserts `allocated/used/pending` per employee+code+year |
+| 8 | **Password reset from ERP** | `POST /erp/v1/employees/by-erp-id/{erp_id}/password-reset` | revokes sessions, forces change |
+| 9 | **Health + reconciliation** | `GET /erp/v1/sync/status`, `GET /sync/pending-events`, `POST /reconciliation/attendance`, `POST /reconciliation/leave-balances` | backlog age and per-entity batch history; dry-run discrepancy report, `apply=true` to repair through the audited sync path |
 
 ---
 

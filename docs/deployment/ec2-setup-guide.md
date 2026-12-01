@@ -24,7 +24,7 @@ A complete, production-grade guide for deploying the **HR365° HRMS** monorepo o
 │                           │                                                  │                           │
 │     /docs, /redoc,        │                                                  │  /, /login, /api/session, │
 │     /openapi.json,        │                                                  │  /api/hrms, UI assets     │
-│     /api/v1/integrations  │                                                  │                           │
+│     /erp/**              │                                                  │                           │
 │                           ▼                                                  ▼                           │
 │   ┌──────────────────────────────────────────────┐   ┌───────────────────────────────────────────────┐   │
 │   │           FastAPI Backend Engine             │   │             Nuxt 4 Frontend & BFF             │   │
@@ -308,7 +308,17 @@ git checkout <branch-name>
 
        client_max_body_size 25M;
 
-       # Proxy FastAPI OpenAPI interactive docs and schemas
+       # Preserve the complete ERP path and query for HMAC verification.
+       # No URI suffix on proxy_pass: /erp/v1/... must reach FastAPI unchanged.
+       location ^~ /erp/ {
+           proxy_pass http://127.0.0.1:8000;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+
+       # Internal docs return 404 when ENVIRONMENT=production.
        location ~ ^/(docs|redoc|openapi.json) {
            proxy_pass http://127.0.0.1:8000;
            proxy_set_header Host $host;
@@ -553,3 +563,11 @@ uv run python db/seed_indian_data.py --clean
 ### 4. `Unit hrms-backend.service not found`
 - **Cause**: Systemd unit files have not been created in `/etc/systemd/system/`.
 - **Fix**: Create the service files following Phase 9, run `sudo systemctl daemon-reload`, and then enable/start them.
+
+### API documentation visibility
+
+Set `ENVIRONMENT=production` in production: internal `/docs`, `/redoc` and
+`/openapi.json` return 404 regardless of `EXPOSE_API_DOCS`. Client documentation
+remains available at `/erp/docs`, `/erp/redoc` and `/erp/openapi.json`. ERP
+requests now use `/erp/v1/...`; update client URLs and HMAC signing targets.
+The Nuxt `/erp/**` proxy preserves the full request path and query string.

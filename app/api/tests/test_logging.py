@@ -107,7 +107,7 @@ def test_erp_auth_denial_logs_only_reason_and_safe_request_metadata():
         {
             "type": "http",
             "method": "POST",
-            "path": "/api/v1/integrations/erp/employees/EMPLOYEE-SECRET",
+            "path": "/erp/v1/employees/EMPLOYEE-SECRET",
             "headers": [],
             "query_string": b"token=secret",
             "scheme": "https",
@@ -116,7 +116,7 @@ def test_erp_auth_denial_logs_only_reason_and_safe_request_metadata():
             "http_version": "1.1",
         }
     )
-    request.scope["route"] = SimpleNamespace(path="/api/v1/integrations/erp/employees/{erp_id}")
+    request.scope["route"] = SimpleNamespace(path="/erp/v1/employees/{erp_id}")
 
     with patch("core.erp_auth.logger") as logger:
         _deny(request, "invalid_signature")

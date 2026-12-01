@@ -46,7 +46,7 @@ from schemas.org import DepartmentUpsert
 from services.designation_service import DesignationService
 from services.org_service import OrgService
 
-router = APIRouter(prefix="/integrations/erp")
+router = APIRouter(prefix="")
 
 
 class ErpIdentified(Protocol):

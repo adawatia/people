@@ -13,7 +13,7 @@ A modern, high-performance Human Resource Management System (HRMS) built for ent
                                       └──────────────────────┬───────────────────────┘
                                                              │
                                                              │ HMAC Signed Machine APIs
-                                                             │ (/api/v1/integrations/erp/*)
+                                                             │ (/erp/v1/*)
                                                              ▼
 ┌────────────────────────────┐    Cookie Sessions    ┌───────────────────────────────┐
 │       Nuxt Frontend        │ ◄───────────────────► │        FastAPI Backend        │
@@ -116,7 +116,12 @@ A modern, high-performance Human Resource Management System (HRMS) built for ent
    *The server starts at `http://localhost:8000`. On first start in `development` mode, it automatically creates all PostgreSQL tables and seeds the initial Organization and Super Admin account.*
 
 4. Verify API health & Interactive Docs:
-   - OpenAPI Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+   - Internal Swagger: [http://localhost:8000/docs](http://localhost:8000/docs)
+   - ERP client Swagger: [http://localhost:8000/erp/docs](http://localhost:8000/erp/docs)
+   - ERP client ReDoc: [http://localhost:8000/erp/redoc](http://localhost:8000/erp/redoc)
+   - Schemas: `/openapi.json` (internal), `/erp/openapi.json` (ERP only).
+   - `ENVIRONMENT=production` disables all internal docs, even with `EXPOSE_API_DOCS=true`; ERP docs remain available.
+   - ERP endpoints use `/erp/v1/...`. Clients migrating from `/api/v1/integrations/erp/...` must update URLs and HMAC signing paths; old URLs return 404.
    - Healthcheck: `GET http://localhost:8000/health`
 
 ---

@@ -51,7 +51,7 @@ from services.leave_service import LeaveService
 
 logger = logging.getLogger("hrms.erp")
 
-router = APIRouter(prefix="/integrations/erp/leaves", tags=["erp-leaves"])
+router = APIRouter(prefix="/leaves", tags=["erp-leaves"])
 
 MAX_ACK_EVENTS = 500
 

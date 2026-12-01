@@ -3,9 +3,8 @@ import { getRouterParam, proxyRequest } from 'h3'
 /**
  * Direct pass-through proxy for `/api/v1/**` to FastAPI (`hrmsApiBase`).
  *
- * Ensures machine-to-machine ERP integration endpoints (`/api/v1/integrations/erp/**`)
- * and direct API clients work even when the reverse proxy forwards all traffic
- * to the Nuxt server, while preserving raw request bodies and HMAC headers.
+ * Supports internal direct API clients when the reverse proxy forwards traffic
+ * to Nuxt. ERP clients use the separate `/erp/**` pass-through route.
  */
 export default defineEventHandler((event) => {
   const path = getRouterParam(event, 'path') || ''

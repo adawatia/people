@@ -37,7 +37,7 @@ from routers.erp.leaves import ErpLeaveBalance, sync_leave_balances
 from schemas.attendance import ErpAttendanceRecordCreate
 from services.erp_outbox import LEAVE_ENTITY
 
-router = APIRouter(prefix="/integrations/erp", tags=["erp-operations"])
+router = APIRouter(prefix="", tags=["erp-operations"])
 
 MAX_RECONCILIATION_DAYS = 366
 

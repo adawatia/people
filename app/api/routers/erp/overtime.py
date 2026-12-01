@@ -33,7 +33,7 @@ from core.erp_batch import (
 from core.erp_sync import ErpReferenceMap, UnresolvedErpReferenceError
 from db.models import AttendanceRecord, Employee, OvertimeRecord
 
-router = APIRouter(prefix="/integrations/erp/overtime", tags=["erp-overtime"])
+router = APIRouter(prefix="/overtime", tags=["erp-overtime"])
 
 CHUNK_SIZE = 500
 
