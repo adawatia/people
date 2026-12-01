@@ -179,10 +179,12 @@ components:
     height: 44px
     padding: '0'
   platform-sign-out:
+    backgroundColor: '{colors.people-canvas}'
+    textColor: '{colors.people-text}'
+    border: '1px solid {colors.people-border}'
+  platform-sign-out-hover:
     backgroundColor: '{colors.people-forest}'
     textColor: '{colors.people-forest-ink}'
-  platform-sign-out-hover:
-    backgroundColor: '{colors.people-surface}'
   people-card:
     backgroundColor: color-mix(in srgb, var(--people-surface) 96%, transparent)
     rounded: '{rounded.card}'
@@ -273,7 +275,7 @@ Platform page headings use the `page-title` role (`clamp(24px, 2.4vw, 32px)`, 60
 
 ## Layout
 
-At 1024px and above, the fixed desktop sidebar is 256px wide (collapsible to 76px icon rail). Sidebar navigation flexes and scrolls independently from main content. The collapse toggle sits at the far left of the top header and persists in the `people_sidebar_collapsed` cookie.
+At 1024px and above, the fixed desktop sidebar is 248px wide (collapsible to 72px icon rail). Sidebar navigation flexes and scrolls independently from main content. The collapse toggle sits at the far left of the top header and persists in the `people_sidebar_collapsed` cookie.
 
 The sticky header is at least 72px tall with 32px horizontal padding on desktop. It houses the sidebar toggle, global command search, notifications, theme mode toggle, and profile menu. Content containers are capped at 1536px with 32px padding on desktop.
 

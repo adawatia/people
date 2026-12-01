@@ -4,7 +4,7 @@ import type { Employee, EmployeePage } from '#shared/types/employee'
 const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.employees') })
 const api = useHrmsApi()
-const toast = useToast()
+const { copyText } = useClipboardToast()
 const { canResetEmployee } = useHrPasswordReset()
 const resetTarget = ref<Employee | null>(null)
 
@@ -18,11 +18,8 @@ function employeeActions(employee: Employee) {
   ]]
 }
 
-function copyEmployeeCode(code: string) {
-  if (import.meta.client) {
-    navigator.clipboard?.writeText(code)
-    toast.add({ title: `Copied ${code}`, color: 'success' })
-  }
+async function copyEmployeeCode(code: string) {
+  await copyText(code, `Copied ${code}`)
 }
 const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
 const search = list.search

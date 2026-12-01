@@ -65,3 +65,97 @@
   .people-page button[aria-pressed=true], .people-page a[aria-current=page] { outline: 2px solid Highlight; outline-offset: -2px; }
   .people-page :is(button,a,input,textarea,select):focus-visible { outline-color: Highlight; }
 }
+
+/* Report matrices and balance tables. */
+.people-page .people-matrix-scroll {
+  width: 100%;
+  max-width: 100%;
+  max-block-size: min(68dvh, 640px);
+  overflow: auto;
+  isolation: isolate;
+  overscroll-behavior: contain;
+}
+
+.people-page .people-matrix-table {
+  width: 100%;
+  min-width: max-content;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.people-page .people-matrix-table :is(th, td) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.people-page .people-matrix-day {
+  width: 2.5rem;
+  min-width: 2.5rem;
+}
+
+.people-page .people-matrix-table thead th.people-matrix-day {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  background: var(--people-canvas);
+}
+
+.people-page .people-sticky-left {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 15;
+  width: 13rem;
+  min-width: 13rem;
+  max-width: 13rem;
+  background: var(--people-surface);
+  box-shadow: 6px 0 12px -8px rgb(15 23 42 / 0.16);
+}
+
+.people-page .people-sticky-right {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 15;
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+  background: var(--people-surface);
+  box-shadow: -6px 0 12px -8px rgb(15 23 42 / 0.16);
+}
+
+.people-page .people-matrix-table thead th.people-sticky-left,
+.people-page .people-matrix-table thead th.people-sticky-right {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  background: var(--people-surface);
+}
+
+.people-page .people-sticky-left-inner {
+  min-width: 0;
+  max-width: 11rem;
+}
+
+.people-page .people-matrix-table tbody tr.group:hover th.people-sticky-left,
+.people-page .people-matrix-table tbody tr.group:hover td.people-sticky-right {
+  background: var(--people-canvas);
+}
+
+.people-page .people-day-pill {
+  min-width: 2rem;
+  height: 1.5rem;
+  white-space: nowrap;
+}
+
+.people-page .people-mobile-pill {
+  min-width: 1.75rem;
+  height: 1.25rem;
+  white-space: nowrap;
+}
+
+.people-page .people-leave-emp {
+  max-width: 15rem;
+}
+
+.people-page .people-leave-type {
+  max-width: 12rem;
+}

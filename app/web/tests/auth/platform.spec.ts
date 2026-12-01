@@ -74,7 +74,7 @@ test('platform navigation, keyboard search, mobile workspace and logout', async 
   await page.getByRole('dialog').getByRole('button', { name: 'HR Workspace' }).click()
   await expect(page).toHaveURL(/workspace=HR/)
   await expect(page.getByRole('dialog')).not.toBeVisible()
-  await page.getByRole('button', { name: 'More navigation' }).click()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Leave management' })).toBeVisible()
   await page.addStyleTag({ content: '#nuxt-devtools-container { display: none !important; }' })
   await expect.poll(async () => {
@@ -101,7 +101,7 @@ test('sidebar collapse persists, workspaces remain accessible and sign-out handl
   await openPlatform(page)
   await page.locator('.platform-header').getByRole('button', { name: 'Collapse sidebar' }).click()
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false')
-  expect(await page.locator('.platform-sidebar').evaluate(el => el.getBoundingClientRect().width)).toBe(76)
+  expect(await page.locator('.platform-sidebar').evaluate(el => el.getBoundingClientRect().width)).toBe(72)
   await expect(page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Attendance', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Switch workspace: My Workspace' }).click()
   await page.getByRole('menuitem', { name: 'HR Workspace' }).click()
@@ -113,7 +113,7 @@ test('sidebar collapse persists, workspaces remain accessible and sign-out handl
   await openPlatform(page)
   await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible()
   await page.getByRole('button', { name: 'Expand sidebar' }).click()
-  expect(await page.locator('.platform-sidebar').evaluate(el => el.getBoundingClientRect().width)).toBe(256)
+  expect(await page.locator('.platform-sidebar').evaluate(el => el.getBoundingClientRect().width)).toBe(248)
   await page.route('**/api/session', async (route) => {
     await new Promise(resolve => setTimeout(resolve, 250))
     await route.fulfill({ status: 503, json: { message: 'Test unavailable' } })
@@ -153,7 +153,14 @@ test('single-workspace sidebar omits redundant workspace section and signout is 
   await expect(page.locator('.platform-sidebar')).not.toContainText('My Workspace')
   const signOut = page.locator('.platform-sign-out')
   expect(await signOut.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('1px')
-  expect(await signOut.evaluate(el => getComputedStyle(el).color === getComputedStyle(el).borderTopColor)).toBe(true)
+  expect(await signOut.evaluate((el) => {
+    const swatch = document.createElement('span')
+    swatch.style.color = 'var(--people-border)'
+    el.append(swatch)
+    const matchesTheme = getComputedStyle(el).borderTopColor === getComputedStyle(swatch).color
+    swatch.remove()
+    return matchesTheme
+  })).toBe(true)
   await page.keyboard.press('Tab')
   await signOut.focus()
   expect(await signOut.evaluate(el => el.matches(':focus-visible'))).toBe(true)

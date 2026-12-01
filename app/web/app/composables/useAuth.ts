@@ -113,14 +113,10 @@ export function useAuth() {
 
   async function logout() {
     const destination = user.value?.is_superuser || user.value?.role === 'SUPER_ADMIN' ? '/admin/login' : '/login'
-    try {
-      await requestFetch('/api/session', { method: 'DELETE' })
-    } catch {
-      // A failed revocation request must not trap the user in a signed-in UI:
-      // clear the client state regardless and let the server-side cookie
-      // expire. (The API also revokes on password change, so this is recovery,
-      // not the primary revocation path.)
-    }
+    // The BFF clears cookies even if upstream revocation fails. If the BFF
+    // itself cannot be reached, preserve state and let the user retry: clearing
+    // only client state would leave valid cookies that sign them back in.
+    await requestFetch('/api/session', { method: 'DELETE', retry: 0 })
     user.value = null
     initialized.value = true
     await navigateTo(destination)

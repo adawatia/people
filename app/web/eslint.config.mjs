@@ -16,5 +16,15 @@ export default withNuxt(
         ]
       }
     }
+  },
+  {
+    files: ['app/pages/reports/index.vue'],
+    rules: {
+      // Defined in pages.css outside Tailwind layers so pinned table styles
+      // retain precedence over the shared page table defaults.
+      'better-tailwindcss/no-unknown-classes': ['error', {
+        ignore: ['^people-(matrix-(scroll|table|day)|sticky-(left|right|left-inner)|day-pill|mobile-pill|leave-(emp|type))$']
+      }]
+    }
   }
 )

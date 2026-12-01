@@ -170,6 +170,10 @@ tempCodeRunnerFile.py
 *.rar
 
 reports/
+!app/web/app/pages/reports/
+!app/web/app/pages/reports/**
+!app/web/app/components/reports/
+!app/web/app/components/reports/**
 
 # Additional Python tooling and local service state
 *.so

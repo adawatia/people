@@ -330,10 +330,12 @@ async def _create_employee_from_erp(
     try:
         session.add(user)
         await session.flush()
-        employee_data = data.model_copy(update={"user_id": user.id})
-        employee_data = employee_data.model_dump(
+        employee_data = data.model_dump(
             exclude={"create_user_account", "username", "initial_password", "unit_erp_id", "department_erp_id", "designation_erp_id", "shift_erp_id", "reporting_manager_erp_id", "unit_id", "department_id", "designation_id", "shift_id", "reporting_manager_id"}, exclude_unset=True
         )
+        # Keep internal IDs out of the ERP request model: its fields deliberately
+        # reject local identities, including during Pydantic serialization.
+        employee_data["user_id"] = user.id
         employee_data.update(resolved_refs or {
             "unit_id": await resolve_unit_id(session, data.unit_erp_id),
             "department_id": await resolve_department_id(session, data.department_erp_id),

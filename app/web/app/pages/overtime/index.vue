@@ -8,17 +8,14 @@ useSeoMeta({ title: () => t('nav.overtime') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
-const toast = useToast()
+const { copyText } = useClipboardToast()
 
-function copyOvertimeId(id: number) {
-  if (import.meta.client) {
-    navigator.clipboard?.writeText(String(id))
-    toast.add({ title: `Copied reference #${id}`, color: 'success' })
-  }
+async function copyOvertimeId(id: number) {
+  await copyText(id, `Copied reference #${id}`)
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
-const list = useListState({ month: new Date().toISOString().slice(0, 7), status: 'ALL', sort_order: 'desc' })
+const list = useListState({ month: localDateKey().slice(0, 7), status: 'ALL', sort_order: 'desc' })
 const selectedMonth = list.field('month')
 const statusFilter = list.field('status')
 const search = list.search

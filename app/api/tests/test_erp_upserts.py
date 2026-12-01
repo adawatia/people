@@ -27,6 +27,7 @@ async def test_erp_master_upserts_preserve_omitted_fields_and_support_retirement
     suffix = uuid.uuid4().hex[:8]
     async with async_session_maker() as session:
         org_service = OrgService(session)
+        existing_organization = await org_service.repo.get_organization()
         organization = await org_service.upsert_organization(
             f"org-{suffix}", OrganizationCreate(name=f"ERP Org {suffix}")
         )
@@ -111,7 +112,7 @@ async def test_erp_master_upserts_preserve_omitted_fields_and_support_retirement
             )
         )
         assert audit_actions >= {
-            "ERP_ORGANIZATION_CREATED",
+            "ERP_ORGANIZATION_UPDATED" if existing_organization else "ERP_ORGANIZATION_CREATED",
             "ERP_UNIT_CREATED",
             "ERP_DEPARTMENT_CREATED",
             "ERP_DESIGNATION_CREATED",

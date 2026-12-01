@@ -27,7 +27,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -111,6 +111,8 @@ async def _apply_item(
     """Return ``(status, record_id)`` where status is accepted or duplicate."""
     values = _values(item)
     set_shift = "shift_id" in item.model_fields_set
+    # Omitted ERP shift references intentionally have no resolved local field.
+    shift_id = getattr(item, "shift_id", None)
     if set_shift and item.shift_id is not None and item.shift_id not in shift_ids:
         raise ErpItemError("SHIFT_NOT_FOUND", "Shift not found", retryable=False)
 
@@ -121,7 +123,7 @@ async def _apply_item(
                 "ERP_RECORD_ID_CONFLICT",
                 "This erp_record_id already identifies an attendance record for another employee or date",
             )
-        changes = _diff(existing, values, item.shift_id, set_shift)
+        changes = _diff(existing, values, shift_id, set_shift)
         if not changes:
             return "duplicate", existing.id
         add_audit_event(
@@ -144,7 +146,7 @@ async def _apply_item(
                 f"This employee and date already belong to ERP record {owner.erp_record_id!r}",
             )
         previous_source = owner.source
-        changes = _diff(owner, values, item.shift_id, set_shift)
+        changes = _diff(owner, values, shift_id, set_shift)
         add_audit_event(
             session,
             actor=None,
@@ -240,6 +242,20 @@ async def sync_records(
         )
         chunk_shift_ids = {references.resolve_shifts(item.shift_erp_id) for item in chunk if item.shift_erp_id}
         shift_ids = {shift_id for shift_id in chunk_shift_ids if shift_id is not None}
+        date_keys = {
+            (emp_id, item.attendance_date)
+            for item in resolved_items
+            if (emp_id := _resolved_employee_id(item, employee_ids, employee_codes)) is not None
+        }
+        # Lock before reading mutable rows: otherwise a waiter uses a stale
+        # snapshot and can misclassify a concurrent correction as a duplicate.
+        # Sorted keys keep overlapping chunks from deadlocking.
+        await acquire_erp_upsert_locks(
+            session,
+            "attendance",
+            [f"{emp_id}:{day.isoformat()}" for emp_id, day in date_keys],
+        )
+
         chunk_record_ids = {item.erp_record_id for item in chunk}
         event_rows = (
             (
@@ -253,17 +269,11 @@ async def sync_records(
             else []
         )
         events = {row.erp_record_id: row for row in event_rows}
-        date_keys = {
-            (emp_id, item.attendance_date)
-            for item in resolved_items
-            if (emp_id := _resolved_employee_id(item, employee_ids, employee_codes)) is not None
-        }
         date_rows = (
             (
                 await session.execute(
                     select(AttendanceRecord).where(
-                        AttendanceRecord.employee_id.in_({key[0] for key in date_keys}),
-                        AttendanceRecord.attendance_date.in_({key[1] for key in date_keys}),
+                        tuple_(AttendanceRecord.employee_id, AttendanceRecord.attendance_date).in_(date_keys),
                     )
                 )
             ).scalars()
@@ -273,14 +283,6 @@ async def sync_records(
         by_date: dict[tuple[int, date], AttendanceRecord] = {
             (row.employee_id, row.attendance_date): row for row in date_rows
         }
-
-        # One statement locks every employee/date this chunk will touch; taking
-        # them in sorted order keeps concurrent chunks from deadlocking.
-        await acquire_erp_upsert_locks(
-            session,
-            "attendance",
-            [f"{emp_id}:{day.isoformat()}" for emp_id, day in date_keys],
-        )
 
         outcomes: list[tuple[str, str, int | None]] = []
         for item in resolved_items:
