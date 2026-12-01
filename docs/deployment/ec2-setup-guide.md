@@ -571,3 +571,13 @@ Set `ENVIRONMENT=production` in production: internal `/docs`, `/redoc` and
 remains available at `/erp/docs`, `/erp/redoc` and `/erp/openapi.json`. ERP
 requests now use `/erp/v1/...`; update client URLs and HMAC signing targets.
 The Nuxt `/erp/**` proxy preserves the full request path and query string.
+
+If Swagger or ReDoc returns a blank page while `/erp/openapi.json` works,
+check the browser console for Content Security Policy violations. FastAPI's
+default docs HTML loads scripts and styles from `https://cdn.jsdelivr.net`.
+Nuxt uses a documentation-only CSP on `/erp/docs`, `/erp/redoc`, `/docs`, and
+`/redoc` allowing those assets, ReDoc's Google Fonts, and blob workers.
+Application pages retain the self-only script policy. Rebuild and restart Nuxt
+after changing these route rules. If Nginx or another gateway sets its own CSP,
+its docs policy must also permit these assets; multiple CSP headers are enforced
+together by the browser.
