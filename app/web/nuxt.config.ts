@@ -6,6 +6,13 @@ const securityHeaders = {
   'permissions-policy': 'camera=(), microphone=(), geolocation=()'
 }
 
+// FastAPI's documentation pages load Swagger/ReDoc from jsDelivr. Keep this
+// policy limited to docs HTML; application pages retain the self-only policy.
+const apiDocsSecurityHeaders = {
+  ...securityHeaders,
+  'content-security-policy': `default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`
+}
+
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
@@ -37,6 +44,10 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/erp/docs': { headers: apiDocsSecurityHeaders },
+    '/erp/redoc': { headers: apiDocsSecurityHeaders },
+    '/docs': { headers: apiDocsSecurityHeaders },
+    '/redoc': { headers: apiDocsSecurityHeaders },
     '/**': {
       headers: {
         ...securityHeaders,
