@@ -18,7 +18,6 @@ from fastapi_users.db import SQLAlchemyUserDatabase
 from fastapi_users.exceptions import InvalidPasswordException
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -465,9 +464,11 @@ limiter = Limiter(
 
 
 def setup_rate_limits(app: FastAPI) -> None:
+    from core.rate_limits import RouterAwareRateLimitMiddleware
+
     app.state.limiter = limiter
     app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-    app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(RouterAwareRateLimitMiddleware)
 
 
 def check_database_connection() -> None:

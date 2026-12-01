@@ -25,7 +25,7 @@ PASSWORD_RECOVERY_GENERIC = "If the account is eligible, continue with your auth
 from routers.auth.helpers import PasswordChangeRequest, TemporaryPasswordRequest, UsernameChangeRequest, _reset_password
 
 router = APIRouter(prefix="/auth")
-erp_router = APIRouter(prefix="/integrations/erp", tags=["erp-employees"])
+erp_router = APIRouter(prefix="", tags=["erp-employees"])
 
 @router.post("/change-password", tags=["auth-account"], summary="Change own password")
 async def change_password(

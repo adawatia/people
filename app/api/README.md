@@ -114,12 +114,15 @@ uv run alembic upgrade head
 
 ## ERP Machine Integration
 
-The ERP system interacts via `/api/v1/integrations/erp/*` using HMAC-SHA256 request signatures:
+Client documentation: `/erp/docs` (Swagger), `/erp/redoc` (ReDoc), and `/erp/openapi.json` (schema).
+Internal documentation is disabled when `ENVIRONMENT=production`, regardless of `EXPOSE_API_DOCS`.
+
+The ERP system interacts via `/erp/v1/*` using HMAC-SHA256 request signatures:
 
 - **Required Headers**: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, `X-ERP-Signature`.
 - **Durable Outbox**: Leave approvals, rejections, and cancellations stage events in `erp_outbox_events` in the same transaction as the state change.
-- **Monotonic Cursor Feed**: `GET /integrations/erp/leaves/feed?cursor=...` enables reliable, gapless polling.
-- **Idempotent Acknowledgement**: `POST /integrations/erp/leaves/ack` marks events processed.
+- **Monotonic Cursor Feed**: `GET /erp/v1/leaves/changes?cursor=...` enables reliable, gapless polling.
+- **Idempotent Acknowledgement**: `POST /erp/v1/leaves/changes/ack` marks events processed.
 
 ---
 

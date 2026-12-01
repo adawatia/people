@@ -1,7 +1,7 @@
 # ERP Integration Test Console
 
-A small, dependency-free static page for exercising the 21 live ERP integration
-endpoints (`/api/v1/integrations/erp/**`) against a running HRMS API. It covers
+A small, dependency-free static page for exercising the 25 ERP integration
+endpoints (`/erp/v1/**`) against a running HRMS API. It covers
 source-ID upserts, explicit employee lifecycle and shift assignment operations,
 and the existing attendance, overtime, holiday and leave synchronization flows.
 
@@ -9,13 +9,23 @@ and the existing attendance, overtime, holiday and leave synchronization flows.
 > storage and signs requests from the browser. Never host it on a deployed or
 > public origin.
 
+## API documentation and migration
+
+The complete ERP API is documented at `/erp/docs` (Swagger), `/erp/redoc`,
+and `/erp/openapi.json`. The console covers 25 routes; the complete ERP schema
+also includes operational status and reconciliation endpoints.
+Use the server origin as the base URL (for example `http://localhost:8000`);
+the console adds `/erp/v1` and signs that complete path and query string.
+Old `/api/v1/integrations/erp/...` URLs return 404. Internal documentation is
+always disabled with `ENVIRONMENT=production`, while ERP docs remain available.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `index.html` | Connection, auth, lookup login, and endpoint catalog layout. |
 | `styles.css` | Self-contained styling; no CDN or build step. |
-| `endpoints.js` | The 21 live ERP routes and typed request schemas. |
+| `endpoints.js` | The 25 ERP routes and typed request schemas. |
 | `lookups.js` | Human-login reference-data sources for ERP identity values. |
 | `form.js` | Renders typed inputs and builds JSON request payloads. |
 | `app.js` | Signs and sends requests; renders responses, history, and settings. |

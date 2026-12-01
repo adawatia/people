@@ -12,11 +12,26 @@ must satisfy; it has not been implemented or verified in this codebase.
 
 ---
 
+## API URLs and documentation
+
+ERP endpoints use `/erp/v1/...`. Swagger UI is at `/erp/docs`, ReDoc at
+`/erp/redoc`, and the ERP-only OpenAPI schema at `/erp/openapi.json`.
+These remain available in production and contain no internal HRMS operations.
+Internal documentation (`/docs`, `/redoc`, `/openapi.json`) returns 404 in
+production, even with `EXPOSE_API_DOCS=true`.
+
+**Client migration:** replace the previous `/api/v1/integrations/erp` prefix
+with `/erp/v1`. Old URLs return 404; there are no aliases or redirects.
+Compute HMAC signatures using the full new path, including `/erp/v1` and the
+unchanged query string. Business payloads and required scopes are unchanged.
+The development API-key alternative is documented only in development profiles.
+Documentation is shared across ERP clients; scopes restrict execution, not visibility.
+
 ## 1. Ownership
 
 | Data | Owner | HRMS behaviour |
 |---|---|---|
-| Organization, units, departments, designations | ERP | Mirrored through `/integrations/erp/...` only. HRMS read APIs cannot overwrite ERP-owned fields. |
+| Organization, units, departments, designations | ERP | Mirrored through `/erp/v1/...` only. HRMS read APIs cannot overwrite ERP-owned fields. |
 | Employee master data, employment status | ERP | Mirrored; password/username provisioning happens once, later upserts preserve the login. |
 | Shifts and shift assignments | ERP | Mirrored; overlap rules and unit consistency are validated. |
 | Holidays and weekly-offs | ERP | Mirrored into one organization-wide calendar. |
@@ -36,7 +51,7 @@ never by an ad-hoc write.
 
 ## 2. Authentication
 
-Every `/api/v1/integrations/erp/*` request is authenticated with HMAC-SHA256.
+Every `/erp/v1/*` request is authenticated with HMAC-SHA256.
 
 Headers:
 
@@ -54,7 +69,7 @@ Canonical string (newline-joined, no trailing newline):
 {METHOD}\n{path}?{raw_query}\n{timestamp}\n{nonce}\n{sha256_hex(raw_body)}
 ```
 
-* `path` is the request path exactly as sent (`/api/v1/...`), the query string is
+* `path` is the request path exactly as sent (`/erp/v1/...`), the query string is
   appended verbatim when present, and the body hash is over the exact bytes sent.
 * Signature comparison is constant-time; timestamp age must be within
   `ERP_SIGNATURE_MAX_AGE_SECONDS` (default 300, allowed 30–900).
@@ -144,35 +159,35 @@ unrelated personal data.
 
 | Method & path | Notes |
 |---|---|
-| `PUT /integrations/erp/organization/{erp_id}` | Single organization |
-| `PUT /integrations/erp/units/by-erp-id/{erp_id}`, `/units/bulk` | Teams; bulk = envelope |
-| `PUT /integrations/erp/departments/by-erp-id/{erp_id}`, `/departments/bulk` | `unit_id` is the local id returned by the unit upsert |
-| `PUT /integrations/erp/designations/by-erp-id/{erp_id}`, `/designations/bulk` | |
-| `PUT /integrations/erp/employees/by-erp-id/{erp_id}`, `/employees/bulk` | First call creates the login; later calls preserve the password |
-| `PATCH /integrations/erp/employees/{id}/activate`, `/deactivate` | Lifecycle |
-| `PUT /integrations/erp/shifts/by-erp-id/{erp_id}` | Shift definition |
-| `POST /integrations/erp/shifts/assignments`, `/assignments/bulk`, `PATCH /assignments/{id}/cancel` | Bulk assignment returns the envelope keyed by employee id |
-| `POST /integrations/erp/attendance/records/bulk` | Processed attendance (see §5) |
-| `POST /integrations/erp/holidays/bulk` | Organization-wide calendar |
-| `POST /integrations/erp/overtime/records/bulk` | Source records only |
-| `POST /integrations/erp/leaves/periods`, `/types`, `PATCH /types/{id}` | Leave master data |
-| `POST /integrations/erp/leaves/balances/bulk` | Balances per employee + leave code + year |
+| `PUT /erp/v1/organization/{erp_id}` | Single organization |
+| `PUT /erp/v1/units/by-erp-id/{erp_id}`, `/units/bulk` | Teams; bulk = envelope |
+| `PUT /erp/v1/departments/by-erp-id/{erp_id}`, `/departments/bulk` | `unit_erp_id` references the ERP identity of the parent unit |
+| `PUT /erp/v1/designations/by-erp-id/{erp_id}`, `/designations/bulk` | |
+| `PUT /erp/v1/employees/by-erp-id/{erp_id}`, `/employees/bulk` | First call creates the login; later calls preserve the password |
+| `PATCH /erp/v1/employees/{id}/activate`, `/deactivate` | Lifecycle |
+| `PUT /erp/v1/shifts/by-erp-id/{erp_id}` | Shift definition |
+| `POST /erp/v1/shifts/assignments`, `/assignments/bulk`, `PATCH /assignments/{id}/cancel` | Bulk assignment returns the envelope keyed by employee id |
+| `POST /erp/v1/attendance/records/bulk` | Processed attendance (see §5) |
+| `POST /erp/v1/holidays/bulk` | Organization-wide calendar |
+| `POST /erp/v1/overtime/records/bulk` | Source records only |
+| `POST /erp/v1/leaves/periods`, `/types`, `PATCH /types/by-code/{leave_type_code}` | Leave master data |
+| `POST /erp/v1/leaves/balances/bulk` | Balances per employee + leave code + year |
 
 ### HRMS → ERP (pull only; HRMS never calls the ERP)
 
 | Method & path | Notes |
 |---|---|
-| `GET /integrations/erp/leaves/changes?cursor=&limit=` | Unacknowledged leave events, `sequence` order |
-| `POST /integrations/erp/leaves/changes/ack` | Acknowledge processed event ids |
+| `GET /erp/v1/leaves/changes?cursor=&limit=` | Unacknowledged leave events, `sequence` order |
+| `POST /erp/v1/leaves/changes/ack` | Acknowledge processed event ids |
 
 ### Operations
 
 | Method & path | Notes |
 |---|---|
-| `GET /integrations/erp/sync/status` | `scope: sync:read`. Backlog count/age, last delivery, per-entity 24h counts, nonce backend |
-| `GET /integrations/erp/sync/pending-events?limit=` | Pending events with attempts and last-delivery |
-| `POST /integrations/erp/reconciliation/attendance` | Dry-run diff of an ERP attendance snapshot |
-| `POST /integrations/erp/reconciliation/leave-balances` | Dry-run diff of ERP balances |
+| `GET /erp/v1/sync/status` | `scope: sync:read`. Backlog count/age, last delivery, per-entity 24h counts, nonce backend |
+| `GET /erp/v1/sync/pending-events?limit=` | Pending events with attempts and last-delivery |
+| `POST /erp/v1/reconciliation/attendance` | Dry-run diff of an ERP attendance snapshot |
+| `POST /erp/v1/reconciliation/leave-balances` | Dry-run diff of ERP balances |
 
 ---
 
@@ -227,7 +242,7 @@ second row (`ON CONFLICT (event_id) DO NOTHING`).
 ### Pull
 
 ```
-GET /api/v1/integrations/erp/leaves/changes?cursor=<next_cursor>&limit=100
+GET /erp/v1/leaves/changes?cursor=<next_cursor>&limit=100
 ```
 
 ```json
@@ -268,7 +283,7 @@ Rules:
 ### Acknowledge
 
 ```
-POST /api/v1/integrations/erp/leaves/changes/ack
+POST /erp/v1/leaves/changes/ack
 {"event_ids": ["LEAVE-42-APPROVED"], "batch_id": "ack-2026-11-01-01"}
 ```
 
@@ -391,7 +406,7 @@ Deployment steps:
    `erp_sync_batches` and backfills currently-pending leave events. Existing
    applied migrations are untouched.
 2. Configure `ERP_API_CLIENTS`, `REDIS_URL`, and the new thresholds.
-3. Deploy the API; verify `GET /integrations/erp/sync/status` reports
+3. Deploy the API; verify `GET /erp/v1/sync/status` reports
    `nonce.backend=redis` and `replay_protection_shared=true`.
 4. Update the ERP client to the envelope/cursor contract (see §10) before it
    polls again.

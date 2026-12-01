@@ -16,7 +16,6 @@ warnings.filterwarnings("ignore", category=DeprecationWarning, message=r".*on_ev
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.openapi.utils import get_openapi
 
 from core.auth import (
     limiter,
@@ -108,9 +107,9 @@ app = FastAPI(
     title="HRMS API",
     version="0.1.0",
     description="People HRMS API. ERP is the source of truth for employee and organization master data.",
-    docs_url="/docs" if settings.is_development or settings.expose_api_docs else None,
-    redoc_url="/redoc" if settings.is_development or settings.expose_api_docs else None,
-    openapi_url="/openapi.json" if settings.is_development or settings.expose_api_docs else None,
+    docs_url="/docs" if settings.internal_docs_enabled else None,
+    redoc_url="/redoc" if settings.internal_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.internal_docs_enabled else None,
     lifespan=lifespan,
     openapi_tags=[
         {"name": "auth-employee", "description": "Regular employee login using Indian mobile number and password."},
@@ -129,6 +128,17 @@ app = FastAPI(
             "name": "employees",
             "description": "Read and manage employee operational records. Creation and identity provisioning are ERP-only.",
         },
+        {"name": "dashboard", "description": "Operational and technical administration dashboard metrics."},
+        {"name": "notifications", "description": "In-app notifications."},
+    ],
+)
+
+# The parent lifespan owns the database pools, nonce store, and background tasks.
+erp_app = FastAPI(
+    title="ERP Sync API",
+    version="1.0.0",
+    description="Client ERP synchronization API. Sign the full /erp/v1 request path, including its query string.",
+    openapi_tags=[
         {"name": "erp-employees", "description": "ERP-only employee and linked-user provisioning and synchronization."},
         {"name": "erp-organization", "description": "ERP-only updates for the single organization record."},
         {"name": "erp-units", "description": "ERP-only unit upserts and retirement."},
@@ -145,8 +155,7 @@ app = FastAPI(
         {"name": "erp-holidays", "description": "ERP-only organization-wide holiday synchronization."},
         {"name": "erp-overtime", "description": "ERP-only overtime record synchronization."},
         {"name": "erp-leaves", "description": "ERP leave status change feed and acknowledgements."},
-        {"name": "dashboard", "description": "Operational and technical administration dashboard metrics."},
-        {"name": "notifications", "description": "In-app notifications."},
+        {"name": "erp-operations", "description": "ERP synchronization status and reconciliation."},
     ],
 )
 
@@ -158,20 +167,22 @@ CORS_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_origin_regex=(
-        r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$"
-        if settings.is_development
-        else None
-    ),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-setup_rate_limits(app)
+# Middleware is configured explicitly on both independent applications.
+# SlowAPI skips mounts on the parent and checks the resolved ERP route on the child.
+for application in (app, erp_app):
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=CORS_ORIGINS,
+        allow_origin_regex=(
+            r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$"
+            if settings.is_development
+            else None
+        ),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    setup_rate_limits(application)
 
 
 @app.middleware("http")
@@ -277,7 +288,6 @@ api_router.include_router(audit.router)
 api_router.include_router(users.router)
 api_router.include_router(notifications.router)
 api_router.include_router(auth_login.router)
-api_router.include_router(auth_login.erp_router)
 api_router.include_router(auth_mfa.router)
 api_router.include_router(auth_sessions.router)
 api_router.include_router(dashboard.router)
@@ -287,14 +297,6 @@ api_router.include_router(employees.router)
 api_router.include_router(shifts.router)
 api_router.include_router(holidays.router)
 api_router.include_router(attendance.router)
-api_router.include_router(erp_attendance_router)
-api_router.include_router(erp_shifts_router)
-api_router.include_router(erp_leaves_router)
-api_router.include_router(erp_holidays_router)
-api_router.include_router(erp_overtime_router)
-api_router.include_router(erp_employees_router)
-api_router.include_router(erp_master_data_router)
-api_router.include_router(erp_operations_router)
 api_router.include_router(leaves.router)
 api_router.include_router(overtime.router)
 api_router.include_router(work_arrangements.router)
@@ -303,37 +305,34 @@ api_router.include_router(reports.router)
 
 app.include_router(api_router)
 
+# Only ERP routers belong to the mounted application.
+erp_router = APIRouter(prefix="/v1")
+erp_router.include_router(auth_login.erp_router)
+erp_router.include_router(erp_attendance_router)
+erp_router.include_router(erp_shifts_router)
+erp_router.include_router(erp_leaves_router)
+erp_router.include_router(erp_holidays_router)
+erp_router.include_router(erp_overtime_router)
+erp_router.include_router(erp_employees_router)
+erp_router.include_router(erp_master_data_router)
+erp_router.include_router(erp_operations_router)
+erp_app.include_router(erp_router)
+app.mount("/erp", erp_app)
+
+
+_internal_openapi = app.openapi
+_erp_openapi = erp_app.openapi
+
 
 def custom_openapi() -> dict:
     if app.openapi_schema:
         return app.openapi_schema
-    schema = get_openapi(
-        title=app.title, version=app.version, description=app.description, routes=app.routes, tags=app.openapi_tags
-    )
+    schema = _internal_openapi()
     schemes = schema.setdefault("components", {}).setdefault("securitySchemes", {})
     schemes["SuperAdminOAuth2"] = {
         "type": "oauth2",
         "flows": {"password": {"scopes": {}, "tokenUrl": "/api/v1/auth/super-admin/login"}},
         "description": "Super Admin username/password flow. Use the returned access token as Bearer authentication.",
-    }
-    schemes["ErpHmac"] = {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-ERP-Signature",
-        "description": (
-            "HMAC-SHA256 over METHOD, path with query, X-ERP-Timestamp, X-ERP-Nonce, and the SHA-256 body hash, "
-            "joined by newlines. X-ERP-Client-ID, X-ERP-Timestamp, X-ERP-Nonce, and X-ERP-Signature are all required. "
-            "For development/test static key auth, use ErpDevApiKey (X-API-Key) instead."
-        ),
-    }
-    schemes["ErpDevApiKey"] = {
-        "type": "apiKey",
-        "in": "header",
-        "name": "X-API-Key",
-        "description": (
-            "Development-only static API key matching ERP_API_KEY in .env "
-            "(accepted only when ENVIRONMENT is development, dev, test, or local)."
-        ),
     }
     for path_item in schema.get("paths", {}).values():
         for operation in path_item.values():
@@ -342,17 +341,55 @@ def custom_openapi() -> dict:
             security = operation.get("security", [])
             if any("OAuth2PasswordBearer" in item for item in security):
                 operation["security"] = [{"OAuth2PasswordBearer": []}, {"SuperAdminOAuth2": []}]
-    for path, path_item in schema.get("paths", {}).items():
-        if not path.startswith("/api/v1/integrations/erp"):
-            continue
-        for operation in path_item.values():
-            if isinstance(operation, dict):
-                operation["security"] = [{"ErpHmac": []}, {"ErpDevApiKey": []}]
     app.openapi_schema = schema
     return schema
 
 
 app.openapi = custom_openapi
+
+
+def erp_openapi() -> dict:
+    if erp_app.openapi_schema:
+        return erp_app.openapi_schema
+    schema = _erp_openapi()
+    schemes = schema.setdefault("components", {}).setdefault("securitySchemes", {})
+    schemes["ErpHmac"] = {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-ERP-Signature",
+        "description": (
+            "HMAC-SHA256 over METHOD, path with query, X-ERP-Timestamp, X-ERP-Nonce, and the SHA-256 body hash, "
+            "joined by newlines. X-ERP-Client-ID, X-ERP-Timestamp, X-ERP-Nonce, and X-ERP-Signature are all required. "
+        ),
+    }
+    if settings.is_development:
+        schemes["ErpDevApiKey"] = {
+            "type": "apiKey",
+            "in": "header",
+            "name": "X-API-Key",
+            "description": (
+                "Development-only static API key matching ERP_API_KEY in .env "
+                "(accepted only when ENVIRONMENT is development, dev, test, or local)."
+            ),
+        }
+    for path_item in schema.get("paths", {}).values():
+        for method, operation in path_item.items():
+            if method not in {"get", "put", "post", "delete", "patch", "options", "head", "trace"}:
+                continue
+            operation["security"] = [{"ErpHmac": []}]
+            if settings.is_development:
+                operation["security"].append({"ErpDevApiKey": []})
+            else:
+                operation["parameters"] = [
+                    parameter for parameter in operation.get("parameters", [])
+                    if parameter.get("name", "").lower() != "x-api-key"
+                ]
+    erp_app.openapi_schema = schema
+    return schema
+
+
+erp_app.openapi = erp_openapi
+
 
 
 @app.get("/")

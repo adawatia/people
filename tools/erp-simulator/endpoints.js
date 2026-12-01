@@ -158,7 +158,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Upsert organization",
     method: "PUT",
-    path: "/api/v1/integrations/erp/organization/{erp_id}",
+    path: "/erp/v1/organization/{erp_id}",
     scope: "master-data:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-ORG-ID", help: "Stable organization key from your ERP. Keep it unchanged on retries; do not use an HRMS numeric ID." }],
     body: {
@@ -186,7 +186,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Upsert unit",
     method: "PUT",
-    path: "/api/v1/integrations/erp/units/by-erp-id/{erp_id}",
+    path: "/erp/v1/units/by-erp-id/{erp_id}",
     scope: "master-data:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-UNIT-ID", help: "Stable unit key from your ERP, such as its branch/site identifier. Do not use the HRMS numeric unit ID." }],
     body: {
@@ -207,7 +207,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Bulk upsert units",
     method: "PUT",
-    path: "/api/v1/integrations/erp/units/bulk",
+    path: "/erp/v1/units/bulk",
     scope: "master-data:write",
     pathParams: [],
     body: {
@@ -230,7 +230,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Upsert department",
     method: "PUT",
-    path: "/api/v1/integrations/erp/departments/by-erp-id/{erp_id}",
+    path: "/erp/v1/departments/by-erp-id/{erp_id}",
     scope: "master-data:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-DEPARTMENT-ID", help: "Stable department key from your ERP. Do not use the HRMS numeric department ID." }],
     body: {
@@ -249,7 +249,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Bulk upsert departments",
     method: "PUT",
-    path: "/api/v1/integrations/erp/departments/bulk",
+    path: "/erp/v1/departments/bulk",
     scope: "master-data:write",
     pathParams: [],
     body: {
@@ -272,7 +272,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Upsert designation",
     method: "PUT",
-    path: "/api/v1/integrations/erp/designations/by-erp-id/{erp_id}",
+    path: "/erp/v1/designations/by-erp-id/{erp_id}",
     scope: "master-data:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-DESIGNATION-ID", help: "Stable designation/position key from your ERP. Do not use the HRMS numeric designation ID." }],
     body: {
@@ -292,7 +292,7 @@ window.ENDPOINTS = [
     group: "Organization & master data",
     label: "Bulk upsert designations",
     method: "PUT",
-    path: "/api/v1/integrations/erp/designations/bulk",
+    path: "/erp/v1/designations/bulk",
     scope: "master-data:write",
     pathParams: [],
     body: {
@@ -315,7 +315,7 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Upsert employee (by ERP id)",
     method: "PUT",
-    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}",
+    path: "/erp/v1/employees/by-erp-id/{erp_id}",
     scope: "employees:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-EMPLOYEE-ID", help: "Stable employee key from your ERP (for example, its source person ID). Keep it unchanged; employee_code is a separate immutable business code." }],
     body: { shape: "object", fields: employeeFields({ upsert: true, account: true }) },
@@ -327,7 +327,7 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Bulk upsert employees",
     method: "PUT",
-    path: "/api/v1/integrations/erp/employees/bulk",
+    path: "/erp/v1/employees/bulk",
     scope: "employees:write",
     pathParams: [],
     body: {
@@ -347,7 +347,7 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Deactivate employee",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/deactivate",
+    path: "/erp/v1/employees/by-erp-id/{erp_id}/deactivate",
     scope: "employees:write",
     pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: {
@@ -363,7 +363,7 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Activate employee",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/activate",
+    path: "/erp/v1/employees/by-erp-id/{erp_id}/activate",
     scope: "employees:write",
     pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: { shape: "none" },
@@ -373,7 +373,7 @@ window.ENDPOINTS = [
     group: "Employees",
     label: "Set temporary password",
     method: "POST",
-    path: "/api/v1/integrations/erp/employees/by-erp-id/{erp_id}/password-reset",
+    path: "/erp/v1/employees/by-erp-id/{erp_id}/password-reset",
     scope: "identity:write",
     pathParams: [{ name: "erp_id", lookup: "employees" }],
     body: {
@@ -397,7 +397,7 @@ window.ENDPOINTS = [
     group: "Shifts",
     label: "Upsert shift (by ERP id)",
     method: "PUT",
-    path: "/api/v1/integrations/erp/shifts/by-erp-id/{erp_id}",
+    path: "/erp/v1/shifts/by-erp-id/{erp_id}",
     scope: "shifts:write",
     pathParams: [{ name: "erp_id", placeholder: "YOUR-ERP-SHIFT-ID", help: "Stable shift key from your ERP. Do not use the HRMS numeric shift ID." }],
     body: {
@@ -421,7 +421,7 @@ window.ENDPOINTS = [
     group: "Shifts",
     label: "Assign shift to employee",
     method: "POST",
-    path: "/api/v1/integrations/erp/shifts/assignments",
+    path: "/erp/v1/shifts/assignments",
     scope: "shifts:write",
     pathParams: [],
     body: {
@@ -439,7 +439,7 @@ window.ENDPOINTS = [
     group: "Shifts",
     label: "Bulk assign shifts",
     method: "POST",
-    path: "/api/v1/integrations/erp/shifts/assignments/bulk",
+    path: "/erp/v1/shifts/assignments/bulk",
     scope: "shifts:write",
     pathParams: [],
     body: {
@@ -459,7 +459,7 @@ window.ENDPOINTS = [
     group: "Shifts",
     label: "Cancel shift assignment",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel",
+    path: "/erp/v1/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel",
     scope: "shifts:write",
     pathParams: [
       { name: "employee_erp_id", lookup: "employees" },
@@ -475,7 +475,7 @@ window.ENDPOINTS = [
     group: "Attendance",
     label: "Bulk sync attendance records",
     method: "POST",
-    path: "/api/v1/integrations/erp/attendance/records/bulk",
+    path: "/erp/v1/attendance/records/bulk",
     scope: "attendance:write",
     pathParams: [],
     body: {
@@ -506,7 +506,7 @@ window.ENDPOINTS = [
     group: "Overtime",
     label: "Bulk sync overtime records",
     method: "POST",
-    path: "/api/v1/integrations/erp/overtime/records/bulk",
+    path: "/erp/v1/overtime/records/bulk",
     scope: "overtime:write",
     pathParams: [],
     body: {
@@ -532,7 +532,7 @@ window.ENDPOINTS = [
     group: "Holidays",
     label: "Bulk sync holidays",
     method: "POST",
-    path: "/api/v1/integrations/erp/holidays/bulk",
+    path: "/erp/v1/holidays/bulk",
     scope: "holidays:write",
     pathParams: [],
     body: {
@@ -554,7 +554,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Get leave status changes",
     method: "GET",
-    path: "/api/v1/integrations/erp/leaves/changes",
+    path: "/erp/v1/leaves/changes",
     scope: "leaves:read",
     pathParams: [],
     queryParams: [
@@ -570,7 +570,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Acknowledge leave changes",
     method: "POST",
-    path: "/api/v1/integrations/erp/leaves/changes/ack",
+    path: "/erp/v1/leaves/changes/ack",
     scope: "leaves:write",
     pathParams: [],
     body: { shape: "string-array", arrayLabel: "ERP event IDs", placeholder: "LEAVE-42-APPROVED" },
@@ -581,7 +581,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Bulk sync leave balances",
     method: "POST",
-    path: "/api/v1/integrations/erp/leaves/balances/bulk",
+    path: "/erp/v1/leaves/balances/bulk",
     scope: "leaves:write",
     pathParams: [],
     body: {
@@ -602,7 +602,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Create leave period",
     method: "POST",
-    path: "/api/v1/integrations/erp/leaves/periods",
+    path: "/erp/v1/leaves/periods",
     scope: "leave-master:write",
     pathParams: [],
     body: {
@@ -620,7 +620,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Create leave type",
     method: "POST",
-    path: "/api/v1/integrations/erp/leaves/types",
+    path: "/erp/v1/leaves/types",
     scope: "leave-master:write",
     pathParams: [],
     body: {
@@ -643,7 +643,7 @@ window.ENDPOINTS = [
     group: "Leaves",
     label: "Update leave type",
     method: "PATCH",
-    path: "/api/v1/integrations/erp/leaves/types/by-code/{leave_type_code}",
+    path: "/erp/v1/leaves/types/by-code/{leave_type_code}",
     scope: "leave-master:write",
     pathParams: [{ name: "leave_type_code", lookup: "leaveTypes", valueField: "code" }],
     body: {

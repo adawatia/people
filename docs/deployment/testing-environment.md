@@ -14,10 +14,22 @@
 | :--- | :--- | :--- |
 | **Workforce Portal** | [https://16-179-29-185.sslip.io/login](https://16-179-29-185.sslip.io/login) | Employee, Manager, HRBP, and Org Owner self-service portal. |
 | **Technical Admin Portal** | [https://16-179-29-185.sslip.io/admin/login](https://16-179-29-185.sslip.io/admin/login) | Break-glass Super Admin management door for platform configuration. |
-| **FastAPI Swagger UI** | [https://16-179-29-185.sslip.io/docs](https://16-179-29-185.sslip.io/docs) | Interactive OpenAPI documentation with executable endpoints and schemas. |
-| **FastAPI ReDoc** | [https://16-179-29-185.sslip.io/redoc](https://16-179-29-185.sslip.io/redoc) | Clean, searchable reference documentation for the backend API. |
-| **OpenAPI Specification** | [https://16-179-29-185.sslip.io/openapi.json](https://16-179-29-185.sslip.io/openapi.json) | Raw OpenAPI 3.1 JSON schema of all endpoints. |
+| **Internal Swagger UI** | [https://16-179-29-185.sslip.io/docs](https://16-179-29-185.sslip.io/docs) | Internal routes only; disabled in production. |
+| **Internal ReDoc** | [https://16-179-29-185.sslip.io/redoc](https://16-179-29-185.sslip.io/redoc) | Internal routes only; disabled in production. |
+| **Internal OpenAPI Specification** | [https://16-179-29-185.sslip.io/openapi.json](https://16-179-29-185.sslip.io/openapi.json) | Internal schema; disabled in production. |
+| **ERP Swagger UI** | [https://16-179-29-185.sslip.io/erp/docs](https://16-179-29-185.sslip.io/erp/docs) | Client ERP endpoints only. |
+| **ERP ReDoc** | [https://16-179-29-185.sslip.io/erp/redoc](https://16-179-29-185.sslip.io/erp/redoc) | Client ERP reference documentation. |
+| **ERP OpenAPI Specification** | [https://16-179-29-185.sslip.io/erp/openapi.json](https://16-179-29-185.sslip.io/erp/openapi.json) | ERP-only schema. |
 | **Backend Healthcheck** | [https://16-179-29-185.sslip.io/health](https://16-179-29-185.sslip.io/health) | Live service status, uptime, latency, and database pool telemetry. |
+
+The separated documentation URLs above apply after deploying the mounted ERP
+refactor; this document does not verify the currently deployed revision.
+ERP endpoints use `/erp/v1/...`. Replace the old `/api/v1/integrations/erp`
+prefix in client URLs and HMAC signing targets; old URLs return 404.
+With `ENVIRONMENT=production`, `/docs`, `/redoc`, and `/openapi.json` return
+404 even when `EXPOSE_API_DOCS=true`. ERP documentation remains available.
+For UAT with `ENVIRONMENT=uat`, set `EXPOSE_API_DOCS=true` only when internal
+documentation should also be accessible.
 
 ---
 
@@ -34,7 +46,7 @@ The following tools, infrastructure services, and runtimes power this deployment
 ### Networking, Routing & SSL
 - **Ubuntu 24.04 LTS (Noble Numbat)**: Base Linux server operating system.
 - **`sslip.io`**: Public DNS wildcard service providing instant domain resolution (`16-179-29-185.sslip.io` -> `16.179.29.185`) without manual DNS record management.
-- **Nginx (v1.28+)**: Reverse proxy web server listening on ports 80 and 443, handling SSL termination, proxying `/docs` and `/redoc` directly to FastAPI (:8000), and routing application traffic to Nuxt (:3000).
+- **Nginx (v1.28+)**: Reverse proxy web server listening on ports 80 and 443, handling SSL termination, forwarding `/erp/**` unchanged to FastAPI (:8000), and routing application traffic to Nuxt (:3000). Nuxt also supports `/erp/**` forwarding when Nginx sends those requests to the frontend.
 - **Certbot & Let's Encrypt**: Automated ACME certificate manager issuing and renewing trusted TLS/SSL certificates.
 
 ### Database Layer
@@ -75,7 +87,7 @@ The repository includes detailed architectural and operational documentation:
 | **User Roles, Permissions & Flows** | [user-roles-permissions-and-flows.md](file:///d:/Projects/people/docs/user-roles-permissions-and-flows.md) | Persona definitions, 4-tier access scopes (`SELF`, `DEPARTMENT`, `UNIT`, `ORGANIZATION`), and cross-role approval flows. |
 | **Seed Data & Credentials Reference** | [seed-data-and-credentials.md](file:///d:/Projects/people/docs/seed-data-and-credentials.md) | Breakdown of test personas, seed lifecycle scripts, and default dev credentials. |
 | **ERP Integration Contract** | [erp-integration.md](file:///d:/Projects/people/docs/erp-integration.md) | Operational contract for machine-to-machine integrations: HMAC SHA-256 signatures, nonce replay protection, and outbox reconciliation. |
-| **ERP Interactive Test Simulator** | [README.md](file:///d:/Projects/people/tools/erp-simulator/README.md) | Zero-dependency browser-based test harness (`tools/erp-simulator`) for exercising 21 live ERP synchronization endpoints. |
+| **ERP Interactive Test Simulator** | [README.md](file:///d:/Projects/people/tools/erp-simulator/README.md) | Zero-dependency browser-based test harness (`tools/erp-simulator`) for exercising 25 ERP synchronization endpoints. |
 | **Editorial Violet Design System** | [DESIGN.md](file:///d:/Projects/people/DESIGN.md) | Color palettes, typographic hierarchies, responsive layout grids, and Nuxt UI v4 token specifications. |
 | **Product Specification** | [PRODUCT.md](file:///d:/Projects/people/PRODUCT.md) | Platform commitments, domain models, compliance requirements, and feature roadmap. |
 
@@ -116,7 +128,7 @@ Internet (Port 80/443)
        ▼
  [ Nginx Reverse Proxy ]
        │
-       ├──► /api/v1/integrations, /docs, /redoc ──► FastAPI (127.0.0.1:8000)
+       ├──► /erp/**, /docs, /redoc, /openapi.json ──► FastAPI (127.0.0.1:8000)
        │                                                 │
        └──► /, /login, /api/session, /api/hrms ──► Nuxt BFF (127.0.0.1:3000)
                                                          │

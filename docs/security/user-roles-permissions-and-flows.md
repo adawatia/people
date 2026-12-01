@@ -242,7 +242,7 @@ stateDiagram-v2
 flowchart TD
     subgraph Ingest["1. Biometric Ingestion & Ingest Boundary"]
         BIO["Biometric Device / External Punch"] --> ERP["ERP System"]
-        ERP -->|POST /integrations/erp/attendance/records/bulk| API_INGEST["HRMS Attendance Raw Ingest"]
+        ERP -->|POST /erp/v1/attendance/records/bulk| API_INGEST["HRMS Attendance Raw Ingest"]
     end
 
     subgraph Engine["2. Daily Attendance Calculation Engine"]

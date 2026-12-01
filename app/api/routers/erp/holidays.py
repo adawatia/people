@@ -33,7 +33,7 @@ from core.erp_batch import (
 )
 from db.models import Holiday, HolidayList, now_ist
 
-router = APIRouter(prefix="/integrations/erp/holidays", tags=["erp-holidays"])
+router = APIRouter(prefix="/holidays", tags=["erp-holidays"])
 
 CHUNK_SIZE = 500
 
