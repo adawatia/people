@@ -7,6 +7,11 @@ const route = useRoute()
 const api = useHrmsApi()
 const list = useListState({ sort_order: 'desc' })
 const employeeId = computed(() => Number(route.params.id))
+const { canResetEmployee } = useHrPasswordReset()
+const resetOpen = ref(false)
+watch(employeeId, () => {
+  resetOpen.value = false
+})
 const { data: rawData, pending, error, refresh } = await useAsyncData(`employee-${employeeId.value}`, async () => {
   if (!Number.isInteger(employeeId.value) || employeeId.value <= 0) {
     throw createError({ statusCode: 404, statusMessage: 'Employee not found' })
@@ -78,6 +83,16 @@ const formatDate = (value?: string | null) => {
                 {{ data.employee.designation_name || 'No designation' }} · {{ data.employee.employee_code }}
               </p>
             </div>
+            <UButton
+              v-if="canResetEmployee(data.employee.id)"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-key-round"
+              :disabled="pending || !!error"
+              @click="resetOpen = true"
+            >
+              Reset password
+            </UButton>
           </div>
         </div>
       </section>
@@ -197,6 +212,12 @@ const formatDate = (value?: string | null) => {
       :total="data?.history?.total || 0"
       :total-pages="data?.history?.total_pages"
       :loading="pending"
+    />
+    <EmployeesPasswordResetModal
+      v-if="resetOpen && data && !pending && !error && canResetEmployee(data.employee.id)"
+      :key="data.employee.id"
+      :employee="data.employee"
+      @close="resetOpen = false"
     />
   </div>
 </template>

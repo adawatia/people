@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import type { EmployeePage } from '#shared/types/employee'
+import type { Employee, EmployeePage } from '#shared/types/employee'
 
 const { t } = useI18n()
 useSeoMeta({ title: () => t('nav.employees') })
 const api = useHrmsApi()
 const toast = useToast()
+const { canResetEmployee } = useHrPasswordReset()
+const resetTarget = ref<Employee | null>(null)
+
+function employeeActions(employee: Employee) {
+  return [[
+    { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${employee.id}`) },
+    { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(employee.employee_code) },
+    ...(canResetEmployee(employee.id)
+      ? [{ label: 'Reset password', icon: 'i-lucide-key-round', onSelect: () => { resetTarget.value = employee } }]
+      : [])
+  ]]
+}
 
 function copyEmployeeCode(code: string) {
   if (import.meta.client) {
@@ -23,7 +35,7 @@ const departmentId = computed({ get: () => Number(list.field('department_id').va
 } })
 const { data: rawData, pending, error, refresh } = await useAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
 const data = useRetainedData(rawData)
-// Employee records are provisioned and maintained in ERP; this page is read-only.
+// ERP owns employee records; authorized HR can separately recover login access.
 </script>
 
 <template>
@@ -189,10 +201,7 @@ const data = useRetainedData(rawData)
                   <div class="inline-flex items-center justify-end gap-1.5">
                     <StatusBadge :status="item.status" />
                     <UDropdownMenu
-                      :items="[[
-                        { label: t('workflow.actions.viewEmployee'), icon: 'i-lucide-user-round', onSelect: () => navigateTo(`/employees/${item.id}`) },
-                        { label: 'Copy employee code', icon: 'i-lucide-copy', onSelect: () => copyEmployeeCode(item.employee_code) }
-                      ]]"
+                      :items="employeeActions(item)"
                       :content="{ align: 'end' }"
                     >
                       <UTooltip :text="t('workflow.actions.moreOptions')">
@@ -225,6 +234,12 @@ const data = useRetainedData(rawData)
       :total-pages="data?.total_pages"
       :loading="pending"
       label="employees"
+    />
+    <EmployeesPasswordResetModal
+      v-if="resetTarget && canResetEmployee(resetTarget.id)"
+      :key="resetTarget.id"
+      :employee="resetTarget"
+      @close="resetTarget = null"
     />
   </div>
 </template>
