@@ -45,9 +45,7 @@ test('mobile bar promotes only destinations its role can open', () => {
     }
     const accountPaths = workspace === 'TECHNICAL' ? ['/', '/profile', '/notifications'] : ['/', '/profile', '/settings', '/notifications']
     assert.ok(accountPaths.every(reserved => !paths.includes(reserved)), `${workspace} leaves account pages in More`)
-    assert.ok(mobileTabPaths(workspace, true).length <= 2, `${workspace} fits five slots with a workspace tab`)
-    assert.ok(mobileTabPaths(workspace, false).length <= 3, `${workspace} fits five slots without a workspace tab`)
+    assert.ok(mobileTabPaths(workspace).length <= 3, `${workspace} fits five slots with the header workspace switcher`)
   }
-  assert.equal(mobileTabPaths('HR', true).length, 2)
-  assert.equal(mobileTabPaths('HR', false).length, 3)
+  assert.deepEqual(mobileTabPaths('HR'), ['/employees', '/approvals', '/attendance'])
 })

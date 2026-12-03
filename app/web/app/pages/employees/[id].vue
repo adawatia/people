@@ -74,7 +74,7 @@ const formatDate = (value?: string | null) => {
       <USkeleton class="h-48 rounded-2xl" /><USkeleton class="h-64 rounded-2xl" />
     </div>
     <template v-else-if="data">
-      <section class="people-card mt-5 overflow-hidden">
+      <section class="people-card workforce-panel mt-5 overflow-hidden">
         <div class="px-5 pb-6 sm:px-7">
           <div class="py-5 flex flex-col gap-4 sm:flex-row sm:items-end">
             <EmployeeAvatar
@@ -110,10 +110,10 @@ const formatDate = (value?: string | null) => {
         </div>
       </section>
       <div class="mt-5 grid gap-5 xl:grid-cols-[1.4fr_1fr]">
-        <section class="people-card p-5 sm:p-6">
+        <section class="people-card workforce-panel p-5 sm:p-6">
           <h3 class="font-semibold">
             Employment information
-          </h3><dl class="mt-5 grid gap-5 sm:grid-cols-2">
+          </h3><dl class="workforce-details mt-5 grid gap-5 sm:grid-cols-2">
             <div>
               <dt class="text-xs font-medium uppercase tracking-wide text-muted">
                 Unit
@@ -147,7 +147,7 @@ const formatDate = (value?: string | null) => {
             </div>
           </dl>
         </section>
-        <section class="people-card p-5 sm:p-6">
+        <section class="people-card workforce-panel p-5 sm:p-6">
           <h3 class="font-semibold">
             Contact
           </h3><div class="mt-5 space-y-4">
@@ -177,7 +177,7 @@ const formatDate = (value?: string | null) => {
           </div>
         </section>
       </div>
-      <section class="people-card mt-5 overflow-hidden">
+      <section class="people-card workforce-panel mt-5 overflow-hidden">
         <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
           <h3 class="font-semibold">
             Work history
@@ -216,7 +216,7 @@ const formatDate = (value?: string | null) => {
           <article
             v-for="item in data.history?.items"
             :key="item.id"
-            class="flex gap-4 p-5 sm:px-6"
+            class="flex gap-4 p-5 sm:px-6 mobile-record"
           >
             <span class="mt-1 size-3 shrink-0 rounded-full bg-primary ring-4 ring-primary/10" /><div>
               <p class="font-medium">

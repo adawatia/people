@@ -70,6 +70,7 @@ function submitLogo() {
 <template>
   <UModal
     v-model:open="open"
+    class="people-form-modal"
     :title="t('organization.branding.modalTitle')"
     :description="t('organization.branding.modalDescription')"
   >

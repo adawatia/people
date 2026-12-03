@@ -148,7 +148,7 @@ const summaryItems = computed(() => [
       <div class="lg:hidden">
         <div
           v-if="pending && !data"
-          class="people-card p-4"
+          class="people-card workforce-panel p-4"
         >
           <USkeleton class="h-11 w-full" />
         </div>
@@ -165,7 +165,7 @@ const summaryItems = computed(() => [
       </div>
 
       <div class="mt-5 grid gap-6 lg:mt-0 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside class="people-card hidden h-fit overflow-hidden lg:block">
+        <aside class="people-card workforce-panel hidden h-fit overflow-hidden lg:block">
           <div class="border-b border-[var(--people-border)] p-4">
             <h2 class="font-semibold">
               Calendars
@@ -214,7 +214,7 @@ const summaryItems = computed(() => [
             :items="summaryItems"
           />
 
-          <div class="people-card min-w-0 overflow-hidden">
+          <div class="people-card workforce-panel min-w-0 overflow-hidden">
             <div class="flex flex-col gap-3 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div class="min-w-0">
                 <h2 class="font-semibold">
@@ -344,7 +344,7 @@ const summaryItems = computed(() => [
                   <article
                     v-for="item in group.items"
                     :key="item.id"
-                    class="flex min-h-[60px] items-start gap-4 p-5"
+                    class="flex min-h-[60px] items-start gap-4 p-5 mobile-record"
                   >
                     <span
                       class="grid size-10 shrink-0 place-items-center rounded-xl"

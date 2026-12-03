@@ -4,6 +4,7 @@
 @import "./platform.css" layer(components);
 @import "./dashboard.css" layer(components);
 @import "./pages.css";
+@import "./mobile-workspace.css";
 
 @theme static {
   --color-brand-50: #f0f7f2;

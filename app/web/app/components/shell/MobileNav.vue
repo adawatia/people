@@ -34,7 +34,7 @@ const { t } = useI18n()
     class="platform-mobile-nav"
     aria-label="Mobile navigation"
   >
-    <div class="mx-auto flex max-w-lg items-center justify-around gap-1">
+    <div class="platform-mobile-tab-list">
       <UButton
         :to="workspace.link('/')"
         icon="i-lucide-house"
@@ -45,20 +45,6 @@ const { t } = useI18n()
         :aria-current="route.path === '/' ? 'page' : undefined"
       >
         <span class="truncate">{{ t('shell.home') }}</span>
-      </UButton>
-      <UButton
-        v-if="props.availableWorkspaces.length > 1"
-        icon="i-lucide-layout-grid"
-        variant="ghost"
-        color="neutral"
-        class="min-h-12 min-w-0 flex-1 flex-col gap-0.5 rounded-lg px-1.5 py-1.5 text-[11px] leading-tight"
-        :aria-label="`${t('shell.workspace')}: ${props.workspaceLabel(props.currentWorkspace)}`"
-        aria-haspopup="dialog"
-        :aria-expanded="open && props.mobileGroup === 'Workspace'"
-        :data-selected="open && props.mobileGroup === 'Workspace'"
-        @click="emit('openGroup', 'Workspace')"
-      >
-        <span class="truncate">{{ t('shell.workspace') }}</span>
       </UButton>
       <UButton
         v-for="item in props.mobileTabs"
@@ -138,6 +124,10 @@ const { t } = useI18n()
           {{ item.label }}
         </NuxtLink>
       </div>
+      <slot
+        v-if="props.mobileGroup === 'More'"
+        name="preferences"
+      />
       <p
         v-if="props.mobileGroup !== 'Workspace' && !props.mobileSheetItems.length"
         class="py-6 text-sm text-muted"

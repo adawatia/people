@@ -61,13 +61,13 @@ const details = computed(() => [
       color="error"
       :actions="[{ label: 'Retry profile', onClick: () => refresh() }]"
     />
-    <section class="people-card mt-7 overflow-hidden">
-      <div class="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
+    <section class="people-card workforce-panel mt-7 overflow-hidden">
+      <div class="profile-identity flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
         <EmployeeAvatar
           :src="(typeof employee?.photo_url === 'string' ? employee.photo_url : null) || auth.user.value?.photo_url"
           :name="auth.displayName.value"
           size="3xl"
-          class="shrink-0 ring-4 ring-[var(--people-forest)]"
+          class="profile-avatar shrink-0 ring-4 ring-[var(--people-forest)]"
         />
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-3">
@@ -90,7 +90,7 @@ const details = computed(() => [
           </p>
         </div>
       </div>
-      <div class="grid border-t border-[var(--people-border)] sm:grid-cols-3">
+      <div class="profile-summary grid border-t border-[var(--people-border)] sm:grid-cols-3">
         <div class="p-5 sm:border-r sm:border-[var(--people-border)]">
           <p class="text-xs font-medium text-muted">
             Account role
@@ -117,7 +117,7 @@ const details = computed(() => [
         </div>
       </div>
     </section>
-    <section class="people-card mt-6 overflow-hidden">
+    <section class="people-card workforce-panel mt-6 overflow-hidden">
       <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
         <h2 class="font-semibold">
           Personal and employment details

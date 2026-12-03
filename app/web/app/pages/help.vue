@@ -84,7 +84,7 @@ const shortcuts = computed(() => [
         v-for="guide in guides"
         :key="guide.key"
         :to="workspace.link(guide.to)"
-        class="people-card flex flex-col justify-between gap-3 p-4 transition-colors hover:border-primary/50"
+        class="people-card workforce-panel flex flex-col justify-between gap-3 p-4 transition-colors hover:border-primary/50"
       >
         <div class="flex items-start gap-3">
           <span class="people-icon people-icon--forest size-9 shrink-0">
@@ -113,7 +113,7 @@ const shortcuts = computed(() => [
     </section>
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <section class="people-card p-5">
+      <section class="people-card workforce-panel p-5">
         <h2 class="text-base font-semibold">
           {{ t('help.faqHeading') }}
         </h2>
@@ -134,7 +134,7 @@ const shortcuts = computed(() => [
       </section>
 
       <div class="space-y-5">
-        <section class="people-card p-5">
+        <section class="people-card workforce-panel p-5">
           <h2 class="text-base font-semibold">
             {{ t('help.shortcutsHeading') }}
           </h2>
@@ -154,7 +154,7 @@ const shortcuts = computed(() => [
           </dl>
         </section>
 
-        <section class="people-card p-5">
+        <section class="people-card workforce-panel p-5">
           <div class="flex items-start gap-3">
             <span class="people-icon people-icon--blue size-9 shrink-0">
               <UIcon

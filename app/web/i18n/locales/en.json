@@ -111,6 +111,7 @@
     "WORK_FROM_HOME": "Remote"
   },
   "common": {
+    "close": "Close",
     "activeFilters": "{count} active",
     "resetFilters": "Reset filters",
     "search": "Search",

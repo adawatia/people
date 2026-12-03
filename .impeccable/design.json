@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-22T07:10:58.900341+00:00",
+  "generatedAt": "2026-12-03T00:00:00Z",
   "title": "Design System: Emploi",
   "extensions": {
     "colorMeta": {
@@ -995,6 +995,34 @@
       "dashboard-label": {
         "displayName": "Dashboard Label",
         "purpose": "Shared compact page/dashboard hierarchy from implemented CSS."
+      },
+      "mobile-page-title": {
+        "displayName": "Mobile Page Title",
+        "purpose": "Workforce page headings below 768px."
+      },
+      "record-heading": {
+        "displayName": "Record Heading",
+        "purpose": "Identity heading in shared record cards."
+      },
+      "record-body": {
+        "displayName": "Record Body",
+        "purpose": "Readable phone record content."
+      },
+      "record-label": {
+        "displayName": "Record Label",
+        "purpose": "Muted fact labels."
+      },
+      "record-value": {
+        "displayName": "Record Value",
+        "purpose": "Emphasized facts with tabular numerals."
+      },
+      "mobile-dashboard-metric": {
+        "displayName": "Mobile Dashboard Metric",
+        "purpose": "Dashboard metric size below 768px."
+      },
+      "mobile-form-input": {
+        "displayName": "Mobile Form Input",
+        "purpose": "Form and filter inputs below 640px."
       }
     },
     "shadows": [],
@@ -1043,6 +1071,18 @@
       {
         "name": "wide-summary-min",
         "value": "1600px"
+      },
+      {
+        "name": "phone-form-max",
+        "value": "639px"
+      },
+      {
+        "name": "phone-density-max",
+        "value": "767px"
+      },
+      {
+        "name": "mobile-shell-max",
+        "value": "1023px"
       }
     ]
   },
@@ -1108,8 +1148,8 @@
       "kind": "custom",
       "refersTo": "dashboard-summary-item",
       "description": "Grouped responsive dashboard metric; preview uses unavailable data rather than invented workforce values.",
-      "html": "<dl class=\"ds-summary\"><div class=\"ds-summary-cell\"><dt>Attendance</dt><dd>\u2014</dd></div></dl>",
-      "css": ".ds-summary{font-family:var(--font-sans);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--people-border);border-radius:12px;background:var(--people-surface);overflow:hidden}.ds-summary-cell{min-width:0;padding:20px}.ds-summary dt{color:var(--people-muted);font-size:12px;line-height:1.5}.ds-summary dd{margin:12px 0 0;font-size:clamp(24px,2.5vw,32px);line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums;color:var(--people-text);overflow-wrap:anywhere}@media(max-width:767px){.ds-summary-cell{padding:16px}}"
+      "html": "<dl class=\"ds-summary\"><div class=\"ds-summary-cell\"><dt>Attendance</dt><dd>—</dd></div></dl>",
+      "css": ".ds-summary{font-family:var(--font-sans);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--people-border);border-radius:12px;background:var(--people-surface);overflow:hidden}.ds-summary-cell{min-width:0;padding:20px}.ds-summary dt{color:var(--people-muted);font-size:12px;line-height:1.5}.ds-summary dd{margin:12px 0 0;font-size:clamp(24px,2.5vw,32px);line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums;color:var(--people-text);overflow-wrap:anywhere}@media(max-width:767px){.ds-summary-cell{padding:14px}.ds-summary dt{font-size:13px}.ds-summary dd{font-size:26px}}"
     },
     {
       "name": "Dashboard panel",
@@ -1117,30 +1157,46 @@
       "refersTo": "dashboard-panel",
       "description": "Flat operational panel with responsive padding.",
       "html": "<section class=\"ds-dashboard-panel\"><h2>Attendance trend</h2><p>Daily attendance composition; a text alternative follows below.</p></section>",
-      "css": ".ds-dashboard-panel{font-family:var(--font-sans);min-width:0;padding:24px;border:1px solid var(--people-border);border-radius:12px;background:var(--people-surface);color:var(--people-text)}.ds-dashboard-panel h2{font-size:16px;line-height:1.4;font-weight:600}.ds-dashboard-panel p{margin-top:6px;font-size:13px;line-height:1.6;color:var(--people-muted)}@media(max-width:767px){.ds-dashboard-panel{padding:20px}}"
+      "css": ".ds-dashboard-panel{font-family:var(--font-sans);min-width:0;padding:24px;border:1px solid var(--people-border);border-radius:12px;background:var(--people-surface);color:var(--people-text)}.ds-dashboard-panel h2{font-size:16px;line-height:1.4;font-weight:600}.ds-dashboard-panel p{margin-top:6px;font-size:13px;line-height:1.6;color:var(--people-muted)}@media(max-width:767px){.ds-dashboard-panel{padding:16px}}"
     },
     {
       "name": "Retained-data feedback",
       "kind": "custom",
       "refersTo": "data-feedback",
       "description": "Polite updating status; error/retry controls belong to the consuming view.",
-      "html": "<p class=\"ds-feedback\" role=\"status\" aria-live=\"polite\">Updating results\u2026 Previous results remain visible.</p>",
+      "html": "<p class=\"ds-feedback\" role=\"status\" aria-live=\"polite\">Updating results… Previous results remain visible.</p>",
       "css": ".ds-feedback{font-family:var(--font-sans);margin-block:12px;color:var(--people-muted);font-size:13px;line-height:1.6}"
+    },
+    {
+      "name": "Workforce record card",
+      "kind": "card",
+      "refersTo": "record-card",
+      "description": "Identity, status, readable facts, and wrapping actions; runtime domain props and events remain in consuming components. Preview shows unavailable values.",
+      "html": "<article class=\"ds-record\"><header><h3>Workforce record</h3><span class=\"ds-status\">Status unavailable</span></header><div class=\"ds-facts\"><div><span class=\"ds-label\">Date</span><p>—</p></div><div><span class=\"ds-label\">Details</span><p>—</p></div></div><footer><button type=\"button\">View details</button></footer></article>",
+      "css": ".ds-record{font-family:ui-sans-serif,system-ui,sans-serif;min-width:0;border:1px solid var(--people-border);border-radius:12px;background:var(--people-surface);color:var(--people-text)}.ds-record header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px;border-bottom:1px solid var(--people-border)}.ds-record h3{margin:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere}.ds-status,.ds-label{color:var(--people-muted);font-size:12px;line-height:1.5}.ds-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:16px}.ds-facts p{margin:4px 0 0;font-size:14px;line-height:1.5;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ds-record footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 16px 16px}.ds-record button{flex:1 1 auto;min-height:44px;padding:8px 12px;border:1px solid var(--people-border);border-radius:8px;color:var(--people-text);background:var(--people-surface);font:inherit;cursor:pointer}.ds-record button:hover{background:var(--people-canvas)}.ds-record button:active{background:var(--people-forest);color:var(--people-forest-ink)}.ds-record button:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}@media(min-width:640px){.ds-record header,.ds-facts{padding:20px}.ds-facts{grid-template-columns:repeat(3,minmax(0,1fr))}.ds-record footer{padding:0 20px 20px}.ds-record button{flex:0 1 auto}}"
+    },
+    {
+      "name": "Mobile task navigation",
+      "kind": "nav",
+      "refersTo": "mobile-navigation-item",
+      "description": "Below 1024px: Home, up to three permitted task destinations, and More. More and workspace selection open runtime Nuxt drawers; this preview illustrates the bar treatment.",
+      "html": "<nav class=\"ds-mobile-nav\" aria-label=\"Mobile navigation\"><a href=\"#home\" aria-current=\"page\">Home</a><a href=\"#attendance\">Attendance</a><button type=\"button\">More</button></nav>",
+      "css": ".ds-mobile-nav{display:flex;align-items:stretch;gap:4px;max-width:600px;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--people-border);background:var(--people-surface);font-family:ui-sans-serif,system-ui,sans-serif}.ds-mobile-nav>a,.ds-mobile-nav>button{display:flex;flex:1;align-items:center;justify-content:center;min-height:52px;min-width:0;border:0;border-radius:12px;background:transparent;color:var(--people-muted);font-family:inherit;font-size:11px;text-decoration:none;cursor:pointer}.ds-mobile-nav>[aria-current=page]{background:var(--people-forest);color:var(--people-forest-ink);font-weight:600}.ds-mobile-nav>a:hover,.ds-mobile-nav>button:hover{background:var(--people-canvas)}.ds-mobile-nav>a:active,.ds-mobile-nav>button:active{background:var(--people-forest)}.ds-mobile-nav>a:focus-visible,.ds-mobile-nav>button:focus-visible{outline:2px solid var(--ui-primary);outline-offset:2px}"
     }
   ],
   "narrative": {
     "northStar": "The Calm Botanical Workspace",
-    "overview": "Emploi (\"HR made calm\") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses a clean, compact navigation shell and familiar system sans for efficient daily operations.\n\nThis design system records the established frontend design across every existing surface: authentication, shared platform shell, responsive dashboards, lists, filters, forms, and Nuxt UI dialogs. Existing routes, APIs, role boundaries, and ERP master data rules remain authoritative; presentation refinements polish clarity without modifying business logic.",
+    "overview": "Emploi (\"HR made calm\") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses familiar system sans and a compact desktop shell. On phones and tablets, structural navigation, visible search, and readable record cards make frequent workforce tasks comfortable without changing the established forest green identity.\n\nThis design system records the established frontend design across every existing surface: authentication, shared platform shell, responsive dashboards, lists, filters, forms, and Nuxt UI dialogs. Existing routes, APIs, role boundaries, and ERP master data rules remain authoritative; presentation refinements polish clarity without modifying business logic.",
     "keyCharacteristics": [
-      "Muted forest green palette (--color-brand-700: #1d613a, --ui-primary: #287448) paired with tranquil paper/canvas neutrals.",
-      "Strict door distinction: dedicated workforce entrance (/login) and isolated technical administration entrance (/admin/login).",
+      "Muted forest green palette (`--color-brand-700: #1d613a`, `--ui-primary: #287448`) paired with tranquil paper/canvas neutrals.",
+      "Strict door distinction: dedicated workforce entrance (`/login`) and isolated technical administration entrance (`/admin/login`).",
       "Editorial authenticity on sign-in surfaces; compact, highly scannable operational controls in the workspace.",
       "Flat & tonal elevation model: 1px borders, subtle tonal shifts, and restrained Nuxt UI components."
     ],
     "rules": [
       {
         "name": "The Semantic Appearance Rule",
-        "body": "Always consume colors through implemented CSS custom properties (var(--people-*), var(--ui-*)). Never hardcode hex values directly into component templates.",
+        "body": "Always consume colors through implemented CSS custom properties (`var(--people-*)`, `var(--ui-*)`). Never hardcode hex values directly into component templates.",
         "section": "colors"
       },
       {
@@ -1150,12 +1206,13 @@
       }
     ],
     "dos": [
-      "Do use implemented CSS variables (var(--people-*), var(--ui-*)) for colors and tokens.",
+      "Do use implemented CSS variables (`var(--people-*)`, `var(--ui-*)`) for colors and tokens.",
       "Do keep 44px minimum clickable/tappable touch targets for all interactive controls.",
-      "Do maintain visible keyboard focus outlines (outline: 2px solid var(--ui-primary), outline-offset: 2px).",
+      "Do use structural phone navigation, visible search, live filter drawers, and readable record facts for frequent workforce tasks.",
+      "Do maintain visible keyboard focus outlines (`outline: 2px solid var(--ui-primary)`, `outline-offset: 2px`).",
       "Do distinguish between initial loading, background updating, empty states, and errors with actionable retry paths.",
       "Do respect the ERP boundary: HRMS handles operational workflows, while ERP remains authoritative for employee master data.",
-      "Do preserve strict authentication door separation (/login for workforce, /admin/login for Super Admin)."
+      "Do preserve strict authentication door separation (`/login` for workforce, `/admin/login` for Super Admin)."
     ],
     "donts": [
       "Don't hardcode hex colors or introduce arbitrary unscaled colors outside the design system.",

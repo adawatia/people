@@ -18,6 +18,7 @@ const emit = defineEmits<{
 
 <template>
   <UModal
+    class="people-form-modal"
     :open="props.open"
     title="Request attendance correction"
     description="Correct the punches and explain what happened."
@@ -62,7 +63,9 @@ const emit = defineEmits<{
         variant="soft"
         description="Please add a little more detail."
       />
-      <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    </template>
+    <template #footer>
+      <div class="form-actions">
         <UButton
           color="neutral"
           variant="soft"

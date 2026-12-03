@@ -58,7 +58,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <section class="people-card space-y-4 p-5">
+  <section class="people-card workforce-panel space-y-4 p-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-base font-semibold">

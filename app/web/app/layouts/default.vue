@@ -176,16 +176,15 @@ const globalSearchResults = computed(() => {
 const mobileDestinations = computed(() => [...visibleItems.value, ...accountItems.value].map(item => item.to === '/settings' && isTechnicalAdmin.value
   ? { ...item, label: t('nav.systemAdministration'), icon: 'i-lucide-shield-check' }
   : item))
-// Home, Workspace and More occupy three of the five bar slots; the promoted role
-// destinations take the rest. Everything else stays in the More drawer, so a
-// page is never listed in both places.
-const mobileTabs = computed(() => mobileTabPaths(currentWorkspace.value, availableWorkspaces.value.length > 1)
+// Header workspace switching leaves three bottom-bar slots for daily tasks.
+const mobileTabs = computed(() => mobileTabPaths(currentWorkspace.value)
   .map(path => mobileDestinations.value.find(item => item.to === path))
   .filter((item): item is NavItem => Boolean(item && workspace.canVisit(item.to))))
 const mobileTabSet = computed(() => new Set(mobileTabs.value.map(item => item.to)))
 const mobileSheetItems = computed(() => {
   const seen = new Set<string>()
-  return [...visibleItems.value, ...accountItems.value]
+  return mobileDestinations.value
+    .filter(item => workspace.canVisit(item.to))
     .filter(item => item.to !== '/' && !mobileTabSet.value.has(item.to))
     .filter((item) => {
       if (seen.has(item.to)) return false
@@ -467,6 +466,23 @@ onMounted(() => {
             />
           </span>
         </NuxtLink>
+        <UButton
+          v-if="availableWorkspaces.length > 1"
+          class="platform-mobile-workspace"
+          color="neutral"
+          variant="ghost"
+          trailing-icon="i-lucide-chevron-down"
+          :aria-label="`${t('shell.workspace')}: ${workspaceLabel(currentWorkspace)}`"
+          aria-haspopup="dialog"
+          :aria-expanded="mobileOpen && mobileGroup === 'Workspace'"
+          @click="openMobileGroup('Workspace')"
+        >
+          <span>{{ workspaceLabel(currentWorkspace) }}</span>
+        </UButton>
+        <span
+          v-else
+          class="platform-mobile-workspace platform-mobile-workspace--label"
+        >{{ workspaceLabel(currentWorkspace) }}</span>
         <div class="platform-header-actions">
           <ClientOnly>
             <UTooltip
@@ -478,7 +494,7 @@ onMounted(() => {
                 color="primary"
                 variant="soft"
                 size="sm"
-                class="hidden sm:inline-flex"
+                class="hidden lg:inline-flex"
                 :aria-label="t('pwa.installAction')"
                 @click="pwa?.install?.()"
               >
@@ -507,7 +523,7 @@ onMounted(() => {
                 icon="i-lucide-languages"
                 color="neutral"
                 variant="ghost"
-                class="platform-icon-button"
+                class="platform-icon-button platform-desktop-control"
                 :aria-label="t('shell.switchLanguage')"
               />
             </UTooltip>
@@ -518,7 +534,7 @@ onMounted(() => {
               color="neutral"
               variant="ghost"
               :to="workspace.link('/help')"
-              class="platform-icon-button"
+              class="platform-icon-button platform-desktop-control"
               :aria-label="t('nav.help')"
               :aria-current="route.path === '/help' ? 'page' : undefined"
             />
@@ -526,18 +542,18 @@ onMounted(() => {
           <ShellNotificationBell />
           <ClientOnly>
             <UTooltip :text="t('shell.toggleColorMode')">
-              <UColorModeButton class="platform-icon-button" />
+              <UColorModeButton class="platform-icon-button platform-desktop-control" />
             </UTooltip>
             <template #fallback>
               <span
-                class="platform-icon-button"
+                class="platform-icon-button platform-desktop-control"
                 aria-hidden="true"
               />
             </template>
           </ClientOnly>
           <NuxtLink
             :to="workspace.link('/profile')"
-            class="platform-profile platform-header-profile"
+            class="platform-profile platform-header-profile platform-desktop-control"
             :aria-label="`Profile: ${auth.displayName.value}`"
             :title="auth.displayName.value"
           >
@@ -579,6 +595,38 @@ onMounted(() => {
       :workspace-label="workspaceLabel"
       @open-group="openMobileGroup"
       @sign-out="signOut"
-    />
+    >
+      <template #preferences>
+        <div class="platform-mobile-preferences">
+          <UDropdownMenu
+            :items="languageMenuItems"
+            :content="{ align: 'start' }"
+          >
+            <UButton
+              icon="i-lucide-languages"
+              color="neutral"
+              variant="outline"
+            >
+              {{ t('shell.switchLanguage') }}
+            </UButton>
+          </UDropdownMenu>
+          <ClientOnly>
+            <UColorModeButton
+              class="min-h-11 min-w-11"
+              :aria-label="t('shell.toggleColorMode')"
+            />
+          </ClientOnly>
+          <UButton
+            v-if="pwa?.showInstallPrompt && !pwa?.isPWAInstalled"
+            icon="i-lucide-download"
+            color="neutral"
+            variant="outline"
+            @click="pwa?.install?.()"
+          >
+            {{ t('pwa.installAction') }}
+          </UButton>
+        </div>
+      </template>
+    </ShellMobileNav>
   </div>
 </template>

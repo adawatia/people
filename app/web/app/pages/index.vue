@@ -183,33 +183,6 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
           class="dashboard-panel"
           :aria-busy="pending"
         >
-          <h2>Your shifts</h2>
-          <p class="dashboard-description">
-            Your assigned shift and next scheduled workday
-          </p>
-          <USkeleton
-            v-if="pending && !data"
-            class="mt-6 h-24 w-full"
-          />
-          <dl
-            v-else-if="data"
-            class="dashboard-details"
-          >
-            <div><dt>Assigned shift</dt><dd>{{ data.employeeMetrics.currentShift?.name || 'Not assigned' }}</dd><small>{{ shiftTimeRange(data.employeeMetrics.currentShift) }}</small></div>
-            <div><dt>Upcoming shift</dt><dd>{{ data.employeeMetrics.upcomingShift?.name || 'No upcoming shift' }}</dd><small>{{ data.employeeMetrics.upcomingShift ? `${formatShiftDate(data.employeeMetrics.upcomingShift)} · ${shiftTimeRange(data.employeeMetrics.upcomingShift)}` : 'No upcoming assignment' }}</small></div>
-          </dl>
-          <p
-            v-else
-            class="dashboard-description"
-          >
-            Shift information is unavailable.
-          </p>
-        </section>
-        <section
-          v-if="!hasTeamScope"
-          class="dashboard-panel"
-          :aria-busy="pending"
-        >
           <div class="dashboard-section-heading">
             <div>
               <h2>Today</h2><p class="dashboard-description">
@@ -248,6 +221,33 @@ const shiftTimeRange = (shift?: EmployeeDashboardShift | null) => shift
               View attendance
             </UButton>
           </div>
+        </section>
+        <section
+          v-if="!hasTeamScope"
+          class="dashboard-panel"
+          :aria-busy="pending"
+        >
+          <h2>Your shifts</h2>
+          <p class="dashboard-description">
+            Your assigned shift and next scheduled workday
+          </p>
+          <USkeleton
+            v-if="pending && !data"
+            class="mt-6 h-24 w-full"
+          />
+          <dl
+            v-else-if="data"
+            class="dashboard-details"
+          >
+            <div><dt>Assigned shift</dt><dd>{{ data.employeeMetrics.currentShift?.name || 'Not assigned' }}</dd><small>{{ shiftTimeRange(data.employeeMetrics.currentShift) }}</small></div>
+            <div><dt>Upcoming shift</dt><dd>{{ data.employeeMetrics.upcomingShift?.name || 'No upcoming shift' }}</dd><small>{{ data.employeeMetrics.upcomingShift ? `${formatShiftDate(data.employeeMetrics.upcomingShift)} · ${shiftTimeRange(data.employeeMetrics.upcomingShift)}` : 'No upcoming assignment' }}</small></div>
+          </dl>
+          <p
+            v-else
+            class="dashboard-description"
+          >
+            Shift information is unavailable.
+          </p>
         </section>
         <section
           v-if="hasTeamScope && canReviewApprovals"

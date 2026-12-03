@@ -28,7 +28,7 @@ const { t } = useI18n()
       :description="t('workflows.erpBannerDescription')"
     />
 
-    <section class="people-card space-y-4 p-5">
+    <section class="people-card workforce-panel space-y-4 p-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-semibold">
@@ -108,9 +108,9 @@ const { t } = useI18n()
         <article
           v-for="rule in props.rules"
           :key="rule.id"
-          class="flex flex-col justify-between gap-3 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-4 transition hover:border-primary/40"
+          class="flex flex-col justify-between gap-3 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-4 transition hover:border-primary/40 mobile-record"
         >
-          <div class="flex items-start justify-between gap-3">
+          <div class="mobile-record-heading flex items-start justify-between gap-3">
             <div class="space-y-1.5">
               <div class="flex flex-wrap items-center gap-1.5">
                 <UBadge

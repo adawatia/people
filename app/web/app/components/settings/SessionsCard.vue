@@ -19,7 +19,7 @@ const shortTime = (value: string | null | undefined) => value ? new Date(value).
 </script>
 
 <template>
-  <section class="people-card space-y-4 p-5 sm:p-6">
+  <section class="people-card workforce-panel space-y-4 p-5 sm:p-6">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h3 class="font-semibold">

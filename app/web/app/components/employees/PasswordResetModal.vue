@@ -91,6 +91,7 @@ async function submit() {
 
 <template>
   <UModal
+    class="people-form-modal"
     :open="allowed"
     title="Reset employee password"
     description="Set a temporary password for the selected employee."

@@ -25,6 +25,7 @@ const emit = defineEmits<{
 <template>
   <UModal
     v-model:open="open"
+    class="people-form-modal"
     title="Request leave"
     description="The final day count is calculated by the leave policy."
   >
@@ -123,7 +124,9 @@ const emit = defineEmits<{
         icon="i-lucide-triangle-alert"
         description="This estimate exceeds your currently available balance. The server will validate the exact policy-adjusted duration."
       />
-      <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
+    </template>
+    <template #footer>
+      <div class="form-actions">
         <UButton
           color="neutral"
           variant="soft"

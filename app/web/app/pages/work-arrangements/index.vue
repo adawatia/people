@@ -178,7 +178,7 @@ async function confirmCancellation() {
 
     <template v-if="selfService && employeeId">
       <div class="mt-7 max-w-xl">
-        <article class="people-card flex items-start gap-4 p-5">
+        <article class="people-card workforce-panel flex items-start gap-4 p-5 mobile-record">
           <span
             class="grid size-10 shrink-0 place-items-center rounded-lg text-primary"
             :style="{ background: typeConfig.WORK_FROM_HOME.tone }"
@@ -194,7 +194,7 @@ async function confirmCancellation() {
           </div>
         </article>
       </div>
-      <section class="people-card mt-7 overflow-hidden">
+      <section class="people-card workforce-panel mt-7 overflow-hidden">
         <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
@@ -241,9 +241,9 @@ async function confirmCancellation() {
           <article
             v-for="item in filtered"
             :key="item.id"
-            class="p-5 sm:p-6"
+            class="p-5 sm:p-6 mobile-record"
           >
-            <div class="flex items-start justify-between gap-3">
+            <div class="mobile-record-heading flex items-start justify-between gap-3">
               <div class="flex min-w-0 items-center gap-3">
                 <span
                   class="grid size-10 shrink-0 place-items-center rounded-xl"
@@ -320,7 +320,7 @@ async function confirmCancellation() {
 
     <section
       v-else-if="!selfService"
-      class="people-card mt-7 overflow-hidden"
+      class="people-card workforce-panel mt-7 overflow-hidden"
     >
       <ListControls
         v-model:search="list.search.value"
@@ -368,7 +368,7 @@ async function confirmCancellation() {
           <article
             v-for="item in filtered"
             :key="item.id"
-            class="flex items-start gap-3 p-4"
+            class="flex items-start gap-3 p-4 mobile-record"
           >
             <EmployeeAvatar
               :src="item.employee_photo_url"

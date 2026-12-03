@@ -88,6 +88,7 @@ function submit() {
 <template>
   <UModal
     v-model:open="open"
+    class="people-form-modal"
     title="Edit organization details"
     description="Update company profile, address, and contact information."
     :ui="{ content: 'max-w-2xl max-h-[90dvh]' }"

@@ -25,6 +25,7 @@ const requiresEarlyReturnReason = computed(() =>
 
 <template>
   <UModal
+    class="people-form-modal"
     :open="!!props.target"
     title="Cancel request"
     description="Confirm cancellation. Approved leave that has started requires an early-return decision from your approver."

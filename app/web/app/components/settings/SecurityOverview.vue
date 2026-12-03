@@ -6,7 +6,7 @@ defineProps<{
 </script>
 
 <template>
-  <section class="people-card overflow-hidden">
+  <section class="people-card workforce-panel overflow-hidden">
     <div class="grid divide-y divide-[var(--people-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <div class="p-5">
         <UIcon

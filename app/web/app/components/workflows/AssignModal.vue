@@ -31,6 +31,7 @@ const { t } = useI18n()
 <template>
   <UModal
     v-model:open="open"
+    class="people-form-modal"
     :title="t('workflows.assignHeading')"
     :description="t('workflows.assignSubtitle')"
   >

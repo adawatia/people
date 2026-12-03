@@ -21,13 +21,12 @@ const emit = defineEmits<{ clear: [] }>()
 const slots = useSlots()
 const expanded = ref(false)
 const searchField = useTemplateRef('searchField')
-const panelId = `list-filters-${useId()}`
+const { isDesktop } = useIsDesktop()
+watch(isDesktop, (desktop) => {
+  if (desktop) expanded.value = false
+})
 const hasAdvanced = computed(() => Boolean(props.sorts.length || slots.default))
 const activeLabel = computed(() => t('common.activeFilters', { count: props.activeCount || 1 }))
-
-watch(() => props.active, (active) => {
-  if (active && hasAdvanced.value) expanded.value = true
-})
 
 async function clear() {
   emit('clear')
@@ -39,95 +38,96 @@ async function clear() {
 
 <template>
   <section
-    class="people-card my-3.5 overflow-hidden"
-    :aria-label="t('common.listFilters')"
+    class="list-controls"
+    :aria-label="label || t('common.listFilters')"
   >
-    <div
-      v-if="label || active || hasAdvanced"
-      class="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--people-border)] px-4 py-2.5 lg:hidden"
-    >
-      <div class="flex min-w-0 items-center gap-2">
-        <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--people-forest)] text-[var(--people-forest-ink)]">
-          <UIcon
-            name="i-lucide-list-filter"
-            class="size-3.5"
-          />
-        </span>
-        <p class="min-w-0 truncate text-sm font-semibold">
-          {{ label || t('common.filters') }}
-        </p>
-        <UBadge
-          v-if="active"
-          color="primary"
-          variant="soft"
-          size="xs"
-        >
-          {{ activeLabel }}
-        </UBadge>
-      </div>
-      <div class="flex shrink-0 items-center gap-1.5">
+    <div class="list-controls-toolbar">
+      <UFormField
+        :label="t('common.search')"
+        class="list-controls-search"
+      >
+        <SearchInput
+          ref="searchField"
+          v-model="search"
+          :placeholder="searchPlaceholder || t('common.searchRecords')"
+          autocomplete="off"
+          class="w-full"
+        />
+      </UFormField>
+      <UDrawer
+        v-if="!isDesktop && hasAdvanced"
+        v-model:open="expanded"
+        :title="label || t('common.filters')"
+        direction="bottom"
+        close
+        :ui="{ content: 'max-h-[85dvh]', body: 'overflow-y-auto', footer: 'pb-[max(16px,env(safe-area-inset-bottom))]' }"
+      >
         <UButton
-          v-if="active"
-          icon="i-lucide-rotate-ccw"
-          variant="ghost"
+          icon="i-lucide-sliders-horizontal"
           color="neutral"
-          size="sm"
-          class="min-h-11"
-          @click="clear"
+          variant="outline"
+          :aria-label="t('common.filters')"
         >
-          {{ t('common.resetFilters') }}
-        </UButton>
-        <UButton
-          v-if="hasAdvanced"
-          class="min-h-11 shrink-0"
-          :color="expanded ? 'primary' : 'neutral'"
-          :variant="expanded ? 'soft' : 'outline'"
-          :icon="expanded ? 'i-lucide-chevron-up' : 'i-lucide-sliders-horizontal'"
-          :aria-expanded="expanded"
-          :aria-controls="panelId"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? t('common.hide') : t('common.filters') }}
+          {{ t('common.filters') }}
           <UBadge
-            v-if="active && !expanded"
-            color="primary"
-            variant="solid"
+            v-if="active"
             size="xs"
-            class="ml-1"
+            color="primary"
+            variant="soft"
           >
             {{ activeCount || 1 }}
           </UBadge>
         </UButton>
-      </div>
-    </div>
-
-    <div class="p-3.5 sm:px-4 sm:py-3">
-      <div class="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-end lg:gap-2.5">
-        <UFormField
-          :label="t('common.search')"
-          class="min-w-0 flex-1 lg:max-w-xs xl:max-w-sm"
-          :ui="{ label: 'lg:text-[11px] lg:font-semibold lg:uppercase lg:tracking-wider lg:text-muted' }"
-        >
-          <SearchInput
-            ref="searchField"
-            v-model="search"
-            :placeholder="searchPlaceholder || t('common.searchRecords')"
-            autocomplete="off"
-            class="w-full"
-          />
-        </UFormField>
-
-        <div
-          v-if="slots.default"
-          class="hidden lg:flex lg:min-w-0 lg:flex-1 lg:flex-wrap lg:items-end lg:gap-2.5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-muted [&>*]:min-w-[9.5rem] [&>*]:flex-1 [&>*]:max-w-[14rem]"
-        >
-          <slot />
-        </div>
-
-        <div
-          v-if="sorts.length && !tableSorted"
-          class="hidden lg:grid lg:w-72 lg:shrink-0 lg:grid-cols-2 lg:gap-2.5 [&_label]:text-[11px] [&_label]:font-semibold [&_label]:uppercase [&_label]:tracking-wider [&_label]:text-muted"
-        >
+        <template #body>
+          <div class="list-controls-fields">
+            <slot />
+            <UFormField
+              v-if="sorts.length"
+              :label="t('common.sortBy')"
+            >
+              <USelect
+                v-model="sortBy"
+                :items="sorts"
+                :placeholder="t('common.defaultOrder')"
+                :aria-label="t('common.sortBy')"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField
+              v-if="sorts.length"
+              :label="t('common.order')"
+            >
+              <USelect
+                v-model="sortOrder"
+                :items="[{ label: t('common.descending'), value: 'desc' }, { label: t('common.ascending'), value: 'asc' }]"
+                :aria-label="t('common.sortOrder')"
+                class="w-full"
+              />
+            </UFormField>
+          </div>
+        </template>
+        <template #footer>
+          <div class="list-controls-footer">
+            <UButton
+              color="neutral"
+              variant="outline"
+              :disabled="!active"
+              @click="emit('clear')"
+            >
+              {{ t('common.resetFilters') }}
+            </UButton>
+            <UButton @click="expanded = false">
+              {{ t('common.close') }}
+            </UButton>
+          </div>
+        </template>
+      </UDrawer>
+      <div
+        v-if="isDesktop"
+        class="list-controls-desktop"
+      >
+        <slot />
+        <template v-if="sorts.length && !tableSorted">
           <UFormField :label="t('common.sortBy')">
             <USelect
               v-model="sortBy"
@@ -145,63 +145,32 @@ async function clear() {
               class="w-full"
             />
           </UFormField>
-        </div>
-
-        <div
-          v-if="active"
-          class="hidden lg:flex lg:shrink-0 lg:items-center lg:gap-2"
-        >
-          <UButton
-            icon="i-lucide-rotate-ccw"
-            variant="ghost"
-            color="neutral"
-            size="sm"
-            @click="clear"
-          >
-            {{ t('common.resetFilters') }}
-          </UButton>
-        </div>
+        </template>
       </div>
-
-      <div
-        v-if="slots.quick"
-        class="mt-2.5 flex flex-wrap items-center gap-1.5"
-        :aria-label="t('common.quickFilters')"
+      <UButton
+        v-if="active"
+        icon="i-lucide-rotate-ccw"
+        variant="ghost"
+        color="neutral"
+        :aria-label="t('common.resetFilters')"
+        @click="clear"
       >
-        <slot name="quick" />
-      </div>
-
-      <div
-        v-if="hasAdvanced"
-        :id="panelId"
-        class="mt-3 gap-3 border-t border-[var(--people-border)] pt-3 sm:grid-cols-2 lg:hidden"
-        :class="expanded ? 'grid' : 'hidden'"
-      >
-        <slot />
-        <UFormField
-          v-if="sorts.length"
-          :label="t('common.sortBy')"
-        >
-          <USelect
-            v-model="sortBy"
-            :items="sorts"
-            :placeholder="t('common.defaultOrder')"
-            :aria-label="t('common.sortBy')"
-            class="w-full"
-          />
-        </UFormField>
-        <UFormField
-          v-if="sorts.length"
-          :label="t('common.order')"
-        >
-          <USelect
-            v-model="sortOrder"
-            :items="[{ label: t('common.descending'), value: 'desc' }, { label: t('common.ascending'), value: 'asc' }]"
-            :aria-label="t('common.sortOrder')"
-            class="w-full"
-          />
-        </UFormField>
-      </div>
+        <span class="hidden sm:inline">{{ t('common.resetFilters') }}</span>
+      </UButton>
     </div>
+    <div
+      v-if="slots.quick"
+      class="list-controls-quick"
+      :aria-label="t('common.quickFilters')"
+    >
+      <slot name="quick" />
+    </div>
+    <p
+      v-if="active"
+      class="list-controls-active"
+      role="status"
+    >
+      {{ activeLabel }}
+    </p>
   </section>
 </template>

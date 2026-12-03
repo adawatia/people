@@ -3,7 +3,7 @@ const { t, locale, setLocale } = useI18n()
 </script>
 
 <template>
-  <section class="people-card space-y-4 p-5 sm:p-6">
+  <section class="people-card workforce-panel space-y-4 p-5 sm:p-6">
     <div>
       <h2 class="text-base font-semibold">
         {{ t('settings.language.title') }}

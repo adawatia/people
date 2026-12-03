@@ -15,6 +15,7 @@ const emit = defineEmits<{
 
 <template>
   <UModal
+    class="people-form-modal"
     :open="props.open"
     :title="`Reject ${props.requestLabel}`"
     description="The employee will see this explanation with the rejected request."
