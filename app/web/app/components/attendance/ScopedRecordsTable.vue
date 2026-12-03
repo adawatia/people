@@ -20,7 +20,7 @@ const { formatDuration } = useFormatting()
 </script>
 
 <template>
-  <section class="people-card mt-7 overflow-hidden">
+  <section class="people-card workforce-panel mt-7 overflow-hidden">
     <div
       v-if="props.pending && !props.records"
       class="space-y-3 p-5"
@@ -109,15 +109,15 @@ const { formatDuration } = useFormatting()
         <article
           v-for="record in props.records?.items"
           :key="record.id"
-          class="p-5"
+          class="p-5 mobile-record"
         >
-          <div class="flex items-start justify-between gap-3">
+          <div class="mobile-record-heading flex items-start justify-between gap-3">
             <h3 class="font-semibold">
               Employee #{{ record.employee_id }}
             </h3>
             <AttendanceStatusBadge :status="record.status" />
           </div>
-          <dl class="mt-4 grid grid-cols-2 gap-4 text-sm">
+          <dl class="mobile-record-facts mt-4 grid grid-cols-2 gap-4 text-sm">
             <div>
               <dt class="text-xs text-muted">
                 Date

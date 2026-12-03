@@ -111,6 +111,7 @@
     "WORK_FROM_HOME": "रिमोट"
   },
   "common": {
+    "close": "बंद करें",
     "activeFilters": "{count} सक्रिय",
     "resetFilters": "फ़िल्टर रीसेट करें",
     "search": "खोजें",

@@ -217,14 +217,14 @@ const leaveChartOption = computed<ECOption>(() => {
 
     <div
       v-if="pending && !(tab === 'attendance' ? data?.attendance : data?.leave)"
-      class="people-card mt-5 p-5"
+      class="people-card workforce-panel mt-5 p-5"
     >
       <USkeleton class="h-96" />
     </div>
 
     <section
       v-else-if="tab === 'attendance' && data?.attendance"
-      class="people-card mt-5 overflow-hidden border border-[var(--people-border)]"
+      class="people-card workforce-panel mt-5 overflow-hidden border border-[var(--people-border)]"
     >
       <!-- Status Legend + Scroll Guidance Bar -->
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--people-border)] bg-[var(--people-surface)] px-4 py-2.5">
@@ -377,9 +377,9 @@ const leaveChartOption = computed<ECOption>(() => {
         <article
           v-for="row in data?.attendance?.items"
           :key="row.employee_id"
-          class="space-y-3 p-4"
+          class="space-y-3 p-4 mobile-record"
         >
-          <div class="flex items-start justify-between gap-3">
+          <div class="mobile-record-heading flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-semibold">
                 {{ row.employee_name }}
@@ -428,7 +428,7 @@ const leaveChartOption = computed<ECOption>(() => {
 
     <section
       v-else-if="tab === 'leave' && data?.leave"
-      class="people-card mt-5 overflow-hidden border border-[var(--people-border)]"
+      class="people-card workforce-panel mt-5 overflow-hidden border border-[var(--people-border)]"
     >
       <div class="border-b border-[var(--people-border)] p-5 sm:px-6">
         <h3 class="font-semibold">
@@ -518,9 +518,9 @@ const leaveChartOption = computed<ECOption>(() => {
         <article
           v-for="row in data?.leave?.items"
           :key="`${row.employee_id}-${row.leave_type_code}`"
-          class="p-4"
+          class="p-4 mobile-record"
         >
-          <div class="flex items-start justify-between gap-3">
+          <div class="mobile-record-heading flex items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
               <p class="truncate font-semibold">
                 {{ row.employee_name }}

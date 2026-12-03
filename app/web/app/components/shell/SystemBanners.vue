@@ -104,6 +104,7 @@ function dismissMfaBanner() {
 
       <UAlert
         v-if="showMfaBanner"
+        class="workforce-banner"
         color="info"
         variant="soft"
         icon="i-lucide-shield-alert"

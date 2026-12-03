@@ -176,7 +176,7 @@ function departmentIsActive(department: Department) {
       </p>
       <div
         v-if="organization"
-        class="people-card mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
+        class="people-card workforce-panel mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
       >
         <div class="flex min-w-0 items-center gap-4">
           <img
@@ -237,7 +237,7 @@ function departmentIsActive(department: Department) {
       </div>
       <div
         v-else-if="organizationPending"
-        class="people-card mt-3 flex items-center gap-4 p-5 sm:p-6"
+        class="people-card workforce-panel mt-3 flex items-center gap-4 p-5 sm:p-6"
         aria-label="Loading organization profile"
       >
         <USkeleton class="size-12 rounded-2xl sm:size-14" />
@@ -262,7 +262,7 @@ function departmentIsActive(department: Department) {
     </header>
     <section
       v-if="organization"
-      class="people-card mt-5 p-3 sm:p-4"
+      class="people-card workforce-panel mt-5 p-3 sm:p-4"
       aria-label="Organization details"
     >
       <UAccordion
@@ -335,7 +335,7 @@ function departmentIsActive(department: Department) {
       <article
         v-for="item in data?.units"
         :key="item.id"
-        class="people-card p-5"
+        class="people-card workforce-panel p-5 mobile-record"
       >
         <div class="flex items-start justify-between">
           <span class="grid size-11 place-items-center rounded-xl bg-[var(--people-blue)]"><UIcon
@@ -371,13 +371,13 @@ function departmentIsActive(department: Department) {
     </section>
     <section
       v-else-if="activeTab === 'departments'"
-      class="people-card mt-5 overflow-hidden"
+      class="people-card workforce-panel mt-5 overflow-hidden"
     >
       <div class="divide-y divide-[var(--people-border)]">
         <article
           v-for="item in data?.departments"
           :key="item.id"
-          class="flex items-center gap-4 p-5 sm:px-6"
+          class="flex items-center gap-4 p-5 sm:px-6 mobile-record"
         >
           <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-mint)]"><UIcon name="i-lucide-network" /></span><div class="min-w-0 flex-1">
             <h3 class="break-words font-semibold">
@@ -407,7 +407,7 @@ function departmentIsActive(department: Department) {
       <article
         v-for="item in data?.designations"
         :key="item.id"
-        class="people-card p-5"
+        class="people-card workforce-panel p-5 mobile-record"
       >
         <div class="flex items-start justify-between">
           <span class="grid size-10 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon name="i-lucide-badge" /></span><UBadge

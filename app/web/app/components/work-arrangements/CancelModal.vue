@@ -12,6 +12,7 @@ const emit = defineEmits<{
 
 <template>
   <UModal
+    class="people-form-modal"
     :open="props.open"
     title="Cancel request"
     description="Confirm cancellation. The work arrangement will no longer apply."

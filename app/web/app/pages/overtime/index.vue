@@ -133,7 +133,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
       />
       <section
         v-if="selfService"
-        class="people-card mt-7 p-5 sm:px-6"
+        class="people-card workforce-panel mt-7 p-5 sm:px-6"
       >
         <h3 class="font-semibold">
           Overtime hours
@@ -154,7 +154,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
           </template>
         </ClientOnly>
       </section>
-      <section class="people-card mt-7 overflow-hidden">
+      <section class="people-card workforce-panel mt-7 overflow-hidden">
         <div class="flex flex-col gap-4 border-b border-(--people-border) p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
@@ -209,7 +209,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
             <article
               v-for="item in filtered"
               :key="item.id"
-              class="grid gap-4 p-4"
+              class="grid gap-4 p-4 mobile-record"
             >
               <div>
                 <p class="font-medium">

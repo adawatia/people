@@ -126,7 +126,7 @@ async function markAll() {
     />
     <section
       v-else
-      class="people-card mt-5 overflow-hidden"
+      class="people-card workforce-panel mt-5 overflow-hidden"
     >
       <ListSkeleton
         v-if="pending && !notifications"
@@ -163,7 +163,7 @@ async function markAll() {
               class="size-5"
             /></span>
             <span class="min-w-0 flex-1">
-              <span class="flex items-start justify-between gap-3">
+              <span class="notification-heading">
                 <span class="font-semibold">{{ item.title }}</span>
                 <span class="shrink-0 text-xs text-muted">{{ timeAgo(item.created_at) }}</span>
               </span>

@@ -19,28 +19,30 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <article class="people-card overflow-hidden">
-    <div class="flex items-start gap-4 border-b border-[var(--people-border)] p-5 sm:p-6">
-      <EmployeeAvatar
-        :src="props.item.employee_photo_url"
-        :name="props.item.employee_name || `Employee #${props.item.employee_id}`"
-        size="lg"
-      />
-      <div class="min-w-0 flex-1">
-        <h3 class="font-semibold">
-          {{ props.item.employee_name || `Employee #${props.item.employee_id}` }}
-        </h3>
-        <p class="mt-1 text-sm capitalize text-muted">
-          {{ props.item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
-        </p>
-        <div
-          v-if="props.item.approval_summary"
-          class="mt-2"
-        >
-          <ApprovalTrail :summary="props.item.approval_summary" />
+  <RecordCard>
+    <template #identity>
+      <div class="record-card-person">
+        <EmployeeAvatar
+          :src="props.item.employee_photo_url"
+          :name="props.item.employee_name || `Employee #${props.item.employee_id}`"
+          size="md"
+        />
+        <div class="min-w-0 flex-1">
+          <h3 class="font-semibold">
+            {{ props.item.employee_name || `Employee #${props.item.employee_id}` }}
+          </h3>
+          <p class="mt-1 text-sm capitalize text-muted">
+            {{ props.item.arrangement_type.replaceAll('_', ' ').toLowerCase() }}
+          </p>
+          <div
+            v-if="props.item.approval_summary"
+            class="mt-2"
+          >
+            <ApprovalTrail :summary="props.item.approval_summary" />
+          </div>
         </div>
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="record-card-status">
         <StatusBadge :status="props.item.status" />
         <UDropdownMenu
           :items="props.menuItems"
@@ -51,47 +53,50 @@ const { t } = useI18n()
               icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
-              size="xs"
+              size="sm"
               :aria-label="t('workflow.actions.moreOptions')"
+              :disabled="props.busy"
             />
           </UTooltip>
         </UDropdownMenu>
       </div>
-    </div>
-    <div class="p-5 sm:p-6">
-      <div class="grid gap-3 rounded-2xl bg-muted/5 p-4 sm:grid-cols-2">
+    </template>
+    <template #default>
+      <dl class="record-card-facts">
         <div>
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+          <dt class="record-card-label">
             Dates
-          </p>
-          <p class="mt-2 text-sm font-semibold">
+          </dt>
+          <dd class="record-card-value">
             {{ props.fromDateText }}<span v-if="props.item.to_date !== props.item.from_date"> – {{ props.toDateText }}</span>
-          </p>
+          </dd>
         </div>
         <div v-if="props.item.destination_location">
-          <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+          <dt class="record-card-label">
             Destination
-          </p>
-          <p class="mt-2 text-sm font-semibold">
+          </dt>
+          <dd class="record-card-value">
             {{ props.item.destination_location }}
-          </p>
+          </dd>
         </div>
-      </div>
-      <div class="mt-4">
-        <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+      </dl>
+      <div class="record-card-note">
+        <p class="record-card-label">
           Employee’s reason
         </p>
         <p class="mt-2 text-sm leading-6">
           {{ props.item.reason }}
         </p>
       </div>
-      <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+    </template>
+    <template #actions>
+      <div class="record-card-action-group">
         <UTooltip :text="!props.canAct ? t('workflow.waitingOtherStep', { step: props.item.approval_summary?.current_step_label || '' }) : ''">
           <UButton
             color="neutral"
             variant="soft"
             icon="i-lucide-x"
-            :disabled="!props.canAct"
+            :disabled="!props.canAct || props.busy"
             @click="emit('reject', props.item)"
           >
             Reject
@@ -108,6 +113,6 @@ const { t } = useI18n()
           </UButton>
         </UTooltip>
       </div>
-    </div>
-  </article>
+    </template>
+  </RecordCard>
 </template>

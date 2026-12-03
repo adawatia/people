@@ -1,6 +1,6 @@
 ---
 name: Emploi
-description: Calm botanical forest green workspace and compact Nuxt UI pages for operational work.
+description: Calm forest green workspace with structural phone navigation and compact workforce record cards.
 colors:
   color-brand-50: '#f0f7f2'
   color-brand-100: '#dceee1'
@@ -131,6 +131,26 @@ typography:
     fontFamily: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif
     fontSize: 12px
     lineHeight: 1.5
+  mobile-page-title:
+    fontSize: 24px
+    lineHeight: 1.25
+  record-heading:
+    fontSize: 15px
+    lineHeight: 1.5
+  record-body:
+    fontSize: 14px
+    lineHeight: 1.5
+  record-label:
+    fontSize: 12px
+    lineHeight: 1.5
+  record-value:
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 1.5
+  mobile-dashboard-metric:
+    fontSize: 26px
+  mobile-form-input:
+    fontSize: 16px
 rounded:
   shortcut: 4px
   control: 8px
@@ -214,13 +234,28 @@ components:
     backgroundColor: '{colors.people-surface}'
     padding: 20px
   dashboard-summary-item-mobile:
-    padding: 16px
+    padding: 14px
   dashboard-panel:
     backgroundColor: '{colors.people-surface}'
     rounded: '{rounded.card}'
     padding: 24px
   dashboard-panel-mobile:
+    padding: 16px
+  record-card:
+    backgroundColor: '{colors.people-surface}'
+    rounded: '{rounded.card}'
+  record-card-body:
+    padding: 16px
+  record-card-body-wide:
     padding: 20px
+  mobile-navigation-item:
+    rounded: '{rounded.card}'
+    height: 52px
+  mobile-workspace-control:
+    height: 44px
+    typography: '{typography.platform-nav}'
+  mobile-form-input:
+    typography: '{typography.mobile-form-input}'
   data-feedback:
     textColor: '{colors.people-muted}'
     typography: '{typography.page-feedback}'
@@ -232,7 +267,7 @@ components:
 
 **Creative North Star: "The Calm Botanical Workspace"**
 
-Emploi ("HR made calm") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses a clean, compact navigation shell and familiar system sans for efficient daily operations.
+Emploi ("HR made calm") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses familiar system sans and a compact desktop shell. On phones and tablets, structural navigation, visible search, and readable record cards make frequent workforce tasks comfortable without changing the established forest green identity.
 
 This design system records the established frontend design across every existing surface: authentication, shared platform shell, responsive dashboards, lists, filters, forms, and Nuxt UI dialogs. Existing routes, APIs, role boundaries, and ERP master data rules remain authoritative; presentation refinements polish clarity without modifying business logic.
 
@@ -244,7 +279,7 @@ This design system records the established frontend design across every existing
 
 ## Colors
 
-The frontmatter is normative and reflects the implemented CSS variables in `main.css`, `auth.css`, and `platform.css`. The `dark-` entries describe dark-mode overrides; the `auth-` entries are scoped to authentication surfaces.
+The frontmatter is normative and reflects the implemented CSS variables in `main.css`, `auth.css`, and `platform.css`. Structural workforce rules come from `mobile-workspace.css`, imported after the existing styles. The `dark-` entries describe dark-mode overrides; the `auth-` entries are scoped to authentication surfaces. Phone layouts consume these same semantic colors in both themes.
 
 ### Primary
 
@@ -273,13 +308,17 @@ Authentication display headings are capped at 10ch and story body at 34ch (16px/
 
 Platform page headings use the `page-title` role (`clamp(24px, 2.4vw, 32px)`, 600 weight). Tables and status feedback use compact 13px/1.6 typography. Dashboard summary metrics use tabular numerals with `dashboard-metric` (`clamp(24px, 2.5vw, 32px)`, 600 weight), and summary cards feature concise 12px/1.5 labels.
 
+Below 768px, page headings use `mobile-page-title`, supporting text is 14px/1.5, dashboard metrics use `mobile-dashboard-metric`, and dashboard summary labels are 13px. Shared record headings use `record-heading`; body, labels, and emphasized values use their corresponding record roles. Values use tabular numerals, and long names or notes wrap within the card. Phone form inputs below 640px use `mobile-form-input` to remain readable without browser zoom.
+
 ## Layout
 
 At 1024px and above, the fixed desktop sidebar is 248px wide (collapsible to 72px icon rail). Sidebar navigation flexes and scrolls independently from main content. The collapse toggle sits at the far left of the top header and persists in the `people_sidebar_collapsed` cookie.
 
-The sticky header is at least 72px tall with 32px horizontal padding on desktop. It houses the sidebar toggle, global command search, notifications, theme mode toggle, and profile menu. Content containers are capped at 1536px with 32px padding on desktop.
+The desktop sticky header is at least 56px tall with 24px horizontal padding. It houses the sidebar toggle, global command search, notifications, theme mode toggle, and profile menu. Content uses 24px padding from 1024px, then 28px vertical / 32px horizontal from 1280px. Its maximum width is 1536px, expanding to 1640px from 1600px.
 
-Below 1024px, the sidebar is replaced by a sticky 72px mobile header and a fixed bottom navigation bar (Home, Workspace, permitted role routes, and More). Content has 104px bottom padding to prevent overlap with the bottom navigation bar.
+Below 1024px, phones and tablets use a structural mobile shell: company identity, a labelled active workspace control, search and notifications in a compact header with a 64px minimum height and top safe-area padding. The bottom bar contains Home, up to three permitted task destinations, and More. Workspace selection and More use bottom drawers; appearance, language, and sign-out remain reachable through More. Content uses 20px top padding, 16px side gutters, and bottom clearance of 96px plus the device safe area. Bottom navigation has 8px vertical / 12px horizontal padding and safe-area clearance.
+
+Below 768px, workforce lists use compact record presentations where implemented, while desktop tables retain their existing behavior. Shared record facts use two columns on phones and three from 640px; long content wraps rather than widening the viewport. Record identity and body sections use 16px padding, increasing to 20px from 640px. Dashboard sections use 16px gaps and panel padding on phones, with 14px summary-cell padding. Below 640px, workforce form dialogs fill the viewport (`100dvh`) with a scrolling body and accessible header/footer actions.
 
 Authentication surfaces use a 1600px outer container with `clamp(20px, 4vw, 72px)` padding: a two-column layout on desktop (story panel on the left, form capped at 440px on the right). Below 1024px, the story panel hides cleanly and the form takes center focus. Technical admin login (`/admin/login`) uses a single-column focused form without decorative distraction.
 
@@ -304,7 +343,7 @@ Icon containers use the 12px card radius with centered grid alignment. Region bo
 
 ### Navigation and Workspace Controls
 
-Sidebar navigation links have a minimum 44px target height, 12px icon-to-text gap, and 20px icons. Hover applies canvas background; active/current route applies forest pastel background (`people-forest`) and forest ink (`people-forest-ink`) at weight 600 with `aria-current="page"`.
+Navigation uses Lucide icons and familiar system sans. Hover applies canvas background; active/current route applies forest pastel background (`people-forest`) and forest ink (`people-forest-ink`) at weight 600 with `aria-current="page"`. Phone shell controls have at least 44px touch targets, bottom destinations have 52px minimum height with 22px icons and 11px labels, and drawer navigation rows have 48px minimum height. Desktop keeps its compact sidebar and header density.
 
 ### Search, Appearance and Profile
 
@@ -316,17 +355,20 @@ Inputs and primary submit buttons are at least 48px tall. Password fields provid
 
 ### Tables and Lists
 
-Data tables feature 52px desktop body rows (60px on mobile) with clear column headers. List controls include search input with a clear button, debounced remote selection, active filter count badges, and one-click filter reset. Numbered pagination displays at 640px and above, switching to compact Previous/Next on mobile.
+Desktop data tables retain their compact rows and clear column headers. Phone workforce records prioritize identity, status, essential facts, notes, and available actions in flat bordered cards. Shared `RecordCard` exposes identity, body, and actions slots; domain components retain their own props, events, validation, and permission decisions. Action groups wrap, with 44px minimum button height and flexible phone widths.
+
+List controls keep labelled search visible with a Filters trigger below 1024px. Advanced fields and sorting move into a Nuxt bottom drawer with a scrollable body, reset and close actions, and active filter count. Filters apply live; Close dismisses the drawer. Desktop keeps inline controls. Optional quick filters scroll horizontally; active state and reset remain visible. Numbered pagination displays at 640px and above, switching to compact Previous/Next on phones.
 
 ### Request Feedback and Dialogs
 
-Network and mutation states display through consistent feedback components: loading skeletons, updating indicators that preserve existing data during background fetch, and error banners with explicit Retry triggers. Dialogs use Nuxt UI modals with 90dvh maximum height and accessible close buttons.
+Network and mutation states display through consistent feedback components: loading skeletons, updating indicators that preserve existing data during background fetch, and error banners with explicit Retry triggers. Workforce forms retain validation and pending actions in Nuxt UI modals. Below 640px, full-height forms have square outer corners, safe-area padding, a scrolling body, and wrapping footer actions with 44px minimum height. Larger viewports keep the existing bounded modal presentation. Navigation drawers are capped at 80dvh and filter drawers at 85dvh.
 
 ## Do's and Don'ts
 
 ### Do:
 - Do use implemented CSS variables (`var(--people-*)`, `var(--ui-*)`) for colors and tokens.
 - Do keep 44px minimum clickable/tappable touch targets for all interactive controls.
+- Do use structural phone navigation, visible search, live filter drawers, and readable record facts for frequent workforce tasks.
 - Do maintain visible keyboard focus outlines (`outline: 2px solid var(--ui-primary)`, `outline-offset: 2px`).
 - Do distinguish between initial loading, background updating, empty states, and errors with actionable retry paths.
 - Do respect the ERP boundary: HRMS handles operational workflows, while ERP remains authoritative for employee master data.

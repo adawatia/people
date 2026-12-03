@@ -254,6 +254,7 @@ async function rejectRequest() {
         </p>
       </div>
       <UBadge
+        class="self-start sm:self-auto"
         color="warning"
         variant="soft"
         size="lg"
@@ -415,7 +416,7 @@ async function rejectRequest() {
 
     <div
       v-else-if="!activeError && (canLeave || canWork || canOvertime)"
-      class="people-card mt-6 flex flex-col items-center px-6 py-16 text-center"
+      class="people-card workforce-panel mt-6 flex flex-col items-center px-6 py-16 text-center"
     >
       <span class="grid size-14 place-items-center rounded-2xl bg-[var(--people-mint)]"><UIcon
         name="i-lucide-circle-check-big"

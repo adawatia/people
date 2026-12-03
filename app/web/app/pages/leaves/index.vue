@@ -219,7 +219,7 @@ async function confirmCancellation() {
             <div
               v-for="index in 4"
               :key="index"
-              class="people-card p-5"
+              class="people-card workforce-panel p-5"
             >
               <USkeleton class="h-4 w-28" /><USkeleton class="mt-5 h-10 w-20" /><USkeleton class="mt-5 h-2 w-full" />
             </div>
@@ -228,7 +228,7 @@ async function confirmCancellation() {
             v-for="balance in data?.balances"
             v-else
             :key="balance.leave_type_id"
-            class="people-card p-5"
+            class="people-card workforce-panel p-5 mobile-record"
           >
             <div class="flex items-start justify-between">
               <div>
@@ -261,7 +261,7 @@ async function confirmCancellation() {
         </div>
         <div
           v-if="!pending && data && !data.balances.length"
-          class="people-card mt-4 flex flex-col items-center p-8 text-center"
+          class="people-card workforce-panel mt-4 flex flex-col items-center p-8 text-center"
         >
           <span
             class="grid size-12 place-items-center rounded-2xl bg-[var(--people-forest)] text-primary"
@@ -280,7 +280,7 @@ async function confirmCancellation() {
         </div>
       </section>
 
-      <section class="people-card mt-7 overflow-hidden">
+      <section class="people-card workforce-panel mt-7 overflow-hidden">
         <div class="flex flex-col gap-4 border-b border-[var(--people-border)] p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h3 class="font-semibold">
@@ -396,9 +396,9 @@ async function confirmCancellation() {
           <article
             v-for="application in filteredApplications"
             :key="application.id"
-            class="p-5"
+            class="p-5 mobile-record"
           >
-            <div class="flex items-start justify-between gap-3">
+            <div class="mobile-record-heading flex items-start justify-between gap-3">
               <div>
                 <p class="font-semibold">
                   {{ application.leave_type_name || `Leave #${application.leave_type_id}` }}
@@ -465,7 +465,7 @@ async function confirmCancellation() {
 
     <section
       v-if="managementMode"
-      class="people-card mt-7 overflow-hidden"
+      class="people-card workforce-panel mt-7 overflow-hidden"
     >
       <div class="flex items-center justify-between border-b border-[var(--people-border)] p-5 sm:px-6">
         <div>
@@ -522,7 +522,7 @@ async function confirmCancellation() {
           <article
             v-for="application in filteredApplications"
             :key="application.id"
-            class="flex flex-wrap items-center gap-3 p-4"
+            class="flex flex-wrap items-center gap-3 p-4 mobile-record"
           >
             <div class="min-w-0 flex-1">
               <p class="font-semibold">

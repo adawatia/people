@@ -26,6 +26,7 @@ const emit = defineEmits<{
 <template>
   <UModal
     v-model:open="open"
+    class="people-form-modal"
     title="Request work from home"
     description="Provide the dates and context for your approver."
   >
@@ -87,7 +88,9 @@ const emit = defineEmits<{
         <span class="font-semibold">{{ props.requestDays }} day{{ props.requestDays === 1 ? '' : 's' }}</span>
         <span class="ml-2 text-muted">requested as {{ props.typeLabel.toLowerCase() }}</span>
       </div>
-      <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-3 border-t border-[var(--people-border)] bg-[var(--people-surface)] px-5 pt-4 sm:static sm:mx-0 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
+    </template>
+    <template #footer>
+      <div class="form-actions">
         <UButton
           color="neutral"
           variant="soft"

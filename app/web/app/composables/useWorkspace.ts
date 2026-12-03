@@ -73,11 +73,10 @@ export const MOBILE_TABS: Record<Workspace, string[]> = {
   TECHNICAL: ['/settings']
 }
 
-// Home, Workspace and More occupy three of the five bar slots, so a switcher
-// leaves room for two role destinations and a single-workspace account for
-// three. Keeping the cap here keeps the bar at five slots either way.
-export function mobileTabPaths(workspace: Workspace, withSwitcher: boolean): string[] {
-  return MOBILE_TABS[workspace].slice(0, withSwitcher ? 2 : 3)
+// Workspace switching lives in the mobile header. Home and More reserve two
+// slots, leaving up to three permission-filtered task destinations.
+export function mobileTabPaths(workspace: Workspace): string[] {
+  return MOBILE_TABS[workspace].slice(0, 3)
 }
 
 export function workspacesForUser(user: CurrentUser | null): Workspace[] {

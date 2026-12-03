@@ -117,7 +117,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       <article
         v-for="item in data?.shifts"
         :key="item.id"
-        class="people-card p-5"
+        class="people-card workforce-panel p-5 mobile-record"
       >
         <div class="flex items-start justify-between">
           <span class="grid size-11 place-items-center rounded-xl bg-(--people-blue)"><UIcon name="i-lucide-clock-3" /></span><UBadge
@@ -155,7 +155,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       </article>
     </section><section
       v-else
-      class="people-card mt-5 overflow-hidden"
+      class="people-card workforce-panel mt-5 overflow-hidden"
     >
       <ListEmptyState
         v-if="!pending && !error && !data?.assignments.length"
@@ -171,7 +171,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
           <article
             v-for="item in data.assignments"
             :key="item.id"
-            class="grid gap-3 p-4"
+            class="grid gap-3 p-4 mobile-record"
           >
             <div>
               <p class="font-semibold">

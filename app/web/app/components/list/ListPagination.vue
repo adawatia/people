@@ -20,7 +20,7 @@ watch([() => props.total, () => props.loading], () => {
     :aria-label="t('common.resultsPagination')"
     class="my-4 flex flex-col gap-3 border-t border-[var(--people-border)] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
   >
-    <div class="flex items-center justify-between gap-3 sm:contents">
+    <div class="list-pagination-summary flex items-center justify-between gap-3 sm:contents">
       <p
         class="text-sm text-muted tabular-nums"
         aria-live="polite"

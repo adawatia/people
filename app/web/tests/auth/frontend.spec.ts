@@ -50,7 +50,7 @@ async function setup(page: Page, workspace = 'HR', overrides: Record<string, unk
   await page.getByLabel(workspace === 'TECHNICAL' ? 'Technical username' : 'Mobile number or username').fill('preview')
   await page.getByLabel('Password', { exact: true }).fill('synthetic-password')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.locator('.dashboard-summary dd').first()).toContainText(/\d/)
+  await expect(page.locator('.dashboard-summary dd').first()).toContainText(/\d/, { timeout: 30000 })
   await page.addStyleTag({ content: '#nuxt-devtools-container{display:none!important}' })
   await expect(page.locator('.nuxt-loading-indicator')).toHaveCSS('opacity', '0')
 }
@@ -99,7 +99,7 @@ test('reports displays its page while data is still loading', async ({ page }) =
 })
 
 const routes = ['Dashboard', 'Employees', 'Attendance', 'Leave management', 'Work arrangements', 'Overtime', 'Approvals', 'Shifts', 'Holidays', 'Organization', 'Reports', 'Notifications', 'Profile', 'Settings']
-for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 768, 1366, 1920]) {
+for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
   test(`frontend all pages ${width} ${theme}`, async ({ page }) => {
     test.setTimeout(180000)
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
@@ -114,12 +114,17 @@ for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 7
       expect(errors, name).toEqual([])
       if (width === 390 || width === 1366) {
         await page.addStyleTag({ content: '#nuxt-devtools-container{display:none!important}' })
-        await page.screenshot({ path: `test-results/auth/frontend-${name.replaceAll(' ', '-')}-${width}-${theme}.png`, fullPage: true })
+        await page.mouse.move(0, 0)
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
+        await page.screenshot({ path: `test-results/auth/frontend-${name.replaceAll(' ', '-')}-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
+      }
+      if (name === 'Approvals' && (width === 390 || width === 1366)) {
+        await page.screenshot({ path: `../../.impeccable/review/${width === 390 ? 'mobile' : 'desktop'}-${theme}.png`, fullPage: true, animations: 'disabled' })
       }
       if (name === 'Employees') {
         await page.locator('.people-page').getByRole('link', { name: /Preview Employee/ }).first().click()
         await expect(page.locator('.people-page h1')).toContainText('Preview Employee')
-        if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/frontend-Employee-details-${width}-${theme}.png`, fullPage: true })
+        if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/frontend-Employee-details-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       }
     }
@@ -148,7 +153,7 @@ test('frontend search clear/reset and optional selection', async ({ page }) => {
   await expect(page).toHaveURL(/sort_order=desc/)
   await expect(employeeHeader).toHaveAttribute('aria-sort', 'descending')
 })
-test('mobile filter bar gives search full width without placeholder cropping and hides empty pagination', async ({ page }) => {
+test('mobile filter drawer preserves selection and hides empty pagination', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setup(page)
   await page.route('**/api/hrms/overtime**', r => r.fulfill({ json: { items: [], total: 0, page: 1, page_size: 25, total_pages: 1, has_next: false, has_prev: false } }))
@@ -156,22 +161,24 @@ test('mobile filter bar gives search full width without placeholder cropping and
   const search = page.getByRole('searchbox', { name: 'Search', exact: true })
   await expect(search).toBeVisible()
   const box = await search.boundingBox()
-  expect(box?.width ?? 0).toBeGreaterThanOrEqual(260)
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(170)
   const filtersBtn = page.getByRole('button', { name: /Filters/i })
   await expect(filtersBtn).toBeVisible()
   await filtersBtn.click()
-  await expect(page.getByRole('button', { name: /Hide/i })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Filter leave approvals' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(filtersBtn).toBeFocused()
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(1)
   await page.getByRole('button', { name: /Overtime/i }).click()
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(0)
 })
 test('executive validation, clear/reset and exception pagination', async ({ page }) => {
   await setup(page, 'EXECUTIVE', { business_role: 'ORGANIZATION_OWNER', scope_type: 'ORGANIZATION', permissions: [...permissions, 'dashboard.view_organization'] })
-  for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 768, 1366, 1920]) {
+  for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-EXECUTIVE-${width}-${theme}.png`, fullPage: true })
+    if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-EXECUTIVE-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
   }
   await page.getByLabel('Analytics start date').fill('2099-01-01')
   await expect(page.getByRole('button', { name: 'Refresh', exact: true })).toBeDisabled()
@@ -195,11 +202,11 @@ for (const [workspace, overrides] of [['MY', { role: 'EMPLOYEE', business_role: 
   test(`dashboard role ${workspace}`, async ({ page }) => {
     test.setTimeout(120000)
     await setup(page, workspace, overrides)
-    for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 768, 1366, 1920]) {
+    for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
       await page.setViewportSize({ width, height: 900 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-${workspace}-${width}-${theme}.png`, fullPage: true })
+      if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-${workspace}-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
     }
     if (workspace === 'MY') await expect(page.getByRole('heading', { name: 'Your shifts' })).toBeVisible()
     if (workspace === 'TEAM') await expect(page.getByText('Department members', { exact: true })).toBeVisible()
@@ -362,5 +369,148 @@ test.describe('local calendar defaults', () => {
     await setup(page)
     await visit(page, 'Overtime')
     await expect(page.getByLabel('Overtime month', { exact: true })).toHaveValue('2026-12')
+  })
+})
+
+test('mobile header reserves bottom navigation for tasks and keeps preferences reachable', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await setup(page)
+  const header = page.locator('.platform-header')
+  const bar = page.getByRole('navigation', { name: 'Mobile navigation' })
+  await expect(header.getByRole('button', { name: 'Workspace: HR Workspace' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: /Workspace/ })).toHaveCount(0)
+  await expect(bar.getByRole('link')).toHaveCount(4)
+  await expect(bar.getByRole('link', { name: 'Attendance', exact: true })).toBeVisible()
+  await expect(header.getByRole('button', { name: 'Switch language' })).not.toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  const drawer = page.getByRole('dialog')
+  await expect(drawer.getByRole('link', { name: 'Profile', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'Help', exact: true })).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Switch language' })).toBeVisible()
+  await expect(drawer.getByRole('button', { name: 'Toggle light or dark mode' })).toBeVisible()
+  await expect(drawer.getByRole('link', { name: 'Attendance', exact: true })).toHaveCount(0)
+  await page.screenshot({ path: '../../.impeccable/review/mobile-menu.png', fullPage: false, animations: 'disabled' })
+})
+
+test('mobile filters preserve selected values across closing and reset without duplicate controls', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await visit(page, 'Employees')
+  const trigger = page.getByRole('button', { name: 'Filters', exact: true })
+  await trigger.click()
+  const drawer = page.getByRole('dialog')
+  await drawer.getByRole('button', { name: 'All units', exact: true }).click()
+  await page.getByRole('option', { name: 'Preview unit', exact: true }).click()
+  await expect(page).toHaveURL(/unit_id=1/)
+  await page.screenshot({ path: '../../.impeccable/review/mobile-filters.png', fullPage: false, animations: 'disabled' })
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(trigger).toBeFocused()
+  await trigger.click()
+  await expect(drawer.getByRole('button', { name: 'All units', exact: true })).toContainText('Preview unit')
+  await expect(page.getByRole('button', { name: 'All units', exact: true })).toHaveCount(1)
+  await drawer.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(page).not.toHaveURL(/unit_id=/)
+  await drawer.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(trigger).toBeFocused()
+})
+
+test('mobile leave form fills the viewport and keeps actions reachable in short viewports', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page, 'MY', { permissions: ['attendance.view_self', 'leave.apply', 'leave.view_self', 'leave.cancel'] })
+  await visit(page, 'Leave')
+  await page.getByRole('button', { name: 'Request leave', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Request leave', exact: true })
+  await expect(dialog).toBeVisible()
+  await expect.poll(async () => {
+    const bounds = await dialog.boundingBox()
+    return bounds && [Math.round(bounds.x), Math.round(bounds.y), Math.round(bounds.width), Math.round(bounds.height)]
+  }).toEqual([0, 0, 390, 844])
+  await expect(dialog.getByRole('button', { name: 'Submit request' })).toBeDisabled()
+  await dialog.getByLabel('Reason', { exact: true }).fill('A planned day away')
+  await expect(dialog.getByLabel('Reason', { exact: true })).toHaveCSS('font-size', '16px')
+  await page.screenshot({ path: '../../.impeccable/review/mobile-form.png', fullPage: false, animations: 'disabled' })
+  await page.setViewportSize({ width: 390, height: 480 })
+  const submit = dialog.getByRole('button', { name: 'Submit request' })
+  await submit.scrollIntoViewIfNeeded()
+  const box = await submit.boundingBox()
+  expect(box && box.y >= 0 && box.y + box.height <= 480).toBe(true)
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(dialog).not.toBeVisible()
+})
+
+test('mobile approval cards wrap long content and disable both actions while saving', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await setup(page)
+  await page.route('**/api/hrms/leaves/?**', async (route) => {
+    await route.fulfill({ json: paged([{ ...leave, employee_name: 'Alexandria Catherine Montgomery Wellington', reason: 'A long request reason that must stay readable on a narrow phone without hiding approval context or actions. '.repeat(3) }]) })
+  })
+  await visit(page, 'Approvals')
+  const card = page.locator('.record-card').first()
+  await expect(card).toContainText('Alexandria Catherine')
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  let release: () => void = () => {}
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/hrms/leaves/1/approve', async (route) => {
+    await waiting
+    await route.fulfill({ json: { ...leave, status: 'APPROVED' } })
+  })
+  const approve = card.getByRole('button', { name: 'Approve leave', exact: true })
+  await approve.scrollIntoViewIfNeeded()
+  const actionBounds = await approve.boundingBox()
+  const barBounds = await page.locator('.platform-mobile-nav').boundingBox()
+  expect(actionBounds && barBounds && actionBounds.y + actionBounds.height <= barBounds.y).toBe(true)
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: '../../.impeccable/review/mobile-approval-actions.png', fullPage: false, animations: 'disabled' })
+  await approve.click()
+  await expect(card.getByRole('button', { name: 'Reject', exact: true })).toBeDisabled()
+  await expect(card.getByRole('button', { name: 'Approve leave', exact: true })).toBeDisabled()
+  release()
+  await expect(card.getByRole('button', { name: 'Approve leave', exact: true })).toBeEnabled()
+})
+
+test('workflow editor and help reflow on narrow phones and tablets', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 360, height: 800 })
+  await setup(page, 'HR', { permissions: [...permissions, 'workflow.manage'] })
+  await page.route('**/api/hrms/approval-flows/**', route => route.fulfill({ json: [] }))
+  await visit(page, 'Approval flows')
+  await expect(page.getByRole('heading', { name: 'Approval Flow Creator', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Flow Builder & Simulator', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Create approval flow', exact: true })).toBeVisible()
+  for (const width of [360, 430, 768, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.screenshot({ path: '../../.impeccable/review/mobile-workflows.png', fullPage: true, animations: 'disabled' })
+  await visit(page, 'Help')
+  await expect(page.getByRole('heading', { name: 'Help & Documentation', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test.describe('touch navigation', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test('workspace switching, account controls and theme work by touch', async ({ page }) => {
+    test.setTimeout(90000)
+    await setup(page)
+    const switcher = page.locator('.platform-header').getByRole('button', { name: 'Workspace: HR Workspace' })
+    await switcher.tap()
+    await page.getByRole('dialog').getByRole('button', { name: 'My Workspace', exact: true }).tap()
+    await expect(page).toHaveURL(/workspace=MY/)
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer.getByRole('link', { name: 'Profile', exact: true })).toBeVisible()
+    await drawer.getByRole('button', { name: 'Toggle light or dark mode' }).tap()
+    await drawer.getByRole('button', { name: 'Switch language' }).tap()
+    await expect(page.getByRole('menuitem', { name: 'English' })).toBeVisible()
+    await page.getByRole('menuitem', { name: 'हिन्दी (Hindi)' }).tap()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
 })

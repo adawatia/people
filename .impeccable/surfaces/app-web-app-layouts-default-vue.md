@@ -2,16 +2,19 @@
 version: 1
 slug: "app-web-app-layouts-default-vue"
 primary_target: "app/web/app/layouts/default.vue"
-related_targets: ["app/web/app/assets/css/platform.css","app/web/app/components/BrandMark.vue"]
+related_targets: ["app/web/app/assets/css/platform.css", "app/web/app/assets/css/mobile-workspace.css", "app/web/app/components/shell/MobileNav.vue", "app/web/app/components/BrandMark.vue"]
 ---
 
 ## Scope and mode
-Refine the existing shared platform shell in Operate mode. Preserve routes, authorization, workspace switching, page content, and backend contracts. The user approved carrying People™ violet branding into a clean, compact platform UI.
+Operate. Adapt the existing Emploi workforce shell for phones and tablets, retaining the forest green brand and compact desktop frame. Preserve routes, authorization, workspace switching, and backend contracts.
 
 ## Direction contract
-THESIS: A legible HRMS navigation frame that supports frequent operational work without decorative motion or nested navigation cards.
-OWN-WORLD: Warm off-white and ink surfaces, violet current selection, existing People and Datlabs marks, familiar system sans and Lucide icons.
-STORY: Identify the active workspace, find a permitted task, navigate quickly, and reach account controls without losing context.
-FIRST VIEWPORT: A 256px desktop sidepanel, quiet 72px header, independently scrolling grouped navigation, fixed account area with dedicated sign-out, and readable content. A labelled collapse/expand button in the desktop top bar persists the optional 76px icon rail; its workspace dropdown and navigation keep accessible names. The sidebar retains only the People symbol and conditional multi-workspace controls, with static workspace copy omitted. The controls-only top bar removes breadcrumbs/titles and places profile at the right end. Violet-bordered sign-out remains dedicated. Mobile retains the brand symbol and four existing destinations with compact drawer rows and a fixed sign-out footer.
-FORM: Refine the incumbent shared sidepanel/topbar composition; a local extension of established structure, so no concept seed is required. Search remains keyboard accessible and color mode resolves before its control mounts.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+THESIS: Make frequent workforce tasks comfortable on phones through structural navigation and clear access to permitted tasks.
+OWN-WORLD: Existing forest green and semantic light/dark tokens, system sans, Lucide icons, flat bordered surfaces, and 16px phone gutters.
+STORY: Identify the company and active workspace, reach a permitted task, scan essential facts and status, filter, act, and recover without changing permission or ERP boundaries.
+FIRST VIEWPORT: Below 1024px, a compact company mark and labelled workspace control sit beside search and notifications. The header has a 64px minimum height plus top safe-area padding. Home, up to three permitted tasks, and More form the fixed bottom bar. Page content has 16px side gutters and 96px plus safe-area bottom clearance. Workspace selection and More use accessible Nuxt bottom drawers; More retains preferences and sign-out. Desktop keeps the 248px sidebar, optional 72px collapsed rail, and 56px header.
+FORM: Code-led adaptation of the established world. Tablet follows the mobile shell below 1024px. Navigation remains permission-driven; current-route styling uses forest fill and ink, and controls preserve accessible names. No replacement identity, new-world seed, concept comp, or raster asset is required.
+FINISH: Independent reviewer disposition ship; detector findings []. Token-bearing DESIGN.md and its extension sidecar record the approved structural system.
+
+## Verification handoff
+Independent finish review returned ship with no material fixes; detector findings were empty. The all-page viewport matrix passed at 360, 390, 430, 768, 1024, 1366, and 1920px in light and dark themes, and focused filter, navigation drawer, form, touch-target, and approval-action checks passed. The 54 current frontend/platform scenarios were verified across the full regression run and focused reruns; six navigation/filter unit tests also passed. Lint and Nuxt type checking passed. The production build passed outside the Windows sandbox; generated-server smoke checks returned HTTP 200 for both sign-in entrances and the emitted stylesheet, including the mobile card styles. Evidence is in `.impeccable/review/`: `mobile.png`, `desktop.png`, `mobile-dark.png`, `desktop-dark.png`, `mobile-form.png`, `mobile-filters.png`, `mobile-menu.png`, `mobile-approval-actions.png`, and `mobile-workflows.png`.

@@ -426,7 +426,7 @@ function hasPendingCorrection(recordId: number) {
         />
       </div>
 
-      <section class="people-card mt-5 overflow-hidden">
+      <section class="people-card workforce-panel mt-5 overflow-hidden">
         <div class="flex flex-col gap-2 border-b border-[var(--people-border)] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h3 class="font-semibold">
@@ -536,7 +536,7 @@ function hasPendingCorrection(recordId: number) {
             v-if="selectedMobileDay"
             class="border-b border-[var(--people-border)] bg-muted/5 p-4"
           >
-            <div class="flex items-start justify-between gap-3">
+            <div class="mobile-record-heading flex items-start justify-between gap-3">
               <div>
                 <p class="text-sm font-semibold">
                   {{ new Intl.DateTimeFormat(intlLocale, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(selectedMobileDay.date) }}

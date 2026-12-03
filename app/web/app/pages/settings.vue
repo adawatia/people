@@ -300,7 +300,7 @@ onMounted(async () => {
 
     <section
       v-if="isTechnicalAdmin"
-      class="people-card space-y-5 p-5 sm:p-6"
+      class="people-card workforce-panel space-y-5 p-5 sm:p-6"
     >
       <div>
         <h3 class="font-semibold">
@@ -357,7 +357,7 @@ onMounted(async () => {
       </UButton>
     </section>
 
-    <section class="people-card space-y-5 p-5 sm:p-6">
+    <section class="people-card workforce-panel space-y-5 p-5 sm:p-6">
       <div>
         <h3 class="font-semibold">
           Password and sign-in
@@ -427,7 +427,7 @@ onMounted(async () => {
       </UButton>
     </section>
 
-    <section class="people-card space-y-5 p-5 sm:p-6">
+    <section class="people-card workforce-panel space-y-5 p-5 sm:p-6">
       <div>
         <h3 class="font-semibold">
           Require MFA on every login

@@ -103,7 +103,7 @@ const data = useRetainedData(rawData)
       description="We couldn’t refresh employee details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh people', onClick: () => refresh() }]"
     />
-    <section class="people-card mt-5 overflow-hidden">
+    <section class="people-card workforce-panel mt-5 overflow-hidden">
       <div class="flex items-center justify-between border-b border-[var(--people-border)] px-5 py-4">
         <p class="text-sm text-muted">
           <span class="font-semibold text-highlighted">{{ data?.total || 0 }}</span> employees
@@ -133,11 +133,11 @@ const data = useRetainedData(rawData)
             v-for="item in data.items"
             :key="item.id"
             :to="`/employees/${item.id}`"
-            class="flex gap-3 p-4"
+            class="mobile-employee-link"
           ><EmployeeAvatar
             :src="item.photo_url"
             :name="item.full_name || `${item.first_name} ${item.last_name || ''}`"
-          /><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
+          /><div class="min-w-0 flex-1"><div class="mobile-record-heading flex items-start justify-between gap-3"><p class="break-words font-semibold">{{ item.full_name || `${item.first_name} ${item.last_name || ''}` }}</p><UBadge
             :color="item.status === 'ACTIVE' ? 'success' : 'neutral'"
             variant="soft"
             size="sm"

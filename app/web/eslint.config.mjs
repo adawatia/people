@@ -3,9 +3,58 @@ import withNuxt from './.nuxt/eslint.config.mjs'
 import betterTailwindcss from 'eslint-plugin-better-tailwindcss'
 import { getDefaultAttributes } from 'eslint-plugin-better-tailwindcss/api/defaults'
 
+// Explicit classes from mobile-workspace.css stay outside Tailwind layers so
+// responsive structural rules can override existing page utility classes.
+const workspaceClasses = [
+  '^profile-identity$',
+  '^profile-avatar$',
+  '^profile-summary$',
+  '^form-actions$',
+  '^list-controls$',
+  '^list-controls-active$',
+  '^list-controls-desktop$',
+  '^list-controls-fields$',
+  '^list-controls-footer$',
+  '^list-controls-quick$',
+  '^list-controls-search$',
+  '^list-controls-toolbar$',
+  '^list-pagination-summary$',
+  '^mobile-employee-link$',
+  '^mobile-record$',
+  '^mobile-record-facts$',
+  '^mobile-record-heading$',
+  '^notification-heading$',
+  '^people-form-modal$',
+  '^platform-desktop-control$',
+  '^platform-mobile-brand$',
+  '^platform-mobile-links$',
+  '^platform-mobile-nav$',
+  '^platform-mobile-preferences$',
+  '^platform-mobile-tab-list$',
+  '^platform-mobile-workspace$',
+  '^platform-mobile-workspace--label$',
+  '^record-card$',
+  '^record-card-action-group$',
+  '^record-card-actions$',
+  '^record-card-body$',
+  '^record-card-facts$',
+  '^record-card-identity$',
+  '^record-card-label$',
+  '^record-card-note$',
+  '^record-card-person$',
+  '^record-card-status$',
+  '^record-card-value$',
+  '^workforce-banner$',
+  '^workforce-details$',
+  '^workforce-panel$'
+]
+
 export default withNuxt(
   betterTailwindcss.configs['correctness-error'],
   {
+    rules: {
+      'better-tailwindcss/no-unknown-classes': ['error', { ignore: workspaceClasses }]
+    },
     settings: {
       'better-tailwindcss': {
         entryPoint: 'app/assets/css/main.css',
@@ -23,7 +72,7 @@ export default withNuxt(
       // Defined in pages.css outside Tailwind layers so pinned table styles
       // retain precedence over the shared page table defaults.
       'better-tailwindcss/no-unknown-classes': ['error', {
-        ignore: ['^people-(matrix-(scroll|table|day)|sticky-(left|right|left-inner)|day-pill|mobile-pill|leave-(emp|type))$']
+        ignore: [...workspaceClasses, '^people-(matrix-(scroll|table|day)|sticky-(left|right|left-inner)|day-pill|mobile-pill|leave-(emp|type))$']
       }]
     }
   }

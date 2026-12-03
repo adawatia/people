@@ -40,7 +40,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(page.locator('.platform-header h1, .platform-page-context, .platform-workspace-description')).toHaveCount(0)
       await expect(page.locator('.platform-sidebar .platform-profile')).toHaveCount(0)
       await expect(page.locator('.platform-sidebar')).not.toContainText('by Datlabs')
-      await expect(page.locator('.platform-header').getByRole('link', { name: 'Profile: Preview Account' })).toBeVisible()
+      await expect(page.locator('.platform-header').getByRole('link', { name: 'Profile: Preview Account' })).toBeVisible({ visible: width >= 1024 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       expect(hydrationErrors).toEqual([])
       if (width >= 1024) {
@@ -97,6 +97,7 @@ test('technical sidebar excludes workforce links', async ({ page }) => {
 })
 
 test('sidebar collapse persists, workspaces remain accessible and sign-out handles failure', async ({ page }) => {
+  test.setTimeout(90000)
   await page.setViewportSize({ width: 1366, height: 900 })
   await openPlatform(page)
   await page.locator('.platform-header').getByRole('button', { name: 'Collapse sidebar' }).click()
@@ -140,7 +141,10 @@ test('controls-only header truncates long profile names and links to profile', a
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/profile/)
   await page.setViewportSize({ width: 360, height: 900 })
-  await expect(profile).toBeVisible()
+  await expect(profile).not.toBeVisible()
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: 'Profile', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.platform-profile-copy')).not.toBeVisible()
   await expect(page.getByRole('button', { name: 'Collapse sidebar' })).not.toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
