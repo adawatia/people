@@ -13,10 +13,6 @@ const unitSelection = computed({
   get: () => Number(unit.value) || 0,
   set: (value: number) => { unit.value = value > 0 ? String(value) : '' }
 })
-const sortOptions = [
-  { label: 'Name', value: 'name' },
-  { label: 'Newest', value: 'id' }
-]
 // Holiday calendars are ERP-owned; the UI is display-only.
 const { data: rawData, pending, error, refresh } = await useAsyncData('holiday-workspace', async () => {
   const lists = await api.request<PaginatedResponse<HolidayList>>('holidays/lists', {
@@ -102,10 +98,8 @@ const summaryItems = computed(() => [
 
     <ListControls
       v-model:search="list.search.value"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
-      :sorts="sortOptions"
       :active="list.active.value"
+      :active-count="list.activeCount.value"
       search-placeholder="Search calendars"
       @clear="list.clear"
     >

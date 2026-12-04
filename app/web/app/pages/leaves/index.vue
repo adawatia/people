@@ -19,8 +19,9 @@ const managementMode = computed(() => workspace.current.value === 'TEAM' || work
 const applyOpen = ref(false)
 const submitting = ref(false)
 const cancellingId = ref<number | null>(null)
-const list = useListState({ status: 'ALL', sort_order: 'desc' })
+const list = useListState({ status: 'ALL', sort_order: 'desc' }, '', { sortable: ['applied_at', 'status'] })
 const filter = list.field('status')
+const dates = useListDateRange(list)
 const today = localDateKey()
 const form = reactive({ leave_type_id: 0, from_date: today, to_date: today, half_day: false, reason: '' })
 
@@ -30,12 +31,12 @@ const { data: rawData, pending, error, refresh } = await useAsyncData('my-leave'
     ? api.request<LeaveBalance[]>(`leaves/balance/employee/${employeeId.value}`)
     : Promise.resolve([])
   const applicationsRequest = api.request<PaginatedResponse<LeaveApplication>>('leaves/', {
-    signal, query: { ...list.query.value, status: filter.value === 'ALL' ? undefined : filter.value, employee_id: managementMode.value ? undefined : employeeId.value }
+    signal, query: { ...list.query.value, ...dates.query.value, status: filter.value === 'ALL' ? undefined : filter.value, employee_id: managementMode.value ? undefined : employeeId.value }
   })
   const typesRequest = api.request<PaginatedResponse<LeaveType>>('leaves/types', { query: { is_active: true } })
   const [balances, applications, types] = await Promise.all([balanceRequest, applicationsRequest, typesRequest])
   return { balances, applications, types: types.items }
-}, { watch: [employeeId, managementMode, list.query, filter] })
+}, { watch: [employeeId, managementMode, list.query, dates.query, filter] })
 const data = useRetainedData(rawData)
 
 const filteredApplications = computed(() => data.value?.applications.items || [])
@@ -293,14 +294,17 @@ async function confirmCancellation() {
 
         <ListControls
           v-model:search="list.search.value"
-          v-model:sort-by="list.sortBy.value"
-          v-model:sort-order="list.sortOrder.value"
           inset
           :active="list.active.value"
-          :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+          :active-count="list.activeCount.value"
           search-placeholder="Search leave requests"
           @clear="list.clear"
         >
+          <ListDateRange
+            :from="dates.from.value"
+            :to="dates.to.value"
+            @apply="dates.apply"
+          />
           <template #quick>
             <UButton
               v-for="option in ['ALL', 'PENDING', 'APPROVED', 'REJECTED']"
@@ -488,15 +492,17 @@ async function confirmCancellation() {
       </div>
       <ListControls
         v-model:search="list.search.value"
-        v-model:sort-by="list.sortBy.value"
-        v-model:sort-order="list.sortOrder.value"
         inset
         :active="list.active.value"
-        :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+        :active-count="list.activeCount.value"
         search-placeholder="Search name or code"
-        table-sorted
         @clear="list.clear"
       >
+        <ListDateRange
+          :from="dates.from.value"
+          :to="dates.to.value"
+          @apply="dates.apply"
+        />
         <template #quick>
           <UButton
             v-for="option in ['ALL', 'PENDING', 'APPROVED', 'REJECTED']"
@@ -558,19 +564,19 @@ async function confirmCancellation() {
                 <th>Employee</th>
                 <th>Leave type</th>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Dates"
                   column="applied_at"
+                  @sort="list.setSort"
                 />
                 <th class="text-right">
                   Days
                 </th>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Status"
                   column="status"
+                  @sort="list.setSort"
                 />
                 <th class="text-right">
                   Action

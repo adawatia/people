@@ -111,6 +111,11 @@
     "WORK_FROM_HOME": "Remote"
   },
   "common": {
+    "invalidDateRange": "Enter valid dates. To date must be on or after From date.",
+    "applyDates": "Apply dates",
+    "toDate": "To date",
+    "fromDate": "From date",
+    "dateRange": "Date range",
     "close": "Close",
     "activeFilters": "{count} active",
     "resetFilters": "Reset filters",
@@ -119,12 +124,6 @@
     "hide": "Hide",
     "filters": "Filters",
     "quickFilters": "Quick filters",
-    "sortBy": "Sort by",
-    "defaultOrder": "Default order",
-    "order": "Order",
-    "sortOrder": "Sort order",
-    "descending": "Descending",
-    "ascending": "Ascending",
     "showingRange": "Showing {start}–{end} of {total} {label}",
     "results": "results",
     "pageOf": "Page {page} of {pages}",
@@ -355,6 +354,7 @@
     }
   },
   "reports": {
+    "noResults": "No report records found",
     "title": "Reports",
     "subtitle": "Inspect monthly attendance matrices and annual leave balances.",
     "fields": {

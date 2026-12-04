@@ -15,7 +15,7 @@ async function copyOvertimeId(id: number) {
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
-const list = useListState({ month: localDateKey().slice(0, 7), status: 'ALL', sort_order: 'desc' })
+const list = useListState({ month: localDateKey().slice(0, 7), status: 'ALL', sort_order: 'desc' }, '', { sortable: ['attendance_date', 'status'] })
 const selectedMonth = list.field('month')
 const statusFilter = list.field('status')
 const search = list.search
@@ -166,12 +166,9 @@ const overtimeChartOption = computed<ECOption>(() => ({
         </div>
         <ListControls
           v-model:search="search"
-          v-model:sort-by="list.sortBy.value"
-          v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
-          :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
+          :active-count="list.activeCount.value"
           :search-placeholder="selfService ? 'Search overtime' : 'Search name or code'"
-          table-sorted
           @clear="list.clear"
         >
           <template #quick>
@@ -266,10 +263,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
                 <tr>
                   <th>{{ selfService ? 'Reference' : 'Employee' }}</th>
                   <ListSortableTh
-                    v-model:sort-by="list.sortBy.value"
-                    v-model:sort-order="list.sortOrder.value"
+                    :sort="list.sort.value"
                     label="Date"
                     column="attendance_date"
+                    @sort="list.setSort"
                   />
                   <th class="text-right">
                     Calculated
@@ -278,10 +275,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
                     Approved
                   </th>
                   <ListSortableTh
-                    v-model:sort-by="list.sortBy.value"
-                    v-model:sort-order="list.sortOrder.value"
+                    :sort="list.sort.value"
                     label="Status"
                     column="status"
+                    @sort="list.setSort"
                   />
                   <th class="text-right">
                     Actions

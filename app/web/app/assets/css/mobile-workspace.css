@@ -249,3 +249,7 @@
 @media (min-width: 640px) {
   .organization-form-overlay { --organization-dialog-gutter: 24px; }
 }
+
+
+.list-controls-desktop > [data-list-date-range] { flex: 1 1 350px; max-width: none; }
+.list-controls-fields > [data-list-date-range] { grid-column: 1 / -1; }

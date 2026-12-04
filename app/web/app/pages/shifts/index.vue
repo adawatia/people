@@ -8,19 +8,25 @@ const api = useHrmsApi()
 const auth = useAuth()
 const workspace = useWorkspace()
 const definitionList = useListState({ sort_order: 'asc' }, 'shift_')
-const assignmentList = useListState({ sort_order: 'desc' }, 'assignment_')
-const tab = ref<'definitions' | 'assignments'>('definitions')
+const assignmentList = useListState({ status: 'ALL', sort_order: 'desc' }, 'assignment_', { sortable: ['effective_from', 'status'], preserve: ['tab'] })
+const tabField = assignmentList.field('tab', 'definitions')
+const tab = computed(() => tabField.value === 'assignments' ? 'assignments' : 'definitions')
+const assignmentStatus = assignmentList.field('status')
+const assignmentQuery = computed(() => ({
+  ...assignmentList.query.value,
+  employee_id: workspace.current.value === 'MY' ? auth.user.value?.employee_id : undefined,
+  status: assignmentStatus.value === 'ALL' ? undefined : assignmentStatus.value
+}))
 // Shift definitions and employee assignments are authored in ERP and mirrored here.
 const activeQuery = computed(() => JSON.stringify({
   tab: tab.value,
   query: tab.value === 'definitions'
     ? definitionList.query.value
-    : { ...assignmentList.query.value, employee_id: workspace.current.value === 'MY' ? auth.user.value?.employee_id : undefined }
+    : assignmentQuery.value
 }))
 const dataKey = computed(() => `shift-workspace:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}`)
 const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, async (_app, { signal }) => {
   const selectedTab = tab.value
-  const employee_id = workspace.current.value === 'MY' ? auth.user.value?.employee_id : undefined
   if (selectedTab === 'definitions') {
     const shifts = await api.request<PaginatedResponse<Shift>>('shifts/', {
       signal, query: { ...definitionList.query.value, is_active: true }
@@ -28,7 +34,7 @@ const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, a
     return { tab: selectedTab, shifts: shifts.items, shiftPage: shifts, assignments: [] as ShiftAssignment[], assignmentPage: null as PaginatedResponse<ShiftAssignment> | null }
   }
   const assignments = await api.request<PaginatedResponse<ShiftAssignment>>('shifts/assignments', {
-    signal, query: { ...assignmentList.query.value, employee_id }
+    signal, query: assignmentQuery.value
   })
   return { tab: selectedTab, shifts: [] as Shift[], shiftPage: null as PaginatedResponse<Shift> | null, assignments: assignments.items, assignmentPage: assignments }
 }, { watch: [activeQuery, workspace.current] })
@@ -70,7 +76,7 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
         :class="tab === item.key ? 'border-primary text-primary' : 'border-transparent text-muted'"
         role="tab"
         :aria-selected="tab === item.key"
-        @click="tab = item.key as typeof tab"
+        @click="tabField = item.key"
       >
         <UIcon :name="item.icon" />{{ item.label }}
       </button>
@@ -78,24 +84,27 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
     <ListControls
       v-if="tab === 'definitions'"
       v-model:search="definitionList.search.value"
-      v-model:sort-by="definitionList.sortBy.value"
-      v-model:sort-order="definitionList.sortOrder.value"
       :active="definitionList.active.value"
-      :sorts="[{ label: 'Name', value: 'name' }, { label: 'Code', value: 'code' }, { label: 'Start time', value: 'start_time' }]"
+      :active-count="definitionList.activeCount.value"
       search-placeholder="Search shifts"
       @clear="definitionList.clear"
     />
     <ListControls
       v-else
       v-model:search="assignmentList.search.value"
-      v-model:sort-by="assignmentList.sortBy.value"
-      v-model:sort-order="assignmentList.sortOrder.value"
       :active="assignmentList.active.value"
-      :sorts="[{ label: 'Effective date', value: 'effective_from' }, { label: 'Status', value: 'status' }]"
+      :active-count="assignmentList.activeCount.value"
       search-placeholder="Search name or code"
-      table-sorted
       @clear="assignmentList.clear"
-    />
+    >
+      <UFormField label="Assignment status">
+        <USelect
+          v-model="assignmentStatus"
+          :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }, { label: 'Cancelled', value: 'CANCELLED' }]"
+          class="w-full"
+        />
+      </UFormField>
+    </ListControls>
     <UAlert
       v-if="error"
       class="mt-5"
@@ -203,17 +212,17 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
                 <th>Code</th>
                 <th>Shift</th>
                 <ListSortableTh
-                  v-model:sort-by="assignmentList.sortBy.value"
-                  v-model:sort-order="assignmentList.sortOrder.value"
+                  :sort="assignmentList.sort.value"
                   label="Effective"
                   column="effective_from"
+                  @sort="assignmentList.setSort"
                 />
                 <ListSortableTh
-                  v-model:sort-by="assignmentList.sortBy.value"
-                  v-model:sort-order="assignmentList.sortOrder.value"
+                  :sort="assignmentList.sort.value"
                   label="Status"
                   column="status"
                   align="right"
+                  @sort="assignmentList.setSort"
                 />
               </tr>
             </thead>

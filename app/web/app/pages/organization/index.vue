@@ -11,8 +11,21 @@ const auth = useAuth()
 const toast = useToast()
 const { setBranding } = useOrgBranding()
 const api = useHrmsApi()
-const list = useListState({ tab: 'units', sort_order: 'asc' })
-const activeTab = list.field('tab')
+const list = useListState({ tab: 'units', unit_id: '0', designation_status: 'ALL', sort_order: 'asc' }, '', { preserve: ['tab'] })
+const tabField = list.field('tab')
+const activeTab = computed<Tab>({
+  get: () => tabField.value === 'departments' || tabField.value === 'designations' ? tabField.value : 'units',
+  set: (next) => { void list.update({ tab: next, unit_id: 0, designation_status: 'ALL' }) }
+})
+const unit = list.field('unit_id')
+const departmentUnit = computed({
+  get: () => Number(unit.value) || 0,
+  set: (value) => { unit.value = String(value) }
+})
+const designationStatus = list.field('designation_status')
+const activeCount = computed(() => Number(Boolean(list.search.value.trim() || list.query.value.search))
+  + Number(activeTab.value === 'departments' && Boolean(departmentUnit.value))
+  + Number(activeTab.value === 'designations' && designationStatus.value !== 'ALL'))
 const { data: organization, pending: organizationPending, error: organizationError, refresh: refreshOrganization } = await useAsyncData(
   'organization-profile',
   () => api.request<Organization>('org/organization')
@@ -139,10 +152,20 @@ function formatDateTime(value: string) {
   }).format(parsed)
 }
 const { data: rawData, pending, error, refresh } = await useAsyncData('organization-workspace', async (_app, { signal }) => {
-  const endpoint = activeTab.value === 'units' ? 'org/units' : activeTab.value === 'departments' ? 'org/departments' : 'designations/'
-  const result = await api.request<PaginatedResponse<Unit | Department | Designation>>(endpoint, { signal, query: list.query.value })
-  return { ...result, units: activeTab.value === 'units' ? result.items as Unit[] : [], departments: activeTab.value === 'departments' ? result.items as Department[] : [], designations: activeTab.value === 'designations' ? result.items as Designation[] : [] }
-}, { watch: [activeTab, list.query] })
+  const selectedTab = activeTab.value
+  const endpoint = selectedTab === 'units' ? 'org/units' : selectedTab === 'departments' ? 'org/departments' : 'designations/'
+  const result = await api.request<PaginatedResponse<Unit | Department | Designation>>(endpoint, {
+    signal,
+    query: {
+      ...list.query.value,
+      unit_id: selectedTab === 'departments' ? departmentUnit.value || undefined : undefined,
+      is_active: selectedTab === 'designations' && designationStatus.value !== 'ALL'
+        ? designationStatus.value === 'ACTIVE'
+        : undefined
+    }
+  })
+  return { ...result, units: selectedTab === 'units' ? result.items as Unit[] : [], departments: selectedTab === 'departments' ? result.items as Department[] : [], designations: selectedTab === 'designations' ? result.items as Designation[] : [] }
+}, { watch: [activeTab, departmentUnit, designationStatus, list.query] })
 const data = useRetainedData(rawData)
 function unitName(id: number) {
   return `Unit #${id}`
@@ -301,13 +324,38 @@ function departmentIsActive(department: Department) {
     </PageCategoryTabs>
     <ListControls
       v-model:search="list.search.value"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
-      :active="list.active.value"
-      :sorts="[{ label: 'Name', value: 'name' }, { label: 'Newest', value: 'id' }]"
+      :active="activeCount > 0"
+      :active-count="activeCount"
       :search-placeholder="`Search ${activeTab}`"
       @clear="list.clear"
-    />
+    >
+      <template
+        v-if="activeTab !== 'units'"
+        #default
+      >
+        <UFormField
+          v-if="activeTab === 'departments'"
+          label="Unit"
+        >
+          <RemoteSelect
+            v-model="departmentUnit"
+            endpoint="org/units"
+            label="All units"
+            clearable
+          />
+        </UFormField>
+        <UFormField
+          v-else
+          label="Designation status"
+        >
+          <USelect
+            v-model="designationStatus"
+            :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
+            class="w-full"
+          />
+        </UFormField>
+      </template>
+    </ListControls>
     <UAlert
       v-if="error"
       class="mt-5"
@@ -427,7 +475,7 @@ function departmentIsActive(department: Department) {
       v-if="!pending && !error && !data?.total"
       title="No organization records found"
       description="Organization structure is synchronized from ERP."
-      :filtered="list.active.value"
+      :filtered="activeCount > 0"
       @reset="list.clear"
     />
     <ListPagination

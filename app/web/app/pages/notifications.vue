@@ -105,6 +105,7 @@ async function markAll() {
     <ListControls
       v-model:search="list.search.value"
       :active="list.active.value"
+      :active-count="list.activeCount.value"
       search-placeholder="Search notifications"
       @clear="list.clear"
     >

@@ -17,8 +17,6 @@ const currentPassword = ref('')
 const temporaryPassword = ref('')
 const busy = ref(false)
 const actionError = ref('')
-const sortPanelId = `account-sort-${useId()}`
-const showSort = ref(false)
 const searchInput = ref(list.search.value)
 
 const submittedSearch = computed(() => String(list.query.value.search || ''))
@@ -203,17 +201,6 @@ function clearAccountFilters() {
               Search
             </UButton>
             <UButton
-              type="button"
-              color="neutral"
-              variant="outline"
-              :icon="showSort ? 'i-lucide-chevron-up' : 'i-lucide-arrow-up-down'"
-              :aria-expanded="showSort"
-              :aria-controls="sortPanelId"
-              @click="showSort = !showSort"
-            >
-              {{ showSort ? 'Hide sort' : 'Sort' }}
-            </UButton>
-            <UButton
               v-if="list.active.value || searchInput"
               type="button"
               color="neutral"
@@ -224,35 +211,6 @@ function clearAccountFilters() {
               Reset filters
             </UButton>
           </div>
-        </div>
-
-        <div
-          v-if="showSort"
-          :id="sortPanelId"
-          class="grid gap-3 border-t border-[var(--people-border)] pt-3 sm:grid-cols-2"
-        >
-          <UFormField label="Sort by">
-            <USelect
-              v-model="list.sortBy.value"
-              :items="[
-                { label: 'Default order', value: '' },
-                { label: 'Username', value: 'username' },
-                { label: 'Email', value: 'email' },
-                { label: 'Created', value: 'created_at' },
-                { label: 'Account status', value: 'is_active' }
-              ]"
-              aria-label="Sort accounts by"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField label="Order">
-            <USelect
-              v-model="list.sortOrder.value"
-              :items="[{ label: 'Ascending', value: 'asc' }, { label: 'Descending', value: 'desc' }]"
-              aria-label="Account sort order"
-              class="w-full"
-            />
-          </UFormField>
         </div>
       </div>
       <p

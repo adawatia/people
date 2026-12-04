@@ -10,18 +10,24 @@ useSeoMeta({ title: () => t('attendance.title') })
 const auth = useAuth()
 const workspace = useWorkspace()
 const api = useHrmsApi()
-const list = useListState({ sort_order: 'desc' })
-const correctionList = useListState({}, 'correction_')
+const list = useListState({ status: 'ALL', sort_order: 'desc' }, '', { sortable: ['attendance_date', 'status'] })
+const correctionList = useListState({ status: 'ALL' }, 'correction_')
+const status = list.field('status')
+const correctionStatus = correctionList.field('status')
+const attendanceStatuses = ['ALL', 'PRESENT', 'ABSENT', 'ON_LEAVE', 'HALF_DAY', 'MISSED_PUNCH', 'WORK_FROM_HOME', 'WEEKLY_OFF', 'HOLIDAY']
+const correctionStatuses = ['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const
 const toast = useToast()
 const employeeId = computed(() => auth.user.value?.employee_id)
 const personalView = computed(() => workspace.current.value === 'MY')
-const monthCursor = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-const monthChanged = computed(() => monthCursor.value.getFullYear() !== new Date().getFullYear() || monthCursor.value.getMonth() !== new Date().getMonth())
-function resetAttendanceFilters() {
-  list.clear()
-  correctionList.clear()
-  monthCursor.value = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-}
+const defaultMonth = localDateKey().slice(0, 7)
+const monthFilter = list.field('month', defaultMonth)
+const monthCursor = computed({
+  get: () => {
+    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthFilter.value) ? monthFilter.value : defaultMonth
+    return new Date(`${month}-01T00:00:00`)
+  },
+  set: (next) => { monthFilter.value = localDateKey(next).slice(0, 7) }
+})
 const correctionRecord = ref<AttendanceRecord | null>(null)
 const correction = reactive({ requested_punch_in: '', requested_punch_out: '', reason: '' })
 const correctionLoading = ref(false)
@@ -35,9 +41,6 @@ function dateKey(value: Date) {
   return `${year}-${month}-${day}`
 }
 
-watch(monthCursor, () => {
-  list.page.value = 1
-})
 const intlLocale = computed(() => locale.value === 'hi' ? 'hi-IN' : 'en-IN')
 const monthKey = computed(() => `${monthCursor.value.getFullYear()}-${monthCursor.value.getMonth() + 1}`)
 const monthLabel = computed(() => new Intl.DateTimeFormat(intlLocale.value, { month: 'long', year: 'numeric' }).format(monthCursor.value))
@@ -50,16 +53,27 @@ const { data: rawAttendanceData, pending, error, refresh } = await useAsyncData(
     const month = monthCursor.value.getMonth() + 1
     const first = new Date(year, month - 1, 1)
     const last = new Date(year, month, 0)
-    const [records, summary, corrections] = await Promise.all([
+    const [records, summary] = await Promise.all([
       api.request<AttendanceRecord[]>(`attendance/employee/${employeeId.value}/calendar`, { query: { year, month }, signal }),
-      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month }, signal }),
-      api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', { query: correctionList.query.value, signal })
+      api.request<AttendanceSummary>(`attendance/employee/${employeeId.value}/summary`, { query: { year, month }, signal })
     ])
-    return { records, summary, corrections, first: dateKey(first), last: dateKey(last) }
+    return { records, summary, first: dateKey(first), last: dateKey(last) }
   },
-  { watch: [monthKey, employeeId, personalView, correctionList.query] }
+  { watch: [monthKey, employeeId, personalView] }
 )
 const attendanceData = useRetainedData(rawAttendanceData)
+const { data: rawCorrections, pending: correctionsPending, error: correctionsError, refresh: refreshCorrections } = await useAsyncData(
+  'attendance-corrections',
+  (_app, { signal }) => {
+    if (!personalView.value || !employeeId.value) return Promise.resolve(null)
+    return api.request<PaginatedResponse<AttendanceCorrection>>('attendance/corrections', {
+      signal,
+      query: { ...correctionList.query.value, status: correctionStatus.value === 'ALL' ? undefined : correctionStatus.value }
+    })
+  },
+  { watch: [employeeId, personalView, correctionList.query, correctionStatus] }
+)
+const corrections = useRetainedData(rawCorrections)
 const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refresh: refreshScoped } = await useAsyncData(
   'scoped-attendance',
   async (_app, { signal }) => {
@@ -70,12 +84,13 @@ const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refr
       query: {
         from_date: `${year}-${String(month).padStart(2, '0')}-01`,
         to_date: dateKey(new Date(year, month, 0)),
-        ...list.query.value
+        ...list.query.value,
+        status: status.value === 'ALL' ? undefined : status.value
       },
       signal
     })
   },
-  { watch: [monthKey, personalView, list.query] }
+  { watch: [monthKey, personalView, list.query, status] }
 )
 const scopedRecords = useRetainedData(rawScopedRecords)
 
@@ -238,7 +253,7 @@ async function submitCorrection() {
     })
     toast.add({ title: 'Correction request submitted', description: 'The correction is awaiting ERP reconciliation.', color: 'success', icon: 'i-lucide-circle-check' })
     correctionRecord.value = null
-    await Promise.all([refresh(), refreshScoped()])
+    await Promise.all([refresh(), refreshScoped(), refreshCorrections()])
   } catch (requestError) {
     const candidate = requestError as { data?: { statusMessage?: string } }
     toast.add({ title: 'Could not submit correction', description: candidate.data?.statusMessage || 'Please review the details and try again.', color: 'error' })
@@ -288,12 +303,12 @@ function hasPendingCorrection(recordId: number) {
       </div>
     </div>
     <UButton
-      v-if="personalView && monthChanged"
+      v-if="personalView && monthFilter !== defaultMonth"
       class="mt-4"
       variant="outline"
       color="neutral"
       icon="i-lucide-rotate-ccw"
-      @click="resetAttendanceFilters"
+      @click="list.clear"
     >
       Reset filters
     </UButton>
@@ -301,25 +316,22 @@ function hasPendingCorrection(recordId: number) {
     <ListControls
       v-if="!personalView"
       v-model:search="list.search.value"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
-      :active="list.active.value || monthChanged"
-      :sorts="[{ label: 'Date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
+      :active="list.active.value"
+      :active-count="list.activeCount.value"
       search-placeholder="Search name or code"
-      table-sorted
-      @clear="resetAttendanceFilters"
+      @clear="list.clear"
     >
       <template #quick>
         <UButton
-          v-for="option in ['ALL', 'PRESENT', 'ABSENT', 'ON_LEAVE', 'HALF_DAY']"
+          v-for="option in attendanceStatuses"
           :key="option"
           size="sm"
-          :variant="list.field('status', 'ALL').value === option ? 'soft' : 'ghost'"
-          :color="list.field('status', 'ALL').value === option ? 'primary' : 'neutral'"
-          :aria-pressed="list.field('status', 'ALL').value === option"
-          @click="list.field('status', 'ALL').value = option"
+          :variant="status === option ? 'soft' : 'ghost'"
+          :color="status === option ? 'primary' : 'neutral'"
+          :aria-pressed="status === option"
+          @click="status = option"
         >
-          {{ option === 'ALL' ? 'All statuses' : option.replaceAll('_', ' ').toLowerCase() }}
+          {{ option === 'ALL' ? 'All statuses' : t(`status.${option}`) }}
         </UButton>
       </template>
     </ListControls>
@@ -355,12 +367,14 @@ function hasPendingCorrection(recordId: number) {
 
     <AttendanceScopedRecordsTable
       v-if="!personalView"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
+      :sort="list.sort.value"
       :records="scopedRecords"
       :pending="scopedPending"
       :error="scopedError"
       :month-label="monthLabel"
+      :filtered="list.active.value"
+      @reset="list.clear"
+      @sort="list.setSort"
       @refresh="refreshScoped()"
     />
 
@@ -610,17 +624,65 @@ function hasPendingCorrection(recordId: number) {
       :total-pages="scopedRecords?.total_pages"
       :loading="scopedPending"
     />
-    <AttendanceCorrectionList
-      v-if="personalView && attendanceData?.corrections"
-      :items="attendanceData.corrections.items"
-    />
-    <ListPagination
-      v-if="personalView && attendanceData?.corrections"
-      v-model:page="correctionList.page.value"
-      v-model:page-size="correctionList.pageSize.value"
-      :total="attendanceData?.corrections?.total || 0"
-      :total-pages="attendanceData?.corrections?.total_pages"
-      :loading="pending"
-    />
+    <section
+      v-if="personalView && employeeId"
+      aria-label="Correction history"
+      class="mt-6"
+    >
+      <h2 class="font-semibold">
+        Correction history
+      </h2>
+      <ListControls
+        v-model:search="correctionList.search.value"
+        :active="correctionList.active.value"
+        :active-count="correctionList.activeCount.value"
+        search-placeholder="Search corrections"
+        label="Correction history filters"
+        @clear="correctionList.clear"
+      >
+        <template #quick>
+          <UButton
+            v-for="option in correctionStatuses"
+            :key="option"
+            size="sm"
+            :variant="correctionStatus === option ? 'soft' : 'ghost'"
+            :color="correctionStatus === option ? 'primary' : 'neutral'"
+            :aria-pressed="correctionStatus === option"
+            @click="correctionStatus = option"
+          >
+            {{ option === 'ALL' ? 'All statuses' : option.charAt(0) + option.slice(1).toLowerCase() }}
+          </UButton>
+        </template>
+      </ListControls>
+      <DataFeedback
+        :pending="correctionsPending"
+        :error="correctionsError"
+        :has-data="Boolean(corrections)"
+      />
+      <UAlert
+        v-if="correctionsError"
+        color="warning"
+        title="Could not load correction history"
+        :actions="[{ label: 'Retry', onClick: () => refreshCorrections() }]"
+      />
+      <AttendanceCorrectionList
+        v-if="corrections?.items.length"
+        :items="corrections.items"
+      />
+      <ListEmptyState
+        v-else-if="!correctionsError && !correctionsPending"
+        title="No corrections found"
+        :filtered="correctionList.active.value"
+        @reset="correctionList.clear"
+      />
+      <ListPagination
+        v-if="corrections"
+        v-model:page="correctionList.page.value"
+        v-model:page-size="correctionList.pageSize.value"
+        :total="corrections.total"
+        :total-pages="corrections.total_pages"
+        :loading="correctionsPending"
+      />
+    </section>
   </div>
 </template>

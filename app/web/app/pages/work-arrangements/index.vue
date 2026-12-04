@@ -19,8 +19,9 @@ const selfService = computed(() => workspace.current.value === 'MY')
 const requestOpen = ref(false)
 const submitting = ref(false)
 const cancellingId = ref<number | null>(null)
-const list = useListState({ status: 'ALL', sort_order: 'desc' })
+const list = useListState({ status: 'ALL', sort_order: 'desc' }, '', { sortable: ['created_at', 'status'] })
 const filter = list.field('status')
+const dates = useListDateRange(list)
 const form = reactive({ arrangement_type: 'WORK_FROM_HOME' as WorkArrangementType, from_date: localDateKey(), to_date: localDateKey(), reason: '', destination_location: '', contact_phone: '' })
 
 const typeConfig: Record<WorkArrangementType, { label: string, description: string, icon: string, tone: string }> = {
@@ -35,9 +36,9 @@ const configFor = (type: WorkArrangementType | string) =>
 const { data: rawRequests, pending, error, refresh } = await useAsyncData('my-work-arrangements', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
   return await api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', {
-    signal, query: { ...list.query.value, status: filter.value === 'ALL' ? undefined : filter.value, employee_id: selfService.value ? employeeId.value : undefined }
+    signal, query: { ...list.query.value, ...dates.query.value, status: filter.value === 'ALL' ? undefined : filter.value, employee_id: selfService.value ? employeeId.value : undefined }
   })
-}, { watch: [employeeId, selfService, list.query, filter] })
+}, { watch: [employeeId, selfService, list.query, dates.query, filter] })
 const requests = useRetainedData(rawRequests)
 const filtered = computed(() => requests.value?.items || [])
 const requestDays = computed(() => {
@@ -206,14 +207,17 @@ async function confirmCancellation() {
         </div>
         <ListControls
           v-model:search="list.search.value"
-          v-model:sort-by="list.sortBy.value"
-          v-model:sort-order="list.sortOrder.value"
           inset
           :active="list.active.value"
-          :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
+          :active-count="list.activeCount.value"
           search-placeholder="Search requests"
           @clear="list.clear"
         >
+          <ListDateRange
+            :from="dates.from.value"
+            :to="dates.to.value"
+            @apply="dates.apply"
+          />
           <template #quick>
             <UButton
               v-for="option in ['ALL', 'PENDING', 'APPROVED', 'REJECTED']"
@@ -325,15 +329,17 @@ async function confirmCancellation() {
     >
       <ListControls
         v-model:search="list.search.value"
-        v-model:sort-by="list.sortBy.value"
-        v-model:sort-order="list.sortOrder.value"
         inset
         :active="list.active.value"
-        :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
+        :active-count="list.activeCount.value"
         search-placeholder="Search name or code"
-        table-sorted
         @clear="list.clear"
       >
+        <ListDateRange
+          :from="dates.from.value"
+          :to="dates.to.value"
+          @apply="dates.apply"
+        />
         <template #quick>
           <UButton
             v-for="option in ['ALL', 'PENDING', 'APPROVED', 'REJECTED']"
@@ -418,17 +424,17 @@ async function confirmCancellation() {
                 <th>Employee</th>
                 <th>Arrangement</th>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Dates"
                   column="created_at"
+                  @sort="list.setSort"
                 />
                 <th>Reason</th>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Status"
                   column="status"
+                  @sort="list.setSort"
                 />
                 <th class="text-right">
                   Actions

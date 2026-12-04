@@ -112,11 +112,8 @@ for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 4
       await expect(page.locator('.people-page')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width}`).toBe(true)
       expect(errors, name).toEqual([])
-      if (width === 390 && ['Reports', 'Shifts'].includes(name)) {
+      if (width === 390 && ['Reports', 'Shifts', 'Approvals', 'Organization', 'Workflows'].includes(name)) {
         await expect(page.locator('.people-page [data-page-tabs]')).toBeVisible()
-      }
-      if (width === 390 && ['Approvals', 'Organization', 'Workflows'].includes(name)) {
-        await expect(page.locator('.people-page .mobile-tab-select')).toBeVisible()
       }
       if (width === 390 || width === 1366) {
         await page.addStyleTag({ content: '#nuxt-devtools-container{display:none!important}' })
@@ -163,6 +160,21 @@ test('frontend search clear/reset and optional selection', async ({ page }) => {
   await employeeHeader.getByRole('button').click()
   await expect(page).toHaveURL(/sort_order=desc/)
   await expect(employeeHeader).toHaveAttribute('aria-sort', 'descending')
+  await page.getByRole('columnheader', { name: 'Status' }).getByRole('button').click()
+  await expect(page).toHaveURL(/sort_by=status/)
+  await expect(page).not.toHaveURL(/sort_order=desc/)
+  await page.getByRole('button', { name: 'All designations', exact: true }).click()
+  const designationRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/hrms/employees/' && url.searchParams.get('designation_id') === '1'
+  })
+  await page.getByRole('option', { name: 'Preview designation' }).click()
+  await designationRequest
+  await expect(page).toHaveURL(/designation_id=1/)
+  await page.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(page).not.toHaveURL(/designation_id/)
+  await expect(page).toHaveURL(/sort_by=status/)
+  await expect(page.getByText('Sort by', { exact: true })).toHaveCount(0)
 })
 test('mobile filter drawer preserves selection and hides empty pagination', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
@@ -173,20 +185,37 @@ test('mobile filter drawer preserves selection and hides empty pagination', asyn
   await expect(search).toBeVisible()
   const box = await search.boundingBox()
   expect(box?.width ?? 0).toBeGreaterThanOrEqual(170)
-  const filtersBtn = page.getByRole('button', { name: /Filters/i })
+  const filtersBtn = page.getByRole('button', { name: 'Filters', exact: true })
   await expect(filtersBtn).toBeVisible()
   await filtersBtn.click()
   await expect(page.getByRole('dialog', { name: 'Filter leave approvals' })).toBeVisible()
   const filterDialog = page.getByRole('dialog')
-  await filterDialog.getByRole('button', { name: 'Close', exact: true }).first().click()
+  await expect(filterDialog.getByText('Sort by', { exact: true })).toHaveCount(0)
+  await filterDialog.getByLabel('From date').fill('2025-03-10')
+  await filterDialog.getByLabel('To date').fill('2025-03-01')
+  await expect(filterDialog.getByRole('button', { name: 'Apply dates' })).toBeDisabled()
+  await expect(filterDialog.getByRole('alert')).toContainText('Enter valid dates')
+  await filterDialog.getByLabel('To date').fill('2025-03-20')
+  const filteredRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return url.pathname === '/api/hrms/leaves/' && url.searchParams.get('from_date') === '2025-03-10'
+  })
+  await filterDialog.getByRole('button', { name: 'Apply dates' }).click()
+  const filterQuery = new URL((await filteredRequest).url()).searchParams
+  expect(filterQuery.get('to_date')).toBe('2025-03-20')
+  expect(filterQuery.get('page')).toBe('1')
+  await filterDialog.getByRole('button', { name: 'Close', exact: true }).last().click()
   await expect(filtersBtn).toBeFocused()
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(1)
   await expect(page.getByText(/Showing .* results/)).toBeVisible()
   await expect(page.locator('.list-pagination-options')).toHaveCount(0)
-  const category = page.getByLabel('Approval category')
-  await expect(category).toBeVisible()
-  expect(await category.evaluate(el => getComputedStyle(el).minHeight)).toBe('48px')
-  await category.selectOption('overtime')
+  await filtersBtn.click()
+  await expect(filterDialog.getByLabel('From date')).toHaveValue('2025-03-10')
+  await filterDialog.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(filterDialog.getByLabel('From date')).toHaveValue('')
+  await filterDialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  const category = page.getByRole('group', { name: 'Approval category' })
+  await category.getByRole('button', { name: /Overtime/ }).click()
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(0)
 })
 test('executive validation, clear/reset and exception pagination', async ({ page }) => {
@@ -528,4 +557,104 @@ test.describe('touch navigation', () => {
     await page.getByRole('menuitem', { name: 'हिन्दी (Hindi)' }).tap()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   })
+})
+
+test('scoped attendance filters the server result and leaves no empty drawer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await page.route(url => url.pathname === '/api/hrms/attendance/', async (route) => {
+    const url = new URL(route.request().url())
+    const absent = url.searchParams.get('status') === 'ABSENT'
+    if (absent) {
+      expect(url.searchParams.get('page')).toBe('1')
+      expect(url.searchParams.has('from_date')).toBe(true)
+      expect(url.searchParams.has('to_date')).toBe(true)
+    }
+    await route.fulfill({ json: paged([{
+      id: 1, employee_id: absent ? 902 : 901, attendance_date: day,
+      status: absent ? 'ABSENT' : 'PRESENT', worked_minutes: 0, overtime_minutes: 0
+    }]) })
+  })
+  await visit(page, 'Attendance')
+  await expect(page.getByText('Employee #901', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Absent', exact: true }).click()
+  await expect(page.getByText('Employee #902', { exact: true })).toBeVisible()
+  await expect(page.getByText('Employee #901', { exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(page.getByText('Employee #901', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Previous month' }).click()
+  await expect(page).toHaveURL(/month=\d{4}-\d{2}/)
+  await page.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(page).not.toHaveURL(/month=/)
+})
+
+test('organization report scope reaches the API and a new unit clears department', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await setup(page, 'HR', { scope_type: 'ORGANIZATION' })
+  await visit(page, 'Reports')
+  await page.getByRole('button', { name: 'All departments', exact: true }).click()
+  await page.getByRole('option', { name: 'Preview department' }).click()
+  await expect(page).toHaveURL(/department_id=1/)
+  await page.getByRole('button', { name: 'All units', exact: true }).click()
+  const request = page.waitForRequest((item) => {
+    const url = new URL(item.url())
+    return url.pathname.endsWith('/reports/attendance-matrix') && url.searchParams.get('unit_id') === '1'
+  })
+  await page.getByRole('option', { name: 'Preview unit' }).click()
+  expect(new URL((await request).url()).searchParams.has('department_id')).toBe(false)
+  await expect(page).not.toHaveURL(/department_id=/)
+})
+
+test('restricted reports show search without scope filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await visit(page, 'Reports')
+  await expect(page.getByRole('searchbox', { name: 'Search', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'All units', exact: true })).toHaveCount(0)
+})
+
+test('correction status updates history without reloading the attendance calendar', async ({ page }) => {
+  await setup(page, 'MY')
+  let calendarRequests = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/attendance/employee/901/calendar')) calendarRequests++
+  })
+  await page.route(url => url.pathname.endsWith('/attendance/corrections'), async (route) => {
+    const status = new URL(route.request().url()).searchParams.get('status')
+    await route.fulfill({ json: paged(status === 'APPROVED'
+      ? [{ id: 2, reason: 'Approved punch update', status: 'APPROVED' }]
+      : [{ id: 1, reason: 'Pending punch update', status: 'PENDING' }]) })
+  })
+  await visit(page, 'Attendance')
+  const history = page.getByRole('region', { name: 'Correction history' })
+  await expect(history.getByText('Pending punch update')).toBeVisible()
+  const previousCalendarRequests = calendarRequests
+  await history.getByRole('button', { name: 'Approved', exact: true }).click()
+  await expect(history.getByText('Approved punch update')).toBeVisible()
+  expect(calendarRequests).toBe(previousCalendarRequests)
+  await expect(page).toHaveURL(/correction_status=APPROVED/)
+})
+
+test('organization shows a drawer only for categories with filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  await page.route(url => url.pathname === '/api/hrms/designations/', async (route) => {
+    const inactive = new URL(route.request().url()).searchParams.get('is_active') === 'false'
+    await route.fulfill({ json: paged([{ id: 1, name: inactive ? 'Inactive designer' : 'Active designer', is_active: !inactive }]) })
+  })
+  await visit(page, 'Organization')
+  const filter = page.getByRole('button', { name: 'Filters', exact: true })
+  await expect(filter).toHaveCount(0)
+  await page.getByRole('group', { name: 'Organization category' }).getByRole('button', { name: 'Designations' }).click()
+  await filter.click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Designation status' }).click()
+  await page.getByRole('option', { name: 'Inactive', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).last().click()
+  await expect(page.getByText('Inactive designer', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Reset filters', exact: true }).click()
+  await expect(page).toHaveURL(/tab=designations/)
+  await expect(page.getByText('Active designer', { exact: true })).toBeVisible()
 })

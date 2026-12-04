@@ -2,23 +2,17 @@
 const props = withDefaults(defineProps<{
   active?: boolean
   activeCount?: number
-  sorts?: { label: string, value: string }[]
   searchPlaceholder?: string
   label?: string
-  tableSorted?: boolean
   inset?: boolean
   activeFilters?: { key: string, label: string, value: string, onClear: () => void }[]
 }>(), {
   active: false,
   activeCount: 0,
-  sorts: () => [],
   searchPlaceholder: 'Search records',
-  tableSorted: false,
   inset: false
 })
 const search = defineModel<string>('search', { default: '' })
-const sortBy = defineModel<string>('sortBy', { default: '' })
-const sortOrder = defineModel<string>('sortOrder', { default: 'desc' })
 const { t } = useI18n()
 const emit = defineEmits<{ clear: [] }>()
 const slots = useSlots()
@@ -28,7 +22,6 @@ const { isDesktop } = useIsDesktop()
 watch(isDesktop, (desktop) => {
   if (desktop) expanded.value = false
 })
-const hasAdvanced = computed(() => Boolean(props.sorts.length || slots.default))
 const activeLabel = computed(() => t('common.activeFilters', { count: props.activeCount || 1 }))
 
 async function clear() {
@@ -59,7 +52,7 @@ async function clear() {
         />
       </UFormField>
       <UDrawer
-        v-if="!isDesktop && hasAdvanced"
+        v-if="!isDesktop && slots.default"
         v-model:open="expanded"
         :title="label || t('common.filters')"
         direction="bottom"
@@ -85,29 +78,6 @@ async function clear() {
         <template #body>
           <div class="list-controls-fields">
             <slot />
-            <UFormField
-              v-if="sorts.length"
-              :label="t('common.sortBy')"
-            >
-              <USelect
-                v-model="sortBy"
-                :items="sorts"
-                :placeholder="t('common.defaultOrder')"
-                :aria-label="t('common.sortBy')"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField
-              v-if="sorts.length"
-              :label="t('common.order')"
-            >
-              <USelect
-                v-model="sortOrder"
-                :items="[{ label: t('common.descending'), value: 'desc' }, { label: t('common.ascending'), value: 'asc' }]"
-                :aria-label="t('common.sortOrder')"
-                class="w-full"
-              />
-            </UFormField>
           </div>
         </template>
         <template #footer>
@@ -127,29 +97,10 @@ async function clear() {
         </template>
       </UDrawer>
       <div
-        v-if="isDesktop"
+        v-if="isDesktop && slots.default"
         class="list-controls-desktop"
       >
         <slot />
-        <template v-if="sorts.length && !tableSorted">
-          <UFormField :label="t('common.sortBy')">
-            <USelect
-              v-model="sortBy"
-              :items="sorts"
-              :placeholder="t('common.defaultOrder')"
-              :aria-label="t('common.sortBy')"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField :label="t('common.order')">
-            <USelect
-              v-model="sortOrder"
-              :items="[{ label: t('common.descending'), value: 'desc' }, { label: t('common.ascending'), value: 'asc' }]"
-              :aria-label="t('common.sortOrder')"
-              class="w-full"
-            />
-          </UFormField>
-        </template>
       </div>
       <UButton
         v-if="active"
