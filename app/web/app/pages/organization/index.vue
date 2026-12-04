@@ -171,40 +171,44 @@ function departmentIsActive(department: Department) {
       :has-data="Boolean(data)"
     />
     <header class="my-6">
-      <p class="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-        Organization profile
-      </p>
       <div
         v-if="organization"
-        class="people-card workforce-panel mt-3 flex flex-wrap items-center justify-between gap-5 p-5 sm:p-6"
+        class="organization-profile-card people-card workforce-panel"
       >
-        <div class="flex min-w-0 items-center gap-4">
+        <div class="organization-identity">
           <img
             v-if="organization.logo_url && !orgLogoBroken"
             :src="organization.logo_url"
             :alt="organization.name"
-            class="h-12 w-auto max-w-36 shrink-0 object-contain sm:h-14"
+            class="organization-logo"
             @error="orgLogoBroken = true"
           >
           <span
             v-else
-            class="grid size-12 shrink-0 place-items-center rounded-2xl border border-[var(--people-border)] bg-[var(--people-canvas)] text-[var(--people-blue-ink)] sm:size-14"
+            class="organization-logo-fallback"
           >
             <UIcon
               name="i-lucide-building-2"
-              class="size-6 sm:size-7"
+              class="size-6"
             />
           </span>
-          <div class="min-w-0">
-            <h1 class="truncate text-2xl font-semibold sm:text-3xl">
+          <div class="organization-copy">
+            <h1 class="organization-name">
               {{ organization.name }}
             </h1>
-            <p class="mt-1 text-sm text-muted">
+            <p class="organization-code">
+              <span>Organization code</span>
+              <span class="organization-code-value">{{ organization.short_name || 'Not assigned' }}</span>
+            </p>
+            <p class="organization-description">
               Company structure · Read-only ERP data
             </p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-3">
+        <div
+          v-if="canEditDetails || canManageBranding"
+          class="organization-actions"
+        >
           <UButton
             v-if="canEditDetails"
             color="primary"
@@ -225,23 +229,15 @@ function departmentIsActive(department: Department) {
           >
             {{ t('organization.branding.updateLogo') }}
           </UButton>
-          <div class="shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] px-4 py-3">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
-              Organization code
-            </p>
-            <p class="mt-1 font-mono text-sm font-semibold text-[var(--people-text)]">
-              {{ organization.short_name || 'Not assigned' }}
-            </p>
-          </div>
         </div>
       </div>
       <div
         v-else-if="organizationPending"
-        class="people-card workforce-panel mt-3 flex items-center gap-4 p-5 sm:p-6"
+        class="organization-profile-card people-card workforce-panel"
         aria-label="Loading organization profile"
       >
-        <USkeleton class="size-12 rounded-2xl sm:size-14" />
-        <div class="grid min-w-0 flex-1 gap-2">
+        <USkeleton class="organization-logo-skeleton" />
+        <div class="organization-copy grid min-w-0 gap-2">
           <USkeleton class="h-7 w-2/3" />
           <USkeleton class="h-4 w-1/3" />
         </div>

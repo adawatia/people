@@ -81,6 +81,7 @@
   min-width: max-content;
   border-collapse: separate;
   border-spacing: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .people-page .people-matrix-table :is(th, td) {
@@ -112,8 +113,7 @@
 }
 
 .people-page .people-sticky-right {
-  position: sticky;
-  inset-inline-end: 0;
+  position: static;
   z-index: 15;
   width: 11rem;
   min-width: 11rem;
@@ -124,20 +124,30 @@
 
 .people-page .people-matrix-table thead th.people-sticky-left,
 .people-page .people-matrix-table thead th.people-sticky-right {
-  position: sticky;
   inset-block-start: 0;
   z-index: 30;
   background: var(--people-surface);
 }
+.people-page .people-matrix-table thead th.people-sticky-right { position: static; }
+
+.people-page .people-matrix-table tbody tr { min-height: 36px; }
+.people-page .people-matrix-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--people-canvas) 58%, var(--people-surface)); }
+.people-page .people-matrix-table tbody tr:nth-child(even) .people-sticky-left,
+.people-page .people-matrix-table tbody tr:nth-child(even) .people-sticky-right { background: color-mix(in srgb, var(--people-canvas) 58%, var(--people-surface)); }
+.people-page .people-matrix-table tbody tr:hover,
+.people-page .people-matrix-table tbody tr:hover .people-sticky-left,
+.people-page .people-matrix-table tbody tr:hover .people-sticky-right { background: var(--people-forest); }
 
 .people-page .people-sticky-left-inner {
   min-width: 0;
   max-width: 11rem;
 }
 
-.people-page .people-matrix-table tbody tr.group:hover th.people-sticky-left,
-.people-page .people-matrix-table tbody tr.group:hover td.people-sticky-right {
-  background: var(--people-canvas);
+.people-page .people-matrix-table tbody tr.group:hover th.people-sticky-left { background: var(--people-forest); }
+
+@media (min-width: 1280px) {
+  .people-page .people-sticky-right { position: sticky; inset-inline-end: 0; }
+  .people-page .people-matrix-table thead th.people-sticky-right { position: sticky; }
 }
 
 .people-page .people-day-pill {

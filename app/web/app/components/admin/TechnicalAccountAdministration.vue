@@ -46,6 +46,14 @@ const directoryError = computed(() => {
 
 const displayName = (account: TechnicalAccount) => [account.first_name, account.last_name].filter(Boolean).join(' ') || account.username
 const roleLabel = (value?: string | null) => value?.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, char => char.toUpperCase()) || 'Employee'
+function accountActions(account: TechnicalAccount) {
+  return [
+    { label: 'Reset password', icon: 'i-lucide-key-round', onSelect: () => start(account, 'password') },
+    { label: 'Sign out devices', icon: 'i-lucide-log-out', onSelect: () => start(account, 'sessions') },
+    ...(account.mfa_enabled ? [{ label: 'Reset MFA', icon: 'i-lucide-shield-off', onSelect: () => start(account, 'mfa') }] : []),
+    { label: account.is_active ? 'Suspend account' : 'Reactivate account', icon: account.is_active ? 'i-lucide-user-round-x' : 'i-lucide-user-round-check', onSelect: () => start(account, 'status') }
+  ]
+}
 const dialogTitle = computed(() => {
   if (action.value === 'password') return 'Generate temporary password'
   if (action.value === 'sessions') return 'Sign out every device'
@@ -397,39 +405,20 @@ function clearAccountFilters() {
                   </UBadge>
                 </div>
               </td>
-              <td class="px-3 py-4">
-                <div class="flex justify-end gap-1">
+              <td class="px-3 py-4 text-right">
+                <UDropdownMenu
+                  :items="[accountActions(account)]"
+                  :content="{ align: 'end' }"
+                >
                   <UButton
-                    size="sm"
-                    variant="ghost"
-                    icon="i-lucide-key-round"
-                    @click="start(account, 'password')"
+                    color="neutral"
+                    variant="outline"
+                    trailing-icon="i-lucide-chevron-down"
+                    :aria-label="`Actions for ${displayName(account)}`"
                   >
-                    Reset password
-                  </UButton><UButton
-                    size="sm"
-                    variant="ghost"
-                    icon="i-lucide-log-out"
-                    @click="start(account, 'sessions')"
-                  >
-                    Sign out
-                  </UButton><UButton
-                    v-if="account.mfa_enabled"
-                    size="sm"
-                    variant="ghost"
-                    icon="i-lucide-shield-off"
-                    @click="start(account, 'mfa')"
-                  >
-                    MFA
-                  </UButton><UButton
-                    size="sm"
-                    :color="account.is_active ? 'error' : 'success'"
-                    variant="soft"
-                    @click="start(account, 'status')"
-                  >
-                    {{ account.is_active ? 'Suspend' : 'Reactivate' }}
+                    Actions
                   </UButton>
-                </div>
+                </UDropdownMenu>
               </td>
             </tr>
           </tbody>

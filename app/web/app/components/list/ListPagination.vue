@@ -6,12 +6,29 @@ const pageSize = defineModel<number>('pageSize', { required: true })
 const pages = computed(() => Math.max(1, props.totalPages ?? Math.ceil(props.total / pageSize.value)))
 const start = computed(() => props.total ? (page.value - 1) * pageSize.value + 1 : 0)
 const end = computed(() => Math.min(page.value * pageSize.value, props.total))
-watch(pageSize, () => {
-  if (page.value !== 1) page.value = 1
+const desktopItems = computed(() => {
+  if (pages.value <= 7) return Array.from({ length: pages.value }, (_, index) => index + 1)
+  const current = Math.min(page.value, pages.value)
+  const first = Math.max(2, current - 1)
+  const last = Math.min(pages.value - 1, current + 1)
+  const items: (number | 'ellipsis')[] = [1]
+  if (first > 2) items.push('ellipsis')
+  for (let item = first; item <= last; item++) items.push(item)
+  if (last < pages.value - 1) items.push('ellipsis')
+  items.push(pages.value)
+  return items
+})
+const mobileItems = computed(() => {
+  const current = Math.min(page.value, pages.value)
+  return [Math.max(1, current - 1), current, Math.min(pages.value, current + 1)]
+    .filter((item, index, values) => values.indexOf(item) === index)
 })
 watch([() => props.total, () => props.loading], () => {
   if (!props.loading && page.value > pages.value) page.value = pages.value
 })
+function pageLabel(target: number) {
+  return t('common.pageOf', { page: target, pages: pages.value })
+}
 </script>
 
 <template>
@@ -20,79 +37,93 @@ watch([() => props.total, () => props.loading], () => {
     :aria-label="t('common.resultsPagination')"
     class="my-4 flex flex-col gap-3 border-t border-[var(--people-border)] pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4"
   >
-    <div class="list-pagination-summary flex items-center justify-between gap-3 sm:contents">
-      <p
-        class="text-sm text-muted tabular-nums"
-        aria-live="polite"
-      >
-        {{ t('common.showingRange', { start, end, total, label: label || t('common.results') }) }}
-      </p>
-      <UFormField
-        :label="t('common.rowsPerPage')"
-        orientation="horizontal"
-        class="shrink-0 sm:order-3 max-sm:hidden"
-      >
-        <USelect
-          v-model="pageSize"
-          :items="[10, 25, 50, 100]"
-          :disabled="loading"
-          :aria-label="t('common.rowsPerPage')"
-          class="w-20 max-sm:min-h-11"
-        />
-      </UFormField>
-      <details class="list-pagination-options sm:hidden">
-        <summary>{{ t('common.rowsPerPage') }}: {{ pageSize }}</summary>
-        <select
-          v-model.number="pageSize"
-          :disabled="loading"
-          :aria-label="t('common.rowsPerPage')"
-        >
-          <option
-            v-for="size in [10, 25, 50, 100]"
-            :key="size"
-            :value="size"
-          >
-            {{ size }}
-          </option>
-        </select>
-      </details>
-    </div>
+    <p
+      class="text-sm text-muted tabular-nums"
+      aria-live="polite"
+    >
+      {{ t('common.showingRange', { start, end, total, label: label || t('common.results') }) }}
+    </p>
 
     <div
       v-if="pages > 1"
-      class="hidden items-center justify-center sm:order-2 sm:flex"
+      class="hidden items-center gap-1 sm:flex"
     >
-      <UPagination
-        v-model:page="page"
-        :total="total"
-        :items-per-page="pageSize"
-        :disabled="loading"
-        :sibling-count="1"
+      <UButton
+        :aria-label="t('common.previous')"
+        icon="i-lucide-chevron-left"
+        color="neutral"
+        variant="outline"
+        class="min-h-10"
+        :disabled="loading || page <= 1"
+        @click="page--"
+      />
+      <template
+        v-for="(item, index) in desktopItems"
+        :key="`${item}-${index}`"
+      >
+        <span
+          v-if="item === 'ellipsis'"
+          class="px-2 text-sm text-muted"
+          aria-hidden="true"
+        >
+          …
+        </span>
+        <UButton
+          v-else
+          :aria-label="pageLabel(item)"
+          :aria-current="page === item ? 'page' : undefined"
+          color="neutral"
+          :variant="page === item ? 'soft' : 'ghost'"
+          class="min-h-10 min-w-10 justify-center tabular-nums"
+          :disabled="loading"
+          @click="page = item"
+        >
+          {{ item }}
+        </UButton>
+      </template>
+      <UButton
+        :aria-label="t('common.next')"
+        trailing-icon="i-lucide-chevron-right"
+        color="neutral"
+        variant="outline"
+        class="min-h-10"
+        :disabled="loading || page >= pages"
+        @click="page++"
       />
     </div>
 
     <div
       v-if="pages > 1"
-      class="flex w-full items-center justify-between gap-2 sm:hidden"
+      class="flex items-center justify-between gap-2 sm:hidden"
     >
       <UButton
         variant="outline"
         color="neutral"
         icon="i-lucide-chevron-left"
-        class="min-h-11"
+        class="min-h-12"
         :disabled="loading || page <= 1"
         @click="page--"
       >
         {{ t('common.previous') }}
       </UButton>
-      <span class="text-sm font-medium text-muted tabular-nums">
-        {{ t('common.pageOf', { page, pages }) }}
-      </span>
+      <UButton
+        v-for="item in mobileItems"
+        :key="item"
+        :aria-label="pageLabel(item)"
+        :aria-current="page === item ? 'page' : undefined"
+        color="neutral"
+        :variant="page === item ? 'soft' : 'ghost'"
+        class="min-h-12 min-w-10 justify-center tabular-nums"
+        :disabled="loading"
+        @click="page = item"
+      >
+        {{ item }}
+      </UButton>
       <UButton
         variant="outline"
         color="neutral"
         trailing-icon="i-lucide-chevron-right"
-        class="min-h-11"
+        class="min-h-12"
         :disabled="loading || page >= pages"
         @click="page++"
       >
