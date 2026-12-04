@@ -5,8 +5,7 @@ const DESKTOP_ALERTS_KEY = 'hr365_desktop_notifications_enabled'
 const POLL_INTERVAL_MS = 60_000
 
 function safeNotificationTarget(link?: string | null) {
-  if (link && link.startsWith('/') && !link.startsWith('//')) return link
-  return '/notifications'
+  return safeInternalPath(link, '/notifications')
 }
 
 export function useNotificationCenter() {
@@ -15,17 +14,32 @@ export function useNotificationCenter() {
   const workspace = useWorkspace()
   const router = useRouter()
   const toast = useToast()
+  const nuxtApp = useNuxtApp()
   const { t } = useI18n()
 
   const unreadCount = useState<number>('notification_center_unread', () => 0)
   const recentItems = useState<HrmsNotification[]>('notification_center_recent', () => [])
   const loadingRecent = useState<boolean>('notification_center_loading', () => false)
+  const recentError = useState<boolean>('notification_center_error', () => false)
   const desktopAlertsEnabled = useState<boolean>('notification_center_desktop_enabled', () => false)
   const browserPermission = useState<NotificationPermission | 'unsupported'>('notification_center_permission', () => 'default')
   const initialized = useState<boolean>('notification_center_initialized', () => false)
-  const lastCount = useState<number | null>('notification_center_last_count', () => null)
+  const markingIds = reactive(new Set<number>())
+  let lastAlertId: number | undefined
+  let polling = false
 
-  let timer: ReturnType<typeof setInterval> | undefined
+  function isCurrentAccount(id: number) {
+    return auth.user.value?.id === id && !auth.user.value.is_superuser
+  }
+
+  watch(() => auth.user.value?.id, () => {
+    unreadCount.value = 0
+    recentItems.value = []
+    loadingRecent.value = false
+    recentError.value = false
+    lastAlertId = undefined
+    nuxtApp.runWithContext(() => clearNuxtData(['notifications', 'notification-count']))
+  }, { flush: 'sync' })
 
   function syncPermissionState() {
     if (!import.meta.client) return
@@ -43,22 +57,21 @@ export function useNotificationCenter() {
     }
   }
 
-  async function fetchRecent(unreadOnly = false) {
-    if (!auth.user.value) return
+  async function fetchRecent() {
+    const id = auth.user.value?.id
+    if (id === undefined || !isCurrentAccount(id) || loadingRecent.value) return
     loadingRecent.value = true
     try {
       const res = await api.request<PaginatedResponse<HrmsNotification>>('notifications', {
-        query: {
-          page: 1,
-          page_size: 5,
-          ...(unreadOnly ? { unread: true } : {})
-        }
+        query: { page: 1, page_size: 5 }
       })
-      recentItems.value = res.items || []
+      if (!isCurrentAccount(id)) return
+      recentItems.value = res.items
+      recentError.value = false
     } catch {
-      // Keep existing recent items on transient error
+      if (isCurrentAccount(id)) recentError.value = true
     } finally {
-      loadingRecent.value = false
+      if (isCurrentAccount(id)) loadingRecent.value = false
     }
   }
 
@@ -98,35 +111,48 @@ export function useNotificationCenter() {
   }
 
   async function pollUnreadCount() {
-    if (!auth.user.value) return
-    if (import.meta.client && document.visibilityState !== 'visible') return
+    const id = auth.user.value?.id
+    if (id === undefined || !isCurrentAccount(id) || polling || document.visibilityState !== 'visible') return
+    polling = true
     try {
       const res = await api.request<{ unread_count: number }>('notifications/unread-count')
-      const next = res.unread_count ?? 0
-      const prev = lastCount.value
-      unreadCount.value = next
-      lastCount.value = next
-      if (prev !== null && next > prev) {
-        await fetchRecent(true)
-        const newest = recentItems.value[0]
-        if (newest) emitPopups(newest)
+      if (!isCurrentAccount(id)) return
+      const previousCount = unreadCount.value
+      unreadCount.value = res.unread_count
+      if (!res.unread_count) {
+        lastAlertId ??= 0
+      } else if (lastAlertId === undefined || res.unread_count > previousCount) {
+        const result = await api.request<PaginatedResponse<HrmsNotification>>('notifications', {
+          query: { page: 1, page_size: 1, unread: true }
+        })
+        const newest = result.items[0]
+        if (!isCurrentAccount(id) || !newest) return
+        if (lastAlertId !== undefined && newest.notification_id > lastAlertId) emitPopups(newest)
+        lastAlertId = Math.max(lastAlertId ?? 0, newest.notification_id)
       }
     } catch {
-      // Ignore transient polling failures
+      // Retry on the next poll.
+    } finally {
+      polling = false
     }
   }
 
   async function markRead(item: HrmsNotification) {
-    if (item.is_read) return
+    const id = auth.user.value?.id
+    if (id === undefined || !isCurrentAccount(id) || item.is_read || markingIds.has(item.notification_id)) return
+    markingIds.add(item.notification_id)
     try {
-      await api.request(`notifications/${item.notification_id}/read`, { method: 'POST' })
+      await api.request(`notifications/${item.notification_id}/read`, { method: 'PATCH' })
+      if (!isCurrentAccount(id)) return
       recentItems.value = recentItems.value.map(entry =>
         entry.notification_id === item.notification_id ? { ...entry, is_read: true } : entry
       )
       unreadCount.value = Math.max(0, unreadCount.value - 1)
-      lastCount.value = unreadCount.value
+      await nuxtApp.runWithContext(() => refreshNuxtData(['notifications', 'notification-count']))
     } catch {
-      // Ignore transient mark-read failures
+      if (isCurrentAccount(id)) toast.add({ title: t('notificationsCenter.markError'), color: 'error' })
+    } finally {
+      markingIds.delete(item.notification_id)
     }
   }
 
@@ -176,7 +202,7 @@ export function useNotificationCenter() {
   }
 
   function startPolling() {
-    if (!import.meta.client || initialized.value) return
+    if (!import.meta.client || initialized.value || auth.user.value?.is_superuser) return
     initialized.value = true
     syncPermissionState()
     void pollUnreadCount()
@@ -185,7 +211,7 @@ export function useNotificationCenter() {
       if (document.visibilityState === 'visible') void pollUnreadCount()
     }
     document.addEventListener('visibilitychange', onVisibility)
-    timer = setInterval(() => {
+    const timer = setInterval(() => {
       void pollUnreadCount()
     }, POLL_INTERVAL_MS)
 
@@ -200,6 +226,7 @@ export function useNotificationCenter() {
     unreadCount,
     recentItems,
     loadingRecent,
+    recentError,
     desktopAlertsEnabled,
     browserPermission,
     fetchRecent,

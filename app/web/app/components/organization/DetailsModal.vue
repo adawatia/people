@@ -88,10 +88,12 @@ function submit() {
 <template>
   <UModal
     v-model:open="open"
-    class="people-form-modal"
+    class="organization-form-dialog"
+    scrollable
+    :transition="false"
     title="Edit organization details"
     description="Update company profile, address, and contact information."
-    :ui="{ content: 'max-w-2xl max-h-[90dvh]' }"
+    :ui="{ overlay: 'organization-form-overlay', content: 'max-w-2xl' }"
   >
     <template #body>
       <form
@@ -207,14 +209,14 @@ function submit() {
       </form>
     </template>
     <template #footer>
-      <div class="flex w-full items-center justify-between gap-3">
+      <div class="flex w-full flex-wrap items-center justify-between gap-3">
         <span
           v-if="organization.erp_id"
           class="text-xs text-muted"
         >
           ERP ID: <span class="font-mono">{{ organization.erp_id }}</span>
         </span>
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
           <UButton
             color="neutral"
             variant="ghost"

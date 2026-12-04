@@ -22,7 +22,6 @@ const workspaceDefinition = computed(() => workspace.definition.value || WORKSPA
 const sidebarCollapsed = useCookie<boolean>('people_sidebar_collapsed', { default: () => false, maxAge: 60 * 60 * 24 * 365, sameSite: 'lax' })
 const signingOut = ref(false)
 const toast = useToast()
-const pwa = usePWA()
 const workspaceLabel = (key: Workspace) => t(`workspaces.${key}.label`)
 const collapsedWorkspaceItems = computed(() => availableWorkspaces.value.map(key => ({
   label: workspaceLabel(key),
@@ -490,22 +489,7 @@ onMounted(() => {
         >{{ workspaceLabel(currentWorkspace) }}</span>
         <div class="platform-header-actions">
           <ClientOnly>
-            <UTooltip
-              v-if="pwa?.showInstallPrompt && !pwa?.isPWAInstalled"
-              :text="t('pwa.installAction')"
-            >
-              <UButton
-                icon="i-lucide-download"
-                color="primary"
-                variant="soft"
-                size="sm"
-                class="hidden lg:inline-flex"
-                :aria-label="t('pwa.installAction')"
-                @click="pwa?.install?.()"
-              >
-                {{ t('pwa.installAction') }}
-              </UButton>
-            </UTooltip>
+            <PwaInstallAction class="hidden lg:block" />
           </ClientOnly>
           <UTooltip :text="`${t('shell.searchPages')} (Ctrl+K)`">
             <UButton
@@ -544,7 +528,7 @@ onMounted(() => {
               :aria-current="route.path === '/help' ? 'page' : undefined"
             />
           </UTooltip>
-          <ShellNotificationBell />
+          <ShellNotificationBell v-if="!isTechnicalAdmin" />
           <ClientOnly>
             <UTooltip :text="t('shell.toggleColorMode')">
               <UColorModeButton class="platform-icon-button platform-desktop-control" />
@@ -622,15 +606,9 @@ onMounted(() => {
               :aria-label="t('shell.toggleColorMode')"
             />
           </ClientOnly>
-          <UButton
-            v-if="pwa?.showInstallPrompt && !pwa?.isPWAInstalled"
-            icon="i-lucide-download"
-            color="neutral"
-            variant="outline"
-            @click="pwa?.install?.()"
-          >
-            {{ t('pwa.installAction') }}
-          </UButton>
+          <ClientOnly>
+            <PwaInstallAction />
+          </ClientOnly>
         </div>
       </template>
     </ShellMobileNav>

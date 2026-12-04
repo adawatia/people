@@ -34,6 +34,8 @@ test('personal and management routes stay separate and approvals accept overtime
   assert.equal(canVisitWorkspace(employee, 'TEAM', '/approvals'), false)
   assert.equal(canVisitWorkspace(owner, 'HR', '/attendance'), false)
   assert.equal(canVisitWorkspace(technical, 'TECHNICAL', '/organization'), true)
+  assert.equal(canVisitWorkspace(technical, 'TECHNICAL', '/notifications'), false)
+  assert.equal(canVisitWorkspace(employee, 'MY', '/notifications'), true)
   assert.equal(canVisitWorkspace(employee, 'TECHNICAL', '/organization'), false)
 })
 
@@ -43,7 +45,7 @@ test('mobile bar promotes only destinations its role can open', () => {
     for (const path of paths) {
       assert.equal(canVisitWorkspace(mobileUsers[workspace], workspace, path), true, `${workspace} ${path}`)
     }
-    const accountPaths = workspace === 'TECHNICAL' ? ['/', '/profile', '/notifications'] : ['/', '/profile', '/settings', '/notifications']
+    const accountPaths = workspace === 'TECHNICAL' ? ['/', '/profile'] : ['/', '/profile', '/settings', '/notifications']
     assert.ok(accountPaths.every(reserved => !paths.includes(reserved)), `${workspace} leaves account pages in More`)
     assert.ok(mobileTabPaths(workspace).length <= 3, `${workspace} fits five slots with the header workspace switcher`)
   }

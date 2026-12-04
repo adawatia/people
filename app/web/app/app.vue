@@ -9,7 +9,7 @@ useHead({
     lang: () => locale.value || 'en'
   },
   meta: [
-    { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+    { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content' },
     { name: 'theme-color', content: '#1d613a' }
   ],
   link: [
@@ -32,6 +32,7 @@ useSeoMeta({
 
 <template>
   <UApp :locale="nuxtUiLocale">
+    <NuxtPwaManifest />
     <NuxtLoadingIndicator />
     <NuxtLayout>
       <NuxtPage />

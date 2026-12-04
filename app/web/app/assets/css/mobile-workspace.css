@@ -31,7 +31,6 @@
 .platform-mobile-workspace { display: none; }
 .platform-mobile-tab-list { display: flex; align-items: stretch; gap: 4px; width: 100%; max-width: 600px; margin-inline: auto; }
 .platform-mobile-preferences { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--people-border); }
-.mobile-tab-select { display: none; }
 .platform-mobile-links .platform-nav-link { min-height: 48px; font-size: 14px; }
 .profile-details-group h3 { padding: 12px 16px; border-bottom: 1px solid var(--people-border); background: var(--people-canvas); font-size: 14px; }
 .profile-detail { padding: 20px; }
@@ -146,9 +145,6 @@
   .list-pagination-summary [data-slot=label] { font-size: 12px; }
   .workforce-banner [data-slot=description] { font-size: 13px; line-height: 1.5; }
   .workforce-banner [data-slot=title] { font-size: 14px; }
-  .mobile-tab-select { display: block; width: 100%; min-width: 0; margin-top: 20px; }
-  .mobile-tab-select select { display: block; width: 100%; min-height: 48px; border: 1px solid var(--people-border); border-radius: 8px; padding: 0 40px 0 14px; background: var(--people-surface); color: var(--people-text); font: inherit; font-size: 16px; }
-  .people-page [data-page-tabs-mobile-select] { display: none; }
   .list-pagination-options { display: flex; min-height: 48px; align-items: center; gap: 8px; color: var(--people-muted); font-size: 13px; }
   .list-pagination-options summary { display: flex; min-height: 48px; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
   .list-pagination-options summary::-webkit-details-marker { display: none; }
@@ -159,7 +155,7 @@
   .list-controls--inset .list-controls-toolbar { align-items: flex-end; }
 }
 @media (max-width: 639px) {
-  .people-form-modal[data-slot=content] { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; transform: none; translate: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
+  .people-form-modal[data-slot=content] { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; animation: none; transform: none; translate: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
   .people-form-modal > [data-slot=header] { flex-shrink: 0; padding-right: 64px; }
   .people-form-modal > [data-slot=body] { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
   .people-form-modal > [data-slot=footer] { flex-shrink: 0; flex-wrap: wrap; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -185,7 +181,7 @@
 }
 
 @media (max-height: 500px) and (orientation: landscape) and (hover: none) {
-  .people-form-modal[data-slot=content] { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; transform: none; translate: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
+  .people-form-modal[data-slot=content] { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: 100dvh; animation: none; transform: none; translate: none; border-radius: 0; padding-top: env(safe-area-inset-top); }
   .people-form-modal > [data-slot=header] { flex-shrink: 0; padding-right: 64px; }
   .people-form-modal > [data-slot=body] { min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
   .people-form-modal > [data-slot=footer] { flex-shrink: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
@@ -226,4 +222,30 @@
   .organization-logo { max-width: 88px; }
   .organization-actions { flex-direction: column; }
   .organization-actions > :is(button, a) { width: 100%; flex: 0 0 auto; }
+}
+
+/* The overlay centers the form without translating the panel. */
+.organization-form-overlay {
+  --organization-dialog-gutter: 12px;
+  padding: max(var(--organization-dialog-gutter), env(safe-area-inset-top))
+    max(var(--organization-dialog-gutter), env(safe-area-inset-right))
+    max(var(--organization-dialog-gutter), env(safe-area-inset-bottom))
+    max(var(--organization-dialog-gutter), env(safe-area-inset-left));
+}
+.organization-form-dialog[data-slot=content] {
+  width: 100%;
+  max-height: 85vh;
+  max-height: calc(100dvh - max(var(--organization-dialog-gutter), env(safe-area-inset-top)) - max(var(--organization-dialog-gutter), env(safe-area-inset-bottom)));
+  min-width: 0;
+  overflow: hidden;
+}
+.organization-form-dialog > [data-slot=header],
+.organization-form-dialog > [data-slot=footer] { flex-shrink: 0; }
+.organization-form-dialog > [data-slot=header] { padding-inline-end: 64px; }
+.organization-form-dialog > [data-slot=body] { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 639px) {
+  .organization-form-dialog :is(input, textarea) { font-size: 16px; }
+}
+@media (min-width: 640px) {
+  .organization-form-overlay { --organization-dialog-gutter: 24px; }
 }

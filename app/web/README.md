@@ -110,8 +110,6 @@ pnpm preview
 
 ## Progressive Web App (PWA)
 
-The application includes an integrated service worker via `@vite-pwa/nuxt`:
-- **Offline Shell & Connectivity Banners**: Serves a responsive offline UI when connection drops and surfaces live offline/reconnected banners in the app shell.
-- **Installable**: Supports desktop and mobile "Add to Home Screen" with an in-app Install prompt, topbar Install button, and iOS Safari guidance.
-- **Update & Reload Prompt**: Surfaces an update banner when a new service worker is ready, with one-click reload (`updateServiceWorker(true)`).
-- **Cache Strategy**: Caches fonts and static icons with stale-while-revalidate policies.
+The production build generates a service worker and installation manifest through `@vite-pwa/nuxt`. An eligible browser can open its install prompt from the banner or More menu. Mobile users can also find manual installation instructions there. The banner stays hidden for seven days after dismissal.
+
+When an update is waiting, Reload activates the new worker and reloads the current page once it takes control. The app fetches HTML and API responses from the network. If an app navigation cannot reach the network, the worker serves the offline page. Development mode does not register a worker.

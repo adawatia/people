@@ -283,10 +283,9 @@ function departmentIsActive(department: Department) {
         </template>
       </UAccordion>
     </section>
-    <div
-      data-page-tabs
-      data-page-tabs-mobile-select
-      class="mt-7 flex gap-2 overflow-x-auto border-b border-[var(--people-border)]"
+    <PageCategoryTabs
+      :active="activeTab"
+      label="Organization category"
     >
       <button
         v-for="tab in [{ key: 'units', label: 'Units', icon: 'i-lucide-building-2' }, { key: 'departments', label: 'Departments', icon: 'i-lucide-network' }, { key: 'designations', label: 'Designations', icon: 'i-lucide-badge' }]"
@@ -299,18 +298,7 @@ function departmentIsActive(department: Department) {
       >
         <UIcon :name="tab.icon" />{{ tab.label }}
       </button>
-    </div>
-    <label class="mobile-tab-select">
-      <span class="sr-only">Organization category</span>
-      <select
-        :value="activeTab"
-        @change="activeTab = ($event.target as HTMLSelectElement).value as Tab"
-      >
-        <option value="units">Units</option>
-        <option value="departments">Departments</option>
-        <option value="designations">Designations</option>
-      </select>
-    </label>
+    </PageCategoryTabs>
     <ListControls
       v-model:search="list.search.value"
       v-model:sort-by="list.sortBy.value"

@@ -6,6 +6,7 @@ const {
   unreadCount,
   recentItems,
   loadingRecent,
+  recentError,
   desktopAlertsEnabled,
   browserPermission,
   fetchRecent,
@@ -85,7 +86,25 @@ watch(open, (isOpen) => {
           />
 
           <div
-            v-else-if="recentItems.length"
+            v-if="recentError && !loadingRecent"
+            class="px-4 py-4"
+            role="alert"
+          >
+            <p class="text-sm font-medium">
+              {{ t(recentItems.length ? 'notificationsCenter.refreshError' : 'notificationsCenter.loadError') }}
+            </p>
+            <UButton
+              class="mt-2"
+              size="xs"
+              variant="outline"
+              @click="fetchRecent()"
+            >
+              {{ t('notificationsCenter.retry') }}
+            </UButton>
+          </div>
+
+          <div
+            v-if="recentItems.length"
             class="max-h-80 divide-y divide-[var(--people-border)] overflow-y-auto"
           >
             <button
@@ -112,7 +131,7 @@ watch(open, (isOpen) => {
           </div>
 
           <div
-            v-else
+            v-else-if="!loadingRecent && !recentError"
             class="px-4 py-8 text-center"
           >
             <UIcon

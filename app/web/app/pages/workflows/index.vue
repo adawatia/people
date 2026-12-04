@@ -620,25 +620,9 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
 
     <template v-else>
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <label class="mobile-tab-select">
-          <span class="sr-only">Workflow type</span>
-          <select
-            :value="activeWorkflow"
-            @change="activeWorkflow = ($event.target as HTMLSelectElement).value as WorkflowType; resetBuilder()"
-          >
-            <option
-              v-for="wf in WORKFLOW_TYPES"
-              :key="wf"
-              :value="wf"
-            >
-              {{ t(`workflows.types.${wf}`) }} ({{ (assignments || []).filter(r => r.workflow_type === wf).length }})
-            </option>
-          </select>
-        </label>
-        <div
-          data-page-tabs
-          data-page-tabs-mobile-select
-          class="flex gap-2 overflow-x-auto border-b border-[var(--people-border)]"
+        <PageCategoryTabs
+          :active="activeWorkflow"
+          label="Workflow type"
         >
           <button
             v-for="wf in WORKFLOW_TYPES"
@@ -657,7 +641,7 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
               size="xs"
             />
           </button>
-        </div>
+        </PageCategoryTabs>
 
         <div class="inline-flex shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] p-1">
           <button
