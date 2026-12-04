@@ -8,6 +8,7 @@ export default defineNuxtPlugin(() => {
   const installed = ref(display.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone))
   const installEvent = shallowRef<InstallPromptEvent>()
   const waiting = shallowRef<ServiceWorker>()
+  const dismissedWorker = shallowRef<ServiceWorker>()
   const installing = ref(false)
   const updating = ref(false)
   const updateFailed = ref(false)
@@ -33,6 +34,10 @@ export default defineNuxtPlugin(() => {
     } finally {
       installing.value = false
     }
+  }
+
+  function dismissUpdate() {
+    dismissedWorker.value = waiting.value
   }
 
   function update() {
@@ -104,7 +109,8 @@ export default defineNuxtPlugin(() => {
         canPrompt: computed(() => Boolean(installEvent.value)),
         canInstall: computed(() => !installed.value && (installing.value || Boolean(installEvent.value) || (ready.value && (android || ios)))),
         installing,
-        waiting,
+        showUpdate: computed(() => Boolean(waiting.value && waiting.value !== dismissedWorker.value)),
+        dismissUpdate,
         updating,
         updateFailed,
         ios,

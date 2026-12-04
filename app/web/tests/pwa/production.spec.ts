@@ -23,11 +23,23 @@ test('production manifest, installation dismissal, and offline recovery', async 
   const response = await request.get('/manifest.webmanifest')
   expect(response.ok()).toBe(true)
   const manifest = await response.json()
-  expect(manifest).toMatchObject({ id: '/', display: 'standalone', start_url: '/' })
+  expect(manifest).toMatchObject({ id: '/', display: 'standalone', start_url: '/', orientation: 'portrait-primary' })
   for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBe(true)
 
   const banner = page.getByRole('region', { name: 'Install HR365°' })
-  await expect(banner).toBeVisible()
+  async function expectBannerBelowForm() {
+    await expect(banner).toBeVisible()
+    await expect(banner).toHaveCSS('position', 'static')
+    const form = (await page.locator('.auth-form').boundingBox())!
+    expect((await banner.boundingBox())!.y).toBeGreaterThan(form.y + form.height)
+  }
+
+  await expectBannerBelowForm()
+  await page.getByRole('link', { name: 'Technical administrator sign-in' }).click()
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expectBannerBelowForm()
+  await page.getByRole('link', { name: 'Employee sign-in' }).click()
+  await expect(page).toHaveURL(/\/login$/)
   await offerInstall()
   await banner.getByRole('button', { name: 'Not now' }).click()
   await page.reload()
@@ -83,6 +95,7 @@ test('a waiting worker reloads the app after taking control', async ({ page, bas
     })
     const banner = page.getByRole('region', { name: 'Update available' })
     await expect(banner).toBeVisible()
+    await expect(banner).toHaveCSS('position', 'static')
     const navigation = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
     await banner.getByRole('button', { name: 'Reload', exact: true }).click()
     await navigation

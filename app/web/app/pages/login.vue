@@ -202,7 +202,7 @@ async function afterMfa() {
           <AuthPasswordInput v-model="form.password" />
         </UFormField>
 
-        <div class="flex items-center justify-between min-h-[44px]">
+        <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-4">
           <UCheckbox
             v-model="rememberMe"
             label="Remember me"

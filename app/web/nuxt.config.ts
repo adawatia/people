@@ -127,7 +127,7 @@ export default defineNuxtConfig({
       theme_color: '#1d613a',
       background_color: '#f7f9f7',
       display: 'standalone',
-      orientation: 'any',
+      orientation: 'portrait-primary',
       start_url: '/',
       scope: '/',
       icons: [

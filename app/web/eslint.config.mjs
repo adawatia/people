@@ -52,7 +52,7 @@ const workspaceClasses = [
   '^organization-description$',
   '^organization-actions$',
   '^organization-form-(dialog|overlay)$',
-  '^pwa-banner$',
+  '^pwa-banner(--auth)?$',
   '^people-form-modal$',
   '^platform-desktop-control$',
   '^platform-mobile-brand$',

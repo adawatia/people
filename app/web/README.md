@@ -113,3 +113,5 @@ pnpm preview
 The production build generates a service worker and installation manifest through `@vite-pwa/nuxt`. An eligible browser can open its install prompt from the banner or More menu. Mobile users can also find manual installation instructions there. The banner stays hidden for seven days after dismissal.
 
 When an update is waiting, Reload activates the new worker and reloads the current page once it takes control. The app fetches HTML and API responses from the network. If an app navigation cannot reach the network, the worker serves the offline page. Development mode does not register a worker.
+
+The installed app uses upright portrait orientation on supported devices. Existing Android installations receive this setting when Chrome updates their installed manifest. On mobile sign-in screens, install and update notices sit below the form.
