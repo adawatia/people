@@ -22,6 +22,11 @@
 }
 
 :root {
+  --people-space-1: 4px;
+  --people-space-2: 8px;
+  --people-space-3: 12px;
+  --people-space-4: 16px;
+  --people-space-6: 24px;
   --ui-primary: #287448;
   --ui-bg: var(--people-surface);
   --ui-bg-muted: var(--people-canvas);

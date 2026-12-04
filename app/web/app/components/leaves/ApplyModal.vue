@@ -30,7 +30,7 @@ const emit = defineEmits<{
     description="The final day count is calculated by the leave policy."
   >
     <template #body>
-      <div class="mt-6 grid gap-5 sm:grid-cols-2">
+      <div class="leave-request-fields grid gap-5 sm:grid-cols-2">
         <UFormField
           class="sm:col-span-2"
           label="Leave type"
@@ -90,12 +90,12 @@ const emit = defineEmits<{
           />
         </UFormField>
       </div>
-      <div class="mt-5 grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 text-sm sm:grid-cols-3">
-        <div>
+      <div class="leave-balance-summary mt-5 grid gap-3 rounded-2xl bg-[var(--people-forest)] p-4 text-sm sm:grid-cols-3">
+        <div class="leave-balance-estimate">
           <p class="text-xs font-medium text-muted">
             Estimated request
           </p>
-          <p class="mt-1 font-semibold">
+          <p class="mt-1 text-lg font-semibold tabular-nums">
             {{ props.estimatedDays }} day{{ props.estimatedDays === 1 ? '' : 's' }}
           </p>
         </div>

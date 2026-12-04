@@ -264,6 +264,7 @@ async function rejectRequest() {
 
     <div
       data-page-tabs
+      data-page-tabs-mobile-select
       class="mt-7 flex gap-2 overflow-x-auto border-b border-[var(--people-border)]"
     >
       <button
@@ -297,6 +298,26 @@ async function rejectRequest() {
         <UIcon name="i-lucide-timer" />Overtime<span class="rounded-full bg-primary/10 px-2 py-0.5 text-xs">{{ overtimeQueueData?.total || 0 }}</span>
       </button>
     </div>
+    <label class="mobile-tab-select">
+      <span class="sr-only">Approval category</span>
+      <select
+        :value="activeTab"
+        @change="activeTab = ($event.target as HTMLSelectElement).value as ApprovalTab"
+      >
+        <option
+          v-if="canLeave"
+          value="leave"
+        >Leave ({{ leaveQueueData?.total || 0 }})</option>
+        <option
+          v-if="canWork"
+          value="work"
+        >Work arrangements ({{ workQueueData?.total || 0 }})</option>
+        <option
+          v-if="canOvertime"
+          value="overtime"
+        >Overtime ({{ overtimeQueueData?.total || 0 }})</option>
+      </select>
+    </label>
 
     <ListControls
       v-if="activeTab === 'leave'"

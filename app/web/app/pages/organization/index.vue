@@ -289,6 +289,7 @@ function departmentIsActive(department: Department) {
     </section>
     <div
       data-page-tabs
+      data-page-tabs-mobile-select
       class="mt-7 flex gap-2 overflow-x-auto border-b border-[var(--people-border)]"
     >
       <button
@@ -303,6 +304,17 @@ function departmentIsActive(department: Department) {
         <UIcon :name="tab.icon" />{{ tab.label }}
       </button>
     </div>
+    <label class="mobile-tab-select">
+      <span class="sr-only">Organization category</span>
+      <select
+        :value="activeTab"
+        @change="activeTab = ($event.target as HTMLSelectElement).value as Tab"
+      >
+        <option value="units">Units</option>
+        <option value="departments">Departments</option>
+        <option value="designations">Designations</option>
+      </select>
+    </label>
     <ListControls
       v-model:search="list.search.value"
       v-model:sort-by="list.sortBy.value"

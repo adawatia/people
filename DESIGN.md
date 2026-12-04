@@ -160,7 +160,6 @@ rounded:
 spacing:
   '4': 4px
   '8': 8px
-  '10': 10px
   '12': 12px
   '16': 16px
   '20': 20px
@@ -316,9 +315,11 @@ At 1024px and above, the fixed desktop sidebar is 248px wide (collapsible to 72p
 
 The desktop sticky header is at least 56px tall with 24px horizontal padding. It houses the sidebar toggle, global command search, notifications, theme mode toggle, and profile menu. Content uses 24px padding from 1024px, then 28px vertical / 32px horizontal from 1280px. Its maximum width is 1536px, expanding to 1640px from 1600px.
 
-Below 1024px, phones and tablets use a structural mobile shell: company identity, a labelled active workspace control, search and notifications in a compact header with a 64px minimum height and top safe-area padding. The bottom bar contains Home, up to three permitted task destinations, and More. Workspace selection and More use bottom drawers; appearance, language, and sign-out remain reachable through More. Content uses 20px top padding, 16px side gutters, and bottom clearance of 96px plus the device safe area. Bottom navigation has 8px vertical / 12px horizontal padding and safe-area clearance.
+Below 1024px, phones and tablets use a structural mobile shell: company identity, a labelled active workspace control, search and notifications in a compact header with a 64px minimum height and top safe-area padding. The bottom bar contains Home, up to three permitted task destinations, and More. Workspace selection and More use bottom drawers; appearance, language, and sign-out remain reachable through More. Content uses 20px top padding and 16px side gutters. Bottom clearance and focus scroll padding derive from the measured mobile navigation height, plus a 16px reading gap; the navigation measurement includes device safe-area padding.
 
-Below 768px, workforce lists use compact record presentations where implemented, while desktop tables retain their existing behavior. Shared record facts use two columns on phones and three from 640px; long content wraps rather than widening the viewport. Record identity and body sections use 16px padding, increasing to 20px from 640px. Dashboard sections use 16px gaps and panel padding on phones, with 14px summary-cell padding. Below 640px, workforce form dialogs fill the viewport (`100dvh`) with a scrolling body and accessible header/footer actions.
+Below 768px, workforce lists use compact record presentations where implemented, while desktop tables retain their existing behavior. Shared record facts use two columns on phones and three from 640px; DOM and visual order stay aligned, and long content wraps rather than widening the viewport. Record identity and body sections use 16px padding, increasing to 20px from 640px. Dashboard sections use 16px gaps and panel padding on phones, with 14px summary-cell padding. Below 640px, workforce form dialogs fill the viewport (`100dvh`) with a scrolling body and accessible header/footer actions; short touch landscape viewports use the same reachable full-height structure.
+
+Operational spacing uses a 4px base with 8px control gaps, 12px compact groups, 16px card padding and phone gutters, and 24px section separation. Routine category controls become labelled selects below 768px when tab labels would otherwise compete for width. Single-page result lists show the range and a compact page-size disclosure without disabled pagination controls. Routine MFA guidance is expandable on phones; offline and connection-error notices remain fully visible.
 
 Authentication surfaces use a 1600px outer container with `clamp(20px, 4vw, 72px)` padding: a two-column layout on desktop (story panel on the left, form capped at 440px on the right). Below 1024px, the story panel hides cleanly and the form takes center focus. Technical admin login (`/admin/login`) uses a single-column focused form without decorative distraction.
 
@@ -343,7 +344,7 @@ Icon containers use the 12px card radius with centered grid alignment. Region bo
 
 ### Navigation and Workspace Controls
 
-Navigation uses Lucide icons and familiar system sans. Hover applies canvas background; active/current route applies forest pastel background (`people-forest`) and forest ink (`people-forest-ink`) at weight 600 with `aria-current="page"`. Phone shell controls have at least 44px touch targets, bottom destinations have 52px minimum height with 22px icons and 11px labels, and drawer navigation rows have 48px minimum height. Desktop keeps its compact sidebar and header density.
+Navigation uses Lucide icons and familiar system sans. Hover applies canvas background; active/current route applies forest pastel background (`people-forest`) and forest ink (`people-forest-ink`) at weight 600 with `aria-current="page"`. Phone controls target 48px minimum touch dimensions, bottom destinations have 52px minimum height with 22px icons and 11px labels, and drawer navigation rows have 48px minimum height. Desktop keeps its compact sidebar and header density.
 
 ### Search, Appearance and Profile
 
@@ -355,19 +356,19 @@ Inputs and primary submit buttons are at least 48px tall. Password fields provid
 
 ### Tables and Lists
 
-Desktop data tables retain their compact rows and clear column headers. Phone workforce records prioritize identity, status, essential facts, notes, and available actions in flat bordered cards. Shared `RecordCard` exposes identity, body, and actions slots; domain components retain their own props, events, validation, and permission decisions. Action groups wrap, with 44px minimum button height and flexible phone widths.
+Desktop data tables use sentence-case headers, 14px body text, tabular numerals, 12px cell padding, and 48–56px minimum rows. Numeric values align right, long names and descriptions wrap, and row actions stay aligned in their own column. Report matrices retain their specialized sticky headers and identifier/total columns. Phone workforce records prioritize identity, status, essential facts, notes, and available actions in flat bordered cards. Shared `RecordCard` exposes identity, body, and actions slots; domain components retain their own props, events, validation, and permission decisions. Action groups wrap, with 48px minimum button height and flexible phone widths.
 
-List controls keep labelled search visible with a Filters trigger below 1024px. Advanced fields and sorting move into a Nuxt bottom drawer with a scrollable body, reset and close actions, and active filter count. Filters apply live; Close dismisses the drawer. Desktop keeps inline controls. Optional quick filters scroll horizontally; active state and reset remain visible. Numbered pagination displays at 640px and above, switching to compact Previous/Next on phones.
+List controls align labelled search, fields, and actions on desktop with flexible widths and a shared 40px control height. Active filter chips include readable values and individual clear actions; reset remains available. Below 1024px, search stays visible and advanced fields use a Nuxt bottom drawer with a scrollable body, reset and close actions, and active count. Filters apply live; Close dismisses the drawer. Optional quick filters scroll horizontally. Numbered pagination displays at 640px and above, switching to compact Previous/Next on phones only when multiple pages exist. One-page lists retain a labelled page-size disclosure.
 
 ### Request Feedback and Dialogs
 
-Network and mutation states display through consistent feedback components: loading skeletons, updating indicators that preserve existing data during background fetch, and error banners with explicit Retry triggers. Workforce forms retain validation and pending actions in Nuxt UI modals. Below 640px, full-height forms have square outer corners, safe-area padding, a scrolling body, and wrapping footer actions with 44px minimum height. Larger viewports keep the existing bounded modal presentation. Navigation drawers are capped at 80dvh and filter drawers at 85dvh.
+Network and mutation states display through consistent feedback components: loading skeletons, updating indicators that preserve existing data during background fetch, and error banners with explicit Retry triggers. Workforce forms retain validation and pending actions in Nuxt UI modals. Desktop dialogs use bounded 640px standard widths and scrollable bodies with visible action footers; complex workflow builders can use up to 960px. Below 640px, full-height forms have square outer corners, safe-area padding, a scrolling body, and wrapping footer actions with 48px minimum height. Navigation drawers are capped at 80dvh and filter drawers at 85dvh.
 
 ## Do's and Don'ts
 
 ### Do:
 - Do use implemented CSS variables (`var(--people-*)`, `var(--ui-*)`) for colors and tokens.
-- Do keep 44px minimum clickable/tappable touch targets for all interactive controls.
+- Do target 48px minimum touch dimensions for phone controls and keep desktop controls comfortably operable.
 - Do use structural phone navigation, visible search, live filter drawers, and readable record facts for frequent workforce tasks.
 - Do maintain visible keyboard focus outlines (`outline: 2px solid var(--ui-primary)`, `outline-offset: 2px`).
 - Do distinguish between initial loading, background updating, empty states, and errors with actionable retry paths.

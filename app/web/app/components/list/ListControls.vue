@@ -6,12 +6,15 @@ const props = withDefaults(defineProps<{
   searchPlaceholder?: string
   label?: string
   tableSorted?: boolean
+  inset?: boolean
+  activeFilters?: { key: string, label: string, value: string, onClear: () => void }[]
 }>(), {
   active: false,
   activeCount: 0,
   sorts: () => [],
   searchPlaceholder: 'Search records',
-  tableSorted: false
+  tableSorted: false,
+  inset: false
 })
 const search = defineModel<string>('search', { default: '' })
 const sortBy = defineModel<string>('sortBy', { default: '' })
@@ -39,6 +42,7 @@ async function clear() {
 <template>
   <section
     class="list-controls"
+    :class="{ 'list-controls--inset': inset }"
     :aria-label="label || t('common.listFilters')"
   >
     <div class="list-controls-toolbar">
@@ -164,6 +168,26 @@ async function clear() {
       :aria-label="t('common.quickFilters')"
     >
       <slot name="quick" />
+    </div>
+    <div
+      v-if="activeFilters?.length"
+      class="list-controls-chips"
+      :aria-label="t('common.activeFilters', { count: activeFilters.length })"
+    >
+      <span class="list-controls-chips-label">{{ t('common.activeFilters', { count: activeFilters.length }) }}</span>
+      <UButton
+        v-for="filter in activeFilters"
+        :key="filter.key"
+        class="list-controls-chip"
+        color="neutral"
+        variant="soft"
+        size="xs"
+        trailing-icon="i-lucide-x"
+        :aria-label="`${t('common.resetFilters')} ${filter.label}: ${filter.value}`"
+        @click="filter.onClear"
+      >
+        <span class="font-medium">{{ filter.label }}:</span> {{ filter.value }}
+      </UButton>
     </div>
     <p
       v-if="active"

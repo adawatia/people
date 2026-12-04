@@ -19,14 +19,15 @@ const roleLabel = computed(() => {
   }
 })
 const details = computed(() => [
-  { label: 'Full name', value: employee.value?.full_name || [user.value?.first_name, user.value?.last_name].filter(Boolean).join(' ') || user.value?.username },
-  { label: 'Employee code', value: employee.value?.employee_code || user.value?.employee_code },
   { label: 'Mobile number', value: employee.value?.phone_number || user.value?.mobile_number },
   { label: 'Official email', value: employee.value?.official_email || user.value?.email },
-  { label: 'Role', value: roleLabel.value },
   { label: 'Department', value: employee.value?.department_name },
   { label: 'Unit', value: employee.value?.unit_name },
   { label: 'Designation', value: employee.value?.designation_name || employee.value?.designation }
+])
+const detailGroups = computed(() => [
+  { label: 'Contact', details: details.value.slice(0, 2) },
+  { label: 'Employment', details: details.value.slice(2) }
 ])
 </script>
 
@@ -82,9 +83,6 @@ const details = computed(() => [
               Active account
             </UBadge>
           </div>
-          <p class="mt-1 text-sm text-muted">
-            {{ roleLabel }} · {{ user?.username }}
-          </p>
           <p class="mt-4 max-w-xl text-sm leading-6 text-muted">
             Your employment record is synchronized from ERP. Contact your HR team if a work or contact detail is incorrect.
           </p>
@@ -138,19 +136,31 @@ const details = computed(() => [
       </div>
       <div
         v-else
-        class="grid gap-px bg-[var(--people-border)] sm:grid-cols-2"
+        class="profile-details-grid bg-[var(--people-border)]"
       >
         <div
-          v-for="item in details"
-          :key="item.label"
-          class="bg-default p-5"
+          v-for="group in detailGroups"
+          :key="group.label"
+          class="profile-details-group"
         >
-          <p class="text-xs font-medium text-muted">
-            {{ item.label }}
-          </p>
-          <p class="mt-1 break-words text-sm font-semibold">
-            {{ item.value || 'Not available' }}
-          </p>
+          <h3>{{ group.label }}</h3>
+          <dl
+            class="grid gap-px sm:grid-cols-2"
+            :class="{ 'sm:grid-cols-3': group.label === 'Employment' }"
+          >
+            <div
+              v-for="item in group.details"
+              :key="item.label"
+              class="profile-detail bg-default"
+            >
+              <dt class="profile-detail-label font-medium text-muted">
+                {{ item.label }}
+              </dt>
+              <dd class="profile-detail-value break-words font-semibold">
+                {{ item.value || 'Not available' }}
+              </dd>
+            </div>
+          </dl>
         </div>
       </div>
     </section>
