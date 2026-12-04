@@ -72,7 +72,7 @@ async function markAll() {
   <div class="people-page mx-auto max-w-4xl">
     <DataFeedback
       :pending="pending"
-      :error="error"
+      :error="undefined"
       :has-data="Boolean(notifications)"
     />
     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -114,18 +114,35 @@ async function markAll() {
         </UButton>
       </template>
     </ListControls>
-    <UAlert
-      v-if="error"
-      class="mt-5"
-      color="warning"
-      variant="soft"
-      icon="i-lucide-bell-off"
-      title="Updates could not be loaded"
-      description="We couldn’t check for new updates right now. Please try again in a moment."
-      :actions="[{ label: 'Refresh notifications', onClick: () => refresh() }]"
-    />
     <section
-      v-else
+      v-if="error"
+      class="notification-error mt-5"
+      role="alert"
+      aria-live="assertive"
+    >
+      <UIcon
+        name="i-lucide-bell-off"
+        class="notification-error-icon"
+        aria-hidden="true"
+      />
+      <div class="notification-error-copy">
+        <h2>{{ notifications ? 'Couldn’t refresh notifications' : 'Couldn’t load notifications' }}</h2>
+        <p>{{ notifications ? 'Your previously loaded notifications are shown below.' : 'Try again to load your notifications.' }}</p>
+      </div>
+      <UButton
+        class="notification-retry"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-refresh-cw"
+        :loading="pending"
+        :disabled="pending"
+        @click="refresh()"
+      >
+        Retry
+      </UButton>
+    </section>
+    <section
+      v-if="notifications || pending"
       class="people-card workforce-panel mt-5 overflow-hidden"
     >
       <ListSkeleton
