@@ -1,3 +1,11 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
+const offlinePage = '/offline.html'
+const offlineRevision = createHash('sha256')
+  .update(readFileSync(new URL('./public/offline.html', import.meta.url)))
+  .digest('hex')
+
 const securityHeaders = {
   'content-security-policy': `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -44,6 +52,7 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
+    '/sw.js': { headers: { 'cache-control': 'no-cache' } },
     '/erp/docs': { headers: apiDocsSecurityHeaders },
     '/erp/redoc': { headers: apiDocsSecurityHeaders },
     '/docs': { headers: apiDocsSecurityHeaders },
@@ -109,7 +118,9 @@ export default defineNuxtConfig({
 
   pwa: {
     registerType: 'prompt',
+    injectRegister: false,
     manifest: {
+      id: '/',
       name: 'HR365°',
       short_name: 'HR365°',
       description: 'Calm clarity for everyday work.',
@@ -141,16 +152,21 @@ export default defineNuxtConfig({
       ]
     },
     workbox: {
-      navigateFallback: '/offline.html',
-      navigateFallbackDenylist: [/^\/erp(?:\/|$)/, /^\/api\//, /^\/docs$/, /^\/redoc$/, /^\/openapi\.json$/],
-      globPatterns: ['**/*.{js,css,html,png,svg,ico,woff2}'],
+      clientsClaim: true,
+      navigateFallback: null,
+      globPatterns: ['**/*.{js,css,png,svg,ico,woff2}'],
+      // Nuxt rewrites globbed HTML URLs. Preserve the static fallback's extension.
+      additionalManifestEntries: [{ url: offlinePage, revision: offlineRevision }],
       runtimeCaching: [
         {
-          urlPattern: /^\/api\//,
-          handler: 'NetworkOnly'
+          urlPattern: ({ request, url, sameOrigin }) => sameOrigin
+            && request.mode === 'navigate'
+            && !/^\/(?:api|erp|docs|redoc|openapi\.json)(?:\/|$)/.test(url.pathname),
+          handler: 'NetworkOnly',
+          options: { precacheFallback: { fallbackURL: offlinePage } }
         },
         {
-          urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/,
+          urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/brand/') && /\.(?:png|jpg|jpeg|svg|gif|webp)$/.test(url.pathname),
           handler: 'StaleWhileRevalidate',
           options: {
             cacheName: 'hr365-media-cache',
@@ -163,8 +179,7 @@ export default defineNuxtConfig({
       ]
     },
     client: {
-      installPrompt: true,
-      periodicSyncForUpdates: 3600
+      registerPlugin: false
     },
     devOptions: {
       enabled: false,

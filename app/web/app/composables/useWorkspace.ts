@@ -59,7 +59,7 @@ const WORKSPACE_ROUTES: Record<Workspace, WorkspaceRouteRule[]> = {
     { path: '/organization', permissions: ['employee.view'] },
     { path: '/profile' }, { path: '/settings' }, { path: '/notifications' }, { path: '/help' }
   ],
-  TECHNICAL: [{ path: '/' }, { path: '/organization' }, { path: '/settings' }, { path: '/profile' }, { path: '/notifications' }, { path: '/help' }]
+  TECHNICAL: [{ path: '/' }, { path: '/organization' }, { path: '/settings' }, { path: '/profile' }, { path: '/help' }]
 }
 
 // Destinations promoted to the mobile bottom bar, in order. Everything else

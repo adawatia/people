@@ -20,7 +20,7 @@ async function openPlatform(page: Page, technical = false, userOverrides: Partia
   await page.getByLabel('Password', { exact: true }).fill('synthetic-password')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Search pages', exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).last()).toBeVisible()
+  if (!technical) await expect(page.getByRole('heading', { name: 'Notifications', exact: true }).last()).toBeVisible()
   await expect(page.locator('.nuxt-loading-indicator')).toHaveCSS('opacity', '0')
 }
 
@@ -94,6 +94,11 @@ test('technical sidebar excludes workforce links', async ({ page }) => {
   await expect(nav.getByRole('link', { name: 'System administration' })).toBeVisible()
   await expect(nav.getByRole('link', { name: 'Employees' })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Leave' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Notifications', exact: true })).toHaveCount(0)
+  await expect(page).not.toHaveURL(/notifications/)
+  await page.getByRole('button', { name: 'Search pages', exact: true }).click()
+  await page.getByPlaceholder('Search pages', { exact: true }).fill('Notifications')
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Notifications' })).toHaveCount(0)
 })
 
 test('sidebar collapse persists, workspaces remain accessible and sign-out handles failure', async ({ page }) => {
@@ -171,4 +176,82 @@ test('single-workspace sidebar omits redundant workspace section and signout is 
   await page.getByRole('button', { name: 'Collapse sidebar' }).click()
   await expect(page.getByRole('button', { name: /Switch workspace:/ })).toHaveCount(0)
   await expect(signOut).toBeVisible()
+})
+
+test('organization forms fit a phone and keep their actions visible', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await openPlatform(page, true)
+  const organization = { id: 1, name: 'Preview company', short_name: 'PC', created_at: '2025-01-01T00:00:00Z' }
+  await page.route('**/api/hrms/org/organization', route => route.fulfill({ json: organization }))
+  await page.route('**/api/hrms/org/units?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.route('**/api/hrms/designations/?*', route => route.fulfill({ json: { items: [], total: 0 } }))
+  await page.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('dialog').getByRole('link', { name: 'Organization', exact: true }).click()
+
+  const categories = page.getByRole('group', { name: 'Organization category' })
+  await expect(categories.getByRole('button', { name: 'Units', pressed: true })).toBeVisible()
+  await categories.getByRole('button', { name: 'Designations' }).click()
+  await expect(categories.getByRole('button', { name: 'Designations', pressed: true })).toBeVisible()
+  await expect(categories.locator('select')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Update logo' }).click()
+  const logo = page.getByRole('dialog', { name: 'Company logo' })
+  await expect(logo.getByLabel(/Upload PNG/)).toBeVisible()
+  await expect(logo.getByRole('button', { name: 'Save logo' })).toBeInViewport()
+  const logoBox = await logo.boundingBox()
+  expect(logoBox?.height).toBeLessThan(520)
+  expect(logoBox?.x).toBeGreaterThan(0)
+  await page.screenshot({ path: testInfo.outputPath('logo-dialog.png') })
+  await logo.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Edit details' }).click()
+  const details = page.getByRole('dialog', { name: 'Edit organization details' })
+  await page.setViewportSize({ width: 360, height: 460 })
+  await expect(details.getByRole('button', { name: 'Save details' })).toBeInViewport()
+  await details.getByLabel('Website').fill('example.invalid')
+  await expect(details.getByRole('button', { name: 'Save details' })).toBeInViewport()
+  await expect(details.getByRole('button', { name: 'Close' })).toBeInViewport()
+  const detailsBox = await details.boundingBox()
+  expect(detailsBox?.x).toBeGreaterThan(0)
+  expect(detailsBox!.x + detailsBox!.width).toBeLessThanOrEqual(360)
+  await page.screenshot({ path: testInfo.outputPath('details-dialog.png') })
+})
+
+test('notifications distinguish empty, unread and failed requests', async ({ page }) => {
+  await openPlatform(page)
+  await expect(page.getByText('No notifications yet', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mark all read' })).toHaveCount(0)
+  let working = false
+  await page.route(url => url.pathname === '/api/hrms/notifications', route => working
+    ? route.fulfill({ json: { items: [], total: 0 } })
+    : route.fulfill({ status: 503, json: {} }))
+  await page.getByRole('button', { name: 'Unread', exact: true }).click()
+  await expect(page.getByText('Couldn’t refresh notifications')).toBeVisible()
+  working = true
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByText('No unread notifications')).toBeVisible()
+})
+
+test('opening a notification from the bell uses the read endpoint', async ({ page }) => {
+  await openPlatform(page)
+  const item = {
+    notification_id: 151,
+    title: 'Leave request approved',
+    message: 'Your leave request was approved.',
+    notification_type: 'leave',
+    created_at: new Date().toISOString(),
+    is_read: false
+  }
+  await page.route(url => url.pathname === '/api/hrms/notifications', route => route.fulfill({
+    json: { items: [item], total: 1 }
+  }))
+  await page.route('**/api/hrms/notifications/151/read', async (route) => {
+    expect(route.request().method()).toBe('PATCH')
+    item.is_read = true
+    await route.fulfill({ json: item })
+  })
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click()
+  const markRead = page.waitForResponse(response => response.url().endsWith('/notifications/151/read'))
+  await page.getByRole('button', { name: /Leave request approved/ }).click()
+  expect((await markRead).ok()).toBe(true)
 })

@@ -455,6 +455,8 @@
     "installDescription": "तेज़ लॉन्च और ऐप जैसे अनुभव के लिए HR365° को अपने डिवाइस में जोड़ें।",
     "installAction": "ऐप इंस्टॉल करें",
     "notNow": "अभी नहीं",
+    "updateFailed": "अपडेट पूरा नहीं हुआ। फिर से लोड करें।",
+    "browserInstallDescription": "ब्राउज़र मेनू खोलें और ऐप इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें।",
     "iosInstallDescription": "Safari में Share बटन दबाएँ, फिर “Add to Home Screen” चुनें।"
   },
   "notificationsCenter": {
@@ -465,8 +467,12 @@
     "desktopEnabledDesc": "नई सूचनाएँ आने पर आपको पॉप-अप अलर्ट मिलेंगे।",
     "desktopBlockedTitle": "सूचनाएँ अवरुद्ध हैं",
     "desktopBlockedDesc": "डेस्कटॉप अलर्ट सक्षम करने के लिए ब्राउज़र सेटिंग में इस साइट के लिए सूचनाओं की अनुमति दें।",
-    "emptyTitle": "कोई हालिया सूचना नहीं",
+    "emptyTitle": "अभी कोई सूचना नहीं है",
     "emptyDesc": "नए अपडेट और अनुमोदन अलर्ट यहाँ दिखाई देंगे।",
+    "loadError": "सूचनाएँ लोड नहीं हो सकीं",
+    "refreshError": "सूचनाएँ रीफ़्रेश नहीं हो सकीं",
+    "retry": "फिर से कोशिश करें",
+    "markError": "सूचना को पढ़ा हुआ चिह्नित नहीं कर सके",
     "viewAll": "सभी सूचनाएँ देखें"
   },
   "banners": {

@@ -455,6 +455,8 @@
     "installDescription": "Add HR365° to your device for faster launch and an app-like workspace.",
     "installAction": "Install app",
     "notNow": "Not now",
+    "updateFailed": "The update did not finish. Try reloading again.",
+    "browserInstallDescription": "Open your browser menu and look for Install app or Add to Home screen.",
     "iosInstallDescription": "Tap the Share button in Safari, then choose “Add to Home Screen”."
   },
   "notificationsCenter": {
@@ -465,8 +467,12 @@
     "desktopEnabledDesc": "You will receive pop-up alerts when new notifications arrive.",
     "desktopBlockedTitle": "Notifications blocked",
     "desktopBlockedDesc": "Allow notifications for this site in your browser settings to enable desktop alerts.",
-    "emptyTitle": "No recent notifications",
+    "emptyTitle": "No notifications yet",
     "emptyDesc": "New updates and approval alerts will appear here.",
+    "loadError": "Couldn’t load notifications",
+    "refreshError": "Couldn’t refresh notifications",
+    "retry": "Retry",
+    "markError": "Couldn’t mark notification as read",
     "viewAll": "View all notifications"
   },
   "banners": {

@@ -6,6 +6,7 @@ import type { HrmsNotification } from '#shared/types/notification'
 useSeoMeta({ title: 'Notifications' })
 const api = useHrmsApi()
 const toast = useToast()
+const { unreadCount } = useNotificationCenter()
 const list = useListState({ filter: 'all' })
 const filter = list.field('filter')
 const markingAll = ref(false)
@@ -16,6 +17,13 @@ const { data: rawCounts, refresh: refreshCounts } = await useAsyncData('notifica
 const counts = useRetainedData(rawCounts)
 const visible = computed(() => notifications.value?.items || [])
 const unread = computed(() => counts.value?.unread_count || 0)
+watch(rawCounts, (value) => {
+  if (value) unreadCount.value = value.unread_count
+}, { immediate: true })
+const filtered = computed(() => Boolean(list.query.value.search))
+const emptyTitle = computed(() => filtered.value
+  ? 'No matching notifications'
+  : filter.value === 'unread' ? 'No unread notifications' : 'No notifications yet')
 const iconFor = (type: string) => type.includes('leave') ? 'i-lucide-calendar-days' : type.includes('attendance') ? 'i-lucide-calendar-check-2' : type.includes('overtime') ? 'i-lucide-timer' : 'i-lucide-bell'
 const timeAgo = (value?: string | null) => {
   if (!value) return '—'
@@ -83,7 +91,7 @@ async function markAll() {
           Approvals, attendance alerts, and account updates in one place.
         </p>
       </div><UButton
-        v-if="unread"
+        v-if="unread > 0 && notifications && !error"
         color="neutral"
         variant="soft"
         icon="i-lucide-check-check"
@@ -102,7 +110,7 @@ async function markAll() {
     >
       <template #quick>
         <UButton
-          v-for="option in [{ key: 'all', label: 'All' }, { key: 'unread', label: `Unread (${unread})` }]"
+          v-for="option in [{ key: 'all', label: 'All' }, { key: 'unread', label: unread > 0 ? `Unread (${unread})` : 'Unread' }]"
           :key="option.key"
           size="sm"
           :variant="filter === option.key ? 'soft' : 'ghost'"
@@ -142,18 +150,18 @@ async function markAll() {
       </UButton>
     </section>
     <section
-      v-if="notifications || pending"
+      v-if="pending || visible.length || (notifications && !error)"
       class="people-card workforce-panel mt-5 overflow-hidden"
     >
       <ListSkeleton
-        v-if="pending && !notifications"
+        v-if="pending && !visible.length"
         variant="rows"
         :count="5"
       />
       <ListEmptyState
         v-else-if="!error && !visible.length"
-        :title="list.active.value ? 'No matching notifications' : 'You’re all caught up'"
-        description="New notifications will appear here when they are available."
+        :title="emptyTitle"
+        :description="filtered ? 'Try a different search.' : filter === 'unread' ? 'You’re all caught up.' : 'New notifications will appear here.'"
         :filtered="list.active.value"
         icon="i-lucide-bell"
         @reset="list.clear"
@@ -216,7 +224,7 @@ async function markAll() {
       </div>
     </section>
     <ListPagination
-      v-if="notifications"
+      v-if="notifications?.total"
       v-model:page="list.page.value"
       v-model:page-size="list.pageSize.value"
       :total="notifications?.total || 0"

@@ -14,6 +14,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const toast = useToast()
+const uploadId = useId()
 const logoPreviewBroken = ref(false)
 
 const logoPreviewSrc = computed(() => {
@@ -70,7 +71,10 @@ function submitLogo() {
 <template>
   <UModal
     v-model:open="open"
-    class="people-form-modal"
+    class="organization-form-dialog"
+    scrollable
+    :transition="false"
+    :ui="{ overlay: 'organization-form-overlay' }"
     :title="t('organization.branding.modalTitle')"
     :description="t('organization.branding.modalDescription')"
   >
@@ -101,14 +105,21 @@ function submitLogo() {
           </div>
         </div>
 
-        <UFormField :label="t('organization.branding.uploadLabel')">
+        <div class="space-y-1.5">
+          <label
+            :for="uploadId"
+            class="block text-sm font-medium"
+          >
+            {{ t('organization.branding.uploadLabel') }}
+          </label>
           <input
+            :id="uploadId"
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            class="block w-full cursor-pointer rounded-lg border border-[var(--people-border)] bg-[var(--people-canvas)] px-3 py-2 text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+            class="block min-h-11 w-full cursor-pointer rounded-lg border border-[var(--people-border)] bg-[var(--people-canvas)] px-3 py-2 text-xs text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
             @change="handleLogoFileChange"
           >
-        </UFormField>
+        </div>
 
         <UFormField :label="t('organization.branding.urlLabel')">
           <UInput
@@ -131,8 +142,7 @@ function submitLogo() {
         >
           {{ t('organization.branding.removeLogo') }}
         </UButton>
-        <span v-else />
-        <div class="flex gap-2">
+        <div class="ml-auto flex flex-wrap justify-end gap-2">
           <UButton
             color="neutral"
             variant="ghost"
