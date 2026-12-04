@@ -22,15 +22,30 @@ const props = defineProps<{
 const emit = defineEmits<{
   openGroup: [label: string]
   signOut: []
+  heightChange: [height: number]
 }>()
 
 const route = useRoute()
 const workspace = useWorkspace()
 const { t } = useI18n()
+const navRoot = useTemplateRef<HTMLElement>('navRoot')
+let navObserver: ResizeObserver | undefined
+
+onMounted(() => {
+  const nav = navRoot.value
+  if (!nav) return
+  const reportHeight = () => emit('heightChange', Math.ceil(nav.getBoundingClientRect().height))
+  reportHeight()
+  navObserver = new ResizeObserver(reportHeight)
+  navObserver.observe(nav)
+})
+
+onBeforeUnmount(() => navObserver?.disconnect())
 </script>
 
 <template>
   <nav
+    ref="navRoot"
     class="platform-mobile-nav"
     aria-label="Mobile navigation"
   >

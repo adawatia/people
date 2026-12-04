@@ -208,6 +208,7 @@ async function confirmCancellation() {
           v-model:search="list.search.value"
           v-model:sort-by="list.sortBy.value"
           v-model:sort-order="list.sortOrder.value"
+          inset
           :active="list.active.value"
           :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
           search-placeholder="Search requests"
@@ -326,6 +327,7 @@ async function confirmCancellation() {
         v-model:search="list.search.value"
         v-model:sort-by="list.sortBy.value"
         v-model:sort-order="list.sortOrder.value"
+        inset
         :active="list.active.value"
         :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
         search-placeholder="Search name or code"

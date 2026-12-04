@@ -11,11 +11,13 @@ const isOnline = ref(true)
 const reconnected = ref(false)
 const mfaBannerDismissed = ref(true)
 const mfaEnabled = ref(true)
+const mfaExpanded = ref(false)
 
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined
 
 onMounted(async () => {
   isOnline.value = navigator.onLine
+  mfaExpanded.value = window.matchMedia('(min-width: 640px)').matches
   try {
     const raw = localStorage.getItem(MFA_BANNER_DISMISS_KEY)
     if (!raw) {
@@ -102,19 +104,39 @@ function dismissMfaBanner() {
         :title="t('banners.onlineTitle')"
       />
 
-      <UAlert
+      <details
         v-if="showMfaBanner"
-        class="workforce-banner"
-        color="info"
-        variant="soft"
-        icon="i-lucide-shield-alert"
-        :title="t('banners.mfaTitle')"
-        :description="t('banners.mfaDescription')"
-        :actions="[
-          { label: t('banners.reviewSecurity'), to: workspace.link('/settings'), color: 'primary', variant: 'soft', size: 'xs' },
-          { label: t('banners.dismiss'), color: 'neutral', variant: 'ghost', size: 'xs', onClick: dismissMfaBanner }
-        ]"
-      />
+        class="workforce-banner rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] p-4 text-[var(--people-text)]"
+        :open="mfaExpanded"
+        @toggle="mfaExpanded = ($event.currentTarget as HTMLDetailsElement).open"
+      >
+        <summary class="flex min-h-11 list-none items-center gap-2">
+          <UIcon
+            name="i-lucide-shield-alert"
+            class="size-5 shrink-0 text-[var(--ui-primary)]"
+          />
+          <span>{{ t('banners.mfaTitle') }}</span>
+        </summary>
+        <p>{{ t('banners.mfaDescription') }}</p>
+        <div class="workforce-banner-actions">
+          <UButton
+            :to="workspace.link('/settings')"
+            color="primary"
+            variant="soft"
+            size="sm"
+          >
+            {{ t('banners.reviewSecurity') }}
+          </UButton>
+          <UButton
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            @click="dismissMfaBanner"
+          >
+            {{ t('banners.dismiss') }}
+          </UButton>
+        </div>
+      </details>
     </div>
   </ClientOnly>
 </template>

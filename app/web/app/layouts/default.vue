@@ -47,8 +47,12 @@ async function signOut() {
 }
 const mobileOpen = ref(false)
 const mobileGroup = ref('More')
+const platformShellRoot = useTemplateRef<HTMLElement>('platformShellRoot')
 const globalSearchOpen = ref(false)
 const globalSearchQuery = ref('')
+function updateMobileNavHeight(height: number) {
+  platformShellRoot.value?.style.setProperty('--people-mobile-nav-height', `${height}px`)
+}
 const isTechnicalAdmin = computed(() => Boolean(auth.user.value?.is_superuser))
 const { branding: orgBranding, refreshBranding } = useOrgBranding()
 const organizationName = computed(() => orgBranding.value.name)
@@ -236,6 +240,7 @@ onMounted(() => {
 
 <template>
   <div
+    ref="platformShellRoot"
     class="platform-shell"
     :class="{ 'platform-shell--collapsed': sidebarCollapsed }"
   >
@@ -595,6 +600,7 @@ onMounted(() => {
       :workspace-label="workspaceLabel"
       @open-group="openMobileGroup"
       @sign-out="signOut"
+      @height-change="updateMobileNavHeight"
     >
       <template #preferences>
         <div class="platform-mobile-preferences">

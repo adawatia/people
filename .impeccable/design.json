@@ -1186,7 +1186,7 @@
   ],
   "narrative": {
     "northStar": "The Calm Botanical Workspace",
-    "overview": "Emploi (\"HR made calm\") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses familiar system sans and a compact desktop shell. On phones and tablets, structural navigation, visible search, and readable record cards make frequent workforce tasks comfortable without changing the established forest green identity.\n\nThis design system records the established frontend design across every existing surface: authentication, shared platform shell, responsive dashboards, lists, filters, forms, and Nuxt UI dialogs. Existing routes, APIs, role boundaries, and ERP master data rules remain authoritative; presentation refinements polish clarity without modifying business logic.",
+    "overview": "Emploi (\"HR made calm\") pairs quiet, organic forest greens with clean neutral surfaces to deliver an unhurried, reassuring environment for high-frequency workforce operations. Authentication couples warm paper and ink with editorial display typography and a balanced, informative story composition. The platform workspace uses familiar system sans and a compact desktop shell. On phones and tablets, structural navigation, visible search, 4px-based spacing, readable record cards, and 48px touch targets make frequent workforce tasks comfortable without changing the established forest green identity.\n\nResponsive operational patterns keep the mobile shell clearance tied to its measured navigation height, align card facts with their reading order, replace crowded category tabs with labelled selects, and omit inert pagination controls on single-page lists. Existing routes, APIs, role boundaries, and ERP master data rules remain authoritative; presentation refinements polish clarity without modifying business logic.",
     "keyCharacteristics": [
       "Muted forest green palette (`--color-brand-700: #1d613a`, `--ui-primary: #287448`) paired with tranquil paper/canvas neutrals.",
       "Strict door distinction: dedicated workforce entrance (`/login`) and isolated technical administration entrance (`/admin/login`).",
@@ -1207,7 +1207,7 @@
     ],
     "dos": [
       "Do use implemented CSS variables (`var(--people-*)`, `var(--ui-*)`) for colors and tokens.",
-      "Do keep 44px minimum clickable/tappable touch targets for all interactive controls.",
+      "Do target 48px minimum touch dimensions for phone controls and keep desktop controls comfortably operable.",
       "Do use structural phone navigation, visible search, live filter drawers, and readable record facts for frequent workforce tasks.",
       "Do maintain visible keyboard focus outlines (`outline: 2px solid var(--ui-primary)`, `outline-offset: 2px`).",
       "Do distinguish between initial loading, background updating, empty states, and errors with actionable retry paths.",

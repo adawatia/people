@@ -112,6 +112,12 @@ for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 4
       await expect(page.locator('.people-page')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width}`).toBe(true)
       expect(errors, name).toEqual([])
+      if (width === 390 && ['Reports', 'Shifts'].includes(name)) {
+        await expect(page.locator('.people-page [data-page-tabs]')).toBeVisible()
+      }
+      if (width === 390 && ['Approvals', 'Organization', 'Workflows'].includes(name)) {
+        await expect(page.locator('.people-page .mobile-tab-select')).toBeVisible()
+      }
       if (width === 390 || width === 1366) {
         await page.addStyleTag({ content: '#nuxt-devtools-container{display:none!important}' })
         await page.mouse.move(0, 0)
@@ -120,7 +126,12 @@ for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 4
       }
       if (name === 'Approvals' && (width === 390 || width === 1366)) {
         await page.screenshot({ path: `../../.impeccable/review/${width === 390 ? 'mobile' : 'desktop'}-${theme}.png`, fullPage: true, animations: 'disabled' })
+        if (theme === 'light') await page.screenshot({ path: `../../.impeccable/review/${width === 390 ? 'mobile' : 'desktop'}.png`, fullPage: true, animations: 'disabled' })
       }
+      if (name === 'Reports' && width === 390) await page.screenshot({ path: `../../.impeccable/review/mobile-reports-${theme}.png`, fullPage: true, animations: 'disabled' })
+      if (name === 'Shifts' && width === 390) await page.screenshot({ path: `../../.impeccable/review/mobile-shifts-${theme}.png`, fullPage: true, animations: 'disabled' })
+      if (name === 'Profile' && width === 390) await page.screenshot({ path: '../../.impeccable/review/mobile-profile.png', fullPage: true, animations: 'disabled' })
+      if (name === 'Profile' && width === 1366) await page.screenshot({ path: '../../.impeccable/review/desktop-profile.png', fullPage: true, animations: 'disabled' })
       if (name === 'Employees') {
         await page.locator('.people-page').getByRole('link', { name: /Preview Employee/ }).first().click()
         await expect(page.locator('.people-page h1')).toContainText('Preview Employee')
@@ -166,10 +177,24 @@ test('mobile filter drawer preserves selection and hides empty pagination', asyn
   await expect(filtersBtn).toBeVisible()
   await filtersBtn.click()
   await expect(page.getByRole('dialog', { name: 'Filter leave approvals' })).toBeVisible()
-  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click()
+  const filterDialog = page.getByRole('dialog')
+  await filterDialog.getByRole('button', { name: 'Close', exact: true }).first().click()
   await expect(filtersBtn).toBeFocused()
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(1)
-  await page.getByRole('button', { name: /Overtime/i }).click()
+  const pageSizeDisclosure = page.locator('.list-pagination-options')
+  const pageSizeSummary = pageSizeDisclosure.locator('summary')
+  await expect(pageSizeSummary).toHaveText('Rows per page: 25')
+  expect(await pageSizeSummary.evaluate(el => getComputedStyle(el).minHeight)).toBe('48px')
+  await pageSizeDisclosure.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: '../../.impeccable/review/page-size-closed.png', fullPage: false, animations: 'disabled' })
+  await pageSizeSummary.click()
+  await expect(pageSizeDisclosure.locator('select')).toBeVisible()
+  await page.screenshot({ path: '../../.impeccable/review/page-size-open.png', fullPage: false, animations: 'disabled' })
+  await pageSizeDisclosure.locator('select').selectOption('50')
+  const category = page.getByLabel('Approval category')
+  await expect(category).toBeVisible()
+  expect(await category.evaluate(el => getComputedStyle(el).minHeight)).toBe('48px')
+  await category.selectOption('overtime')
   await expect(page.getByRole('navigation', { name: 'Results pagination' })).toHaveCount(0)
 })
 test('executive validation, clear/reset and exception pagination', async ({ page }) => {

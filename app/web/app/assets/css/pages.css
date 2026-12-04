@@ -21,7 +21,7 @@
 @media (max-width: 767px) {
   .people-page { width: 100%; }
   .people-page > .flex { flex-wrap: wrap; }
-  .people-page :is(button, input, select, [role=combobox]), .people-page a:has(> [data-slot=leadingIcon]), .people-page [data-slot=base]:is(a), .people-page [role=tab] { min-height: 44px; }
+  .people-page :is(button, input, select, [role=combobox]), .people-page a:has(> [data-slot=leadingIcon]), .people-page [data-slot=base]:is(a), .people-page [role=tab] { min-height: 48px; }
   .people-page input[type=checkbox], .people-page input[type=radio] { min-height: auto; }
   .people-page table tbody tr { height: 56px; }
   .people-page .min-w-44 { min-width: 0; }

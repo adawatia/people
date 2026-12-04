@@ -30,7 +30,7 @@ watch([() => props.total, () => props.loading], () => {
       <UFormField
         :label="t('common.rowsPerPage')"
         orientation="horizontal"
-        class="shrink-0 sm:order-3"
+        class="shrink-0 sm:order-3 max-sm:hidden"
       >
         <USelect
           v-model="pageSize"
@@ -40,9 +40,28 @@ watch([() => props.total, () => props.loading], () => {
           class="w-20 max-sm:min-h-11"
         />
       </UFormField>
+      <details class="list-pagination-options sm:hidden">
+        <summary>{{ t('common.rowsPerPage') }}: {{ pageSize }}</summary>
+        <select
+          v-model.number="pageSize"
+          :disabled="loading"
+          :aria-label="t('common.rowsPerPage')"
+        >
+          <option
+            v-for="size in [10, 25, 50, 100]"
+            :key="size"
+            :value="size"
+          >
+            {{ size }}
+          </option>
+        </select>
+      </details>
     </div>
 
-    <div class="hidden items-center justify-center sm:order-2 sm:flex">
+    <div
+      v-if="pages > 1"
+      class="hidden items-center justify-center sm:order-2 sm:flex"
+    >
       <UPagination
         v-model:page="page"
         :total="total"
@@ -52,7 +71,10 @@ watch([() => props.total, () => props.loading], () => {
       />
     </div>
 
-    <div class="flex w-full items-center justify-between gap-2 sm:hidden">
+    <div
+      v-if="pages > 1"
+      class="flex w-full items-center justify-between gap-2 sm:hidden"
+    >
       <UButton
         variant="outline"
         color="neutral"

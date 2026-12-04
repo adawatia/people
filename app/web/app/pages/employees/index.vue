@@ -218,10 +218,6 @@ const data = useRetainedData(rawData)
           </table>
         </div>
       </div>
-      <div
-        v-if="(data?.total_pages || 1) > 1"
-        class="flex justify-end border-t border-[var(--people-border)] p-4"
-      />
     </section>
     <ListPagination
       v-if="data"
