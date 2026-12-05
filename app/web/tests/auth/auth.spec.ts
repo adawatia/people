@@ -196,3 +196,44 @@ test('successful sign-in and MFA preserve redirect and forced password change', 
   await page.getByRole('button', { name: 'Verify and sign in' }).click()
   await expect(page).toHaveURL(/\/settings\?change-password=1$/)
 })
+
+for (const path of ['/login', '/admin/login']) {
+  for (const width of [360, 427]) {
+    test(`${path} stays in place through first render at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      let releaseScripts!: () => void
+      const scriptsReady = new Promise<void>((resolve) => {
+        releaseScripts = resolve
+      })
+      await page.route('**/_nuxt/**', async (route) => {
+        if (route.request().resourceType() === 'script') await scriptsReady
+        await route.continue()
+      })
+
+      const heading = page.getByRole('heading', { level: 1 })
+      const field = page.getByLabel(/Mobile number or username|Technical username/)
+      let firstPaint
+      try {
+        await page.goto(path, { waitUntil: 'commit' })
+        await expect(heading).toBeVisible()
+        await expect(field).toHaveCSS('font-size', '16px')
+        firstPaint = await heading.boundingBox()
+      } finally {
+        releaseScripts()
+      }
+
+      await expect(page.locator('button.auth-theme-toggle')).toBeVisible()
+      const hydrated = await heading.boundingBox()
+      expect(Math.abs(hydrated!.y - firstPaint!.y)).toBeLessThanOrEqual(1)
+      expect(Math.abs(hydrated!.x - firstPaint!.x)).toBeLessThanOrEqual(1)
+
+      await page.setViewportSize({ width, height: 320 })
+      expect(Math.abs((await heading.boundingBox())!.y - hydrated!.y)).toBeLessThanOrEqual(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      const submit = page.getByRole('button', { name: 'Sign in', exact: true })
+      await submit.scrollIntoViewIfNeeded()
+      await expect(submit).toBeInViewport()
+    })
+  }
+}

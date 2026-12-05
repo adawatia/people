@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import type { AttendanceRecord } from '#shared/types/attendance'
 import type { PaginatedResponse } from '#shared/types/pagination'
+import type { ListSort } from '~/composables/useListState'
 
 const props = defineProps<{
   records: PaginatedResponse<AttendanceRecord> | null | undefined
   pending: boolean
   error: unknown
   monthLabel: string
+  sort: ListSort
+  filtered: boolean
 }>()
 
 const emit = defineEmits<{
   refresh: []
+  reset: []
+  sort: [sort: ListSort]
 }>()
-
-const sortBy = defineModel<string>('sortBy', { default: '' })
-const sortOrder = defineModel<string>('sortOrder', { default: 'desc' })
 
 const { formatDuration } = useFormatting()
 </script>
@@ -56,16 +58,16 @@ const { formatDuration } = useFormatting()
                 Employee ID
               </th>
               <ListSortableTh
-                v-model:sort-by="sortBy"
-                v-model:sort-order="sortOrder"
+                :sort="sort"
                 label="Date"
                 column="attendance_date"
+                @sort="emit('sort', $event)"
               />
               <ListSortableTh
-                v-model:sort-by="sortBy"
-                v-model:sort-order="sortOrder"
+                :sort="sort"
                 label="Status"
                 column="status"
+                @sort="emit('sort', $event)"
               />
               <th class="text-right">
                 Worked
@@ -157,11 +159,12 @@ const { formatDuration } = useFormatting()
         Showing {{ props.records?.items.length || 0 }} of {{ props.records?.total || 0 }} records for {{ props.monthLabel }}. Use Reports for aggregated attendance analysis.
       </p>
     </div>
-    <div
+    <ListEmptyState
       v-else
-      class="p-10 text-center text-sm text-muted"
-    >
-      No attendance records are visible in this scope for {{ props.monthLabel }}.
-    </div>
+      title="No attendance records found"
+      :description="`No attendance records are visible in this scope for ${props.monthLabel}.`"
+      :filtered="filtered"
+      @reset="emit('reset')"
+    />
   </section>
 </template>

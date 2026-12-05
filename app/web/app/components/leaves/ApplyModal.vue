@@ -43,32 +43,19 @@ const emit = defineEmits<{
             :filters="{ is_active: true }"
           />
         </UFormField>
-        <UFormField
-          label="From"
+        <ListDateEntry
+          v-model="form.from_date"
+          label="Start date"
+          :min="localDateKey()"
           required
-        >
-          <UInput
-            v-model="form.from_date"
-            class="w-full"
-            type="date"
-            size="xl"
-            :min="localDateKey()"
-          />
-        </UFormField>
-        <UFormField
-          label="To"
-          :error="props.estimatedDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
+        />
+        <ListDateEntry
+          v-model="form.to_date"
+          label="End date"
+          :min="form.from_date || localDateKey()"
+          :disabled="form.half_day"
           required
-        >
-          <UInput
-            v-model="form.to_date"
-            class="w-full"
-            type="date"
-            size="xl"
-            :min="form.from_date"
-            :disabled="form.half_day"
-          />
-        </UFormField>
+        />
         <label class="sm:col-span-2 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--people-border)] p-4">
           <UCheckbox v-model="form.half_day" />
           <span>
@@ -86,7 +73,7 @@ const emit = defineEmits<{
             v-model="form.reason"
             class="w-full"
             :rows="4"
-            placeholder="Give your approver enough context."
+            placeholder="Reason for leave"
           />
         </UFormField>
       </div>

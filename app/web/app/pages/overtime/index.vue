@@ -15,15 +15,15 @@ async function copyOvertimeId(id: number) {
 }
 const employeeId = computed(() => auth.user.value?.employee_id)
 const selfService = computed(() => workspace.current.value === 'MY')
-const list = useListState({ month: localDateKey().slice(0, 7), status: 'ALL', sort_order: 'desc' })
-const selectedMonth = list.field('month')
+const defaultMonth = localDateKey().slice(0, 7)
+const list = useListState({ month: defaultMonth, status: 'ALL', sort_order: 'desc' }, '', { sortable: ['attendance_date', 'status'] })
+const { month: selectedMonth, dates, hasRange, bounds, setMonth } = useRecordPeriod(list, defaultMonth)
 const statusFilter = list.field('status')
 const search = list.search
 const { data: rawData, pending, error, refresh } = await useAsyncData('my-overtime', async (_app, { signal }) => {
   if (selfService.value && !employeeId.value) return null
   const parts = selectedMonth.value.split('-').map(Number)
-  const hasMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth.value)
-  const summaryRequest = selfService.value && employeeId.value && hasMonth
+  const summaryRequest = selfService.value && employeeId.value && !hasRange.value
     ? api.request<OvertimeSummary>(`overtime/employee/${employeeId.value}/summary`, { query: { year: parts[0], month: parts[1] } })
     : Promise.resolve(null)
   const recordsRequest = api.request<OvertimePage>('overtime/', {
@@ -31,13 +31,12 @@ const { data: rawData, pending, error, refresh } = await useAsyncData('my-overti
       employee_id: selfService.value ? employeeId.value : undefined,
       ...list.query.value,
       status: statusFilter.value === 'ALL' ? undefined : statusFilter.value,
-      from_date: hasMonth ? `${selectedMonth.value}-01` : undefined,
-      to_date: hasMonth ? `${selectedMonth.value}-${new Date(parts[0]!, parts[1]!, 0).getDate()}` : undefined
+      ...bounds.value
     }
   })
   const [summary, records] = await Promise.all([summaryRequest, recordsRequest])
   return { summary, records }
-}, { watch: [employeeId, selectedMonth, selfService, statusFilter, list.query] })
+}, { watch: [employeeId, selectedMonth, bounds, hasRange, selfService, statusFilter, list.query] })
 const data = useRetainedData(rawData)
 const filtered = computed(() => data.value?.records.items || [])
 const hours = (minutes?: number | null) => typeof minutes === 'number' && !Number.isNaN(minutes) ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : '0h 0m'
@@ -77,17 +76,15 @@ const overtimeChartOption = computed<ECOption>(() => ({
         </p>
       </div>
       <div class="flex flex-wrap items-end gap-2">
-        <UFormField label="Month">
-          <UInput
-            v-model="selectedMonth"
-            type="month"
-            min="2000-01"
-            max="2100-12"
-            aria-label="Overtime month"
-            icon="i-lucide-calendar-range"
-            class="w-full sm:w-48"
-          />
-        </UFormField>
+        <ListPeriodFilter
+          :month="selectedMonth"
+          :from="dates.from.value"
+          :to="dates.to.value"
+          :has-range="hasRange"
+          :label="t('common.periodMonth')"
+          @month="setMonth"
+          @range="dates.apply"
+        />
         <UButton
           v-if="list.active.value"
           variant="outline"
@@ -119,7 +116,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
     />
     <template v-if="(selfService ? employeeId : true) && (data || pending)">
       <DashboardSummary
-        v-if="selfService"
+        v-if="selfService && !hasRange"
         label="Overtime summary"
         class="mt-6"
         variant="compact"
@@ -132,7 +129,7 @@ const overtimeChartOption = computed<ECOption>(() => ({
         ]"
       />
       <section
-        v-if="selfService"
+        v-if="selfService && !hasRange"
         class="people-card workforce-panel mt-7 p-5 sm:px-6"
       >
         <h3 class="font-semibold">
@@ -166,12 +163,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
         </div>
         <ListControls
           v-model:search="search"
-          v-model:sort-by="list.sortBy.value"
-          v-model:sort-order="list.sortOrder.value"
           :active="list.active.value"
-          :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
-          :search-placeholder="selfService ? 'Search overtime' : 'Search name or code'"
-          table-sorted
+          :active-count="list.activeCount.value"
+          search-placeholder="Search employee name or code"
+          :search-placeholder-mobile="selfService ? 'Search overtime' : 'Search employees'"
           @clear="list.clear"
         >
           <template #quick>
@@ -266,10 +261,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
                 <tr>
                   <th>{{ selfService ? 'Reference' : 'Employee' }}</th>
                   <ListSortableTh
-                    v-model:sort-by="list.sortBy.value"
-                    v-model:sort-order="list.sortOrder.value"
+                    :sort="list.sort.value"
                     label="Date"
                     column="attendance_date"
+                    @sort="list.setSort"
                   />
                   <th class="text-right">
                     Calculated
@@ -278,10 +273,10 @@ const overtimeChartOption = computed<ECOption>(() => ({
                     Approved
                   </th>
                   <ListSortableTh
-                    v-model:sort-by="list.sortBy.value"
-                    v-model:sort-order="list.sortOrder.value"
+                    :sort="list.sort.value"
                     label="Status"
                     column="status"
+                    @sort="list.setSort"
                   />
                   <th class="text-right">
                     Actions

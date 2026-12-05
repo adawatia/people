@@ -48,6 +48,9 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
       >
         <div class="auth-form-content">
           <slot />
+          <ClientOnly>
+            <PwaUpdatePrompt inline-on-mobile />
+          </ClientOnly>
         </div>
       </section>
     </main>

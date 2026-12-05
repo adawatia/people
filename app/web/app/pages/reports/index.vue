@@ -6,18 +6,37 @@ useSeoMeta({ title: () => t('reports.title') })
 
 const chartTheme = useChartTheme()
 const api = useHrmsApi()
-const list = useListState({ sort_order: 'asc' })
+const list = useListState({ unit_id: '0', department_id: '0', sort_order: 'asc' }, '', { preserve: ['tab'] })
 const auth = useAuth()
 const workspace = useWorkspace()
+const canChooseScope = computed(() => auth.scopeType.value === 'ORGANIZATION')
+const unit = list.field('unit_id')
+const department = list.field('department_id')
+const unitId = computed({
+  get: () => Number(unit.value) || 0,
+  set: (value) => { void list.update({ unit_id: value, department_id: 0 }) }
+})
+const departmentId = computed({
+  get: () => Number(department.value) || 0,
+  set: (value) => { department.value = String(value) }
+})
+const scopeQuery = computed(() => canChooseScope.value
+  ? { unit_id: unitId.value || undefined, department_id: departmentId.value || undefined }
+  : {})
 
 const canAttendanceReport = computed(() => auth.hasPermission('reports.attendance'))
 const canLeaveReport = computed(() => auth.hasPermission('reports.leave'))
-const tab = ref<'attendance' | 'leave'>(canAttendanceReport.value ? 'attendance' : 'leave')
+const reportTab = list.field('tab')
+const tab = computed(() => {
+  if (reportTab.value === 'leave' && canLeaveReport.value) return 'leave'
+  return canAttendanceReport.value ? 'attendance' : 'leave'
+})
 const defaultMonth = localDateKey().slice(0, 7)
 const defaultYear = String(new Date().getFullYear())
 const month = list.field('month', defaultMonth)
+const yearField = list.field('year', defaultYear)
 const year = computed({
-  get: () => Number(list.field('year', defaultYear).value) || new Date().getFullYear(),
+  get: () => Number(yearField.value) || new Date().getFullYear(),
   set: (value) => {
     const parsed = Number(value)
     if (Number.isInteger(parsed) && parsed >= 2000 && parsed <= 2100) {
@@ -35,7 +54,7 @@ const { data: rawData, pending, error, refresh } = await useLazyAsyncData(dataKe
     return {
       attendance: await api.request<AttendanceMatrix>('reports/attendance-matrix', {
         signal,
-        query: { ...list.query.value, year: yearValue, month: monthValue }
+        query: { ...list.query.value, ...scopeQuery.value, year: yearValue, month: monthValue }
       }),
       leave: null
     }
@@ -45,12 +64,16 @@ const { data: rawData, pending, error, refresh } = await useLazyAsyncData(dataKe
     attendance: null,
     leave: await api.request<LeaveSummary>('reports/leave-summary', {
       signal,
-      query: { ...list.query.value, year: year.value }
+      query: { ...list.query.value, ...scopeQuery.value, year: year.value }
     })
   }
-}, { watch: [tab, month, year, list.query] })
+}, { watch: [tab, month, year, list.query, scopeQuery] })
 
 const data = useRetainedData(rawData)
+const currentReport = computed(() => tab.value === 'attendance' ? data.value?.attendance : data.value?.leave)
+const activeCount = computed(() => Number(Boolean(list.search.value.trim() || list.query.value.search))
+  + Number(tab.value === 'attendance' ? month.value !== defaultMonth : year.value !== Number(defaultYear))
+  + (canChooseScope.value ? Number(Boolean(unitId.value)) + Number(Boolean(departmentId.value)) : 0))
 
 const days = computed(() => Array.from({ length: data.value?.attendance?.total_days_in_month || 0 }, (_, index) => index + 1))
 
@@ -149,62 +172,88 @@ const leaveChartOption = computed<ECOption>(() => {
           {{ t('reports.subtitle') }}
         </p>
       </div>
-      <UFormField :label="tab === 'attendance' ? t('reports.fields.month') : t('reports.fields.year')">
-        <UInput
-          v-if="tab === 'attendance'"
-          v-model="month"
-          type="month"
-          icon="i-lucide-calendar-range"
-        />
-        <UInput
-          v-else
-          v-model.number="year"
-          type="number"
-          :min="2020"
-          :max="2100"
-          icon="i-lucide-calendar"
-        />
-      </UFormField>
+      <ListDateEntry
+        v-if="tab === 'attendance'"
+        v-model="month"
+        :label="t('reports.fields.month')"
+        precision="month"
+        min="2000-01"
+        max="2100-12"
+        required
+      />
+      <ListDateEntry
+        v-else
+        :model-value="String(year)"
+        :label="t('reports.fields.year')"
+        precision="year"
+        min="2000"
+        max="2100"
+        required
+        @update:model-value="year = Number($event)"
+      />
     </div>
 
-    <div
-      data-page-tabs
-      class="mt-6 flex gap-2 border-b border-[var(--people-border)]"
+    <PageCategoryTabs
+      :active="tab"
+      label="Report category"
     >
       <button
         v-if="auth.hasPermission('reports.attendance')"
         type="button"
-        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
-        :class="tab === 'attendance' ? 'border-primary text-primary' : 'border-transparent text-muted'"
+        class="flex items-center gap-2"
         :aria-pressed="tab === 'attendance'"
-        @click="tab = 'attendance'"
+        @click="reportTab = 'attendance'"
       >
-        {{ t('reports.tabs.attendance') }}
+        <UIcon
+          name="i-lucide-calendar-days"
+          aria-hidden="true"
+        />{{ t('reports.tabs.attendance') }}
       </button>
       <button
         v-if="auth.hasPermission('reports.leave')"
         type="button"
-        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
-        :class="tab === 'leave' ? 'border-primary text-primary' : 'border-transparent text-muted'"
+        class="flex items-center gap-2"
         :aria-pressed="tab === 'leave'"
-        @click="tab = 'leave'"
+        @click="reportTab = 'leave'"
       >
-        {{ t('reports.tabs.leave') }}
+        <UIcon
+          name="i-lucide-clipboard-list"
+          aria-hidden="true"
+        />{{ t('reports.tabs.leave') }}
       </button>
-    </div>
+    </PageCategoryTabs>
 
     <ListControls
       v-model:search="list.search.value"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
-      :active="list.active.value"
-      :sorts="[
-        { label: t('reports.sorts.employeeCode'), value: 'employee_code' },
-        { label: t('reports.sorts.name'), value: 'name' }
-      ]"
+      :active="activeCount > 0"
+      :active-count="activeCount"
       :search-placeholder="t('reports.searchPlaceholder')"
+      :search-placeholder-mobile="t('reports.searchMobile')"
       @clear="list.clear"
-    />
+    >
+      <template
+        v-if="canChooseScope"
+        #default
+      >
+        <UFormField label="Unit">
+          <RemoteSelect
+            v-model="unitId"
+            endpoint="org/units"
+            label="All units"
+            clearable
+          />
+        </UFormField>
+        <UFormField label="Department">
+          <RemoteSelect
+            v-model="departmentId"
+            endpoint="org/departments"
+            label="All departments"
+            clearable
+            :filters="{ unit_id: unitId || undefined }"
+          />
+        </UFormField>
+      </template>
+    </ListControls>
 
     <UAlert
       v-if="error"
@@ -221,6 +270,13 @@ const leaveChartOption = computed<ECOption>(() => {
     >
       <USkeleton class="h-96" />
     </div>
+
+    <ListEmptyState
+      v-else-if="!pending && !error && currentReport && !currentReport.items.length"
+      :title="t('reports.noResults')"
+      :filtered="activeCount > 0"
+      @reset="list.clear"
+    />
 
     <section
       v-else-if="tab === 'attendance' && data?.attendance"

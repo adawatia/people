@@ -21,7 +21,7 @@ function employeeActions(employee: Employee) {
 async function copyEmployeeCode(code: string) {
   await copyText(code, `Copied ${code}`)
 }
-const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', sort_order: 'asc' })
+const list = useListState({ status: 'ACTIVE', unit_id: '0', department_id: '0', designation_id: '0', sort_order: 'asc' }, '', { sortable: ['name', 'status'] })
 const search = list.search
 const status = list.field('status')
 const unitId = computed({ get: () => Number(list.field('unit_id').value), set: (value) => {
@@ -30,7 +30,12 @@ const unitId = computed({ get: () => Number(list.field('unit_id').value), set: (
 const departmentId = computed({ get: () => Number(list.field('department_id').value), set: (value) => {
   void list.update({ department_id: value })
 } })
-const { data: rawData, pending, error, refresh } = await useAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, status] })
+const designation = list.field('designation_id')
+const designationId = computed({
+  get: () => Number(designation.value) || 0,
+  set: (value) => { designation.value = String(value) }
+})
+const { data: rawData, pending, error, refresh } = await useAsyncData('employees', (_app, { signal }) => api.request<EmployeePage>('employees/', { signal, query: { ...list.query.value, unit_id: unitId.value || undefined, department_id: departmentId.value || undefined, designation_id: designationId.value || undefined, status: status.value === 'ALL' ? undefined : status.value } }), { watch: [list.query, unitId, departmentId, designationId, status] })
 const data = useRetainedData(rawData)
 // ERP owns employee records; authorized HR can separately recover login access.
 </script>
@@ -60,12 +65,10 @@ const data = useRetainedData(rawData)
     </div>
     <ListControls
       v-model:search="search"
-      v-model:sort-by="list.sortBy.value"
-      v-model:sort-order="list.sortOrder.value"
       :active="list.active.value"
-      :sorts="[{ label: 'Employee code', value: 'employee_code' }, { label: 'Name', value: 'name' }, { label: 'Status', value: 'status' }]"
-      search-placeholder="Search name, code, email"
-      table-sorted
+      :active-count="list.activeCount.value"
+      search-placeholder="Search by name, code, or email"
+      search-placeholder-mobile="Search employees"
       @clear="list.clear"
     >
       <UFormField label="Unit">
@@ -83,6 +86,14 @@ const data = useRetainedData(rawData)
           label="All departments"
           clearable
           :filters="{ unit_id: unitId || undefined }"
+        />
+      </UFormField>
+      <UFormField label="Designation">
+        <RemoteSelect
+          v-model="designationId"
+          endpoint="designations/"
+          label="All designations"
+          clearable
         />
       </UFormField>
       <UFormField label="Status">
@@ -152,10 +163,10 @@ const data = useRetainedData(rawData)
             <thead>
               <tr>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Employee"
                   column="name"
+                  @sort="list.setSort"
                 />
                 <th>
                   Role
@@ -167,11 +178,11 @@ const data = useRetainedData(rawData)
                   Type
                 </th>
                 <ListSortableTh
-                  v-model:sort-by="list.sortBy.value"
-                  v-model:sort-order="list.sortOrder.value"
+                  :sort="list.sort.value"
                   label="Status"
                   column="status"
                   align="right"
+                  @sort="list.setSort"
                 />
               </tr>
             </thead>

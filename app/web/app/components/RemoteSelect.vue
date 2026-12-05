@@ -7,11 +7,12 @@ defineOptions({ inheritAttrs: false })
 const props = defineProps<{ endpoint: string, label: string, filters?: Record<string, unknown>, clearable?: boolean }>()
 const model = defineModel<number>({ default: 0 })
 const api = useHrmsApi()
-const root = useTemplateRef('root')
+const trigger = useTemplateRef('trigger')
+const selectionId = useId()
 async function clearSelection() {
   model.value = 0
   await nextTick()
-  root.value?.querySelector('button')?.focus()
+  trigger.value?.triggerRef?.focus()
 }
 const search = ref('')
 const debounced = ref('')
@@ -36,25 +37,60 @@ const lookupKey = computed(() => {
   return `lookup:${instanceId}`
 })
 const { data, pending, error, refresh } = useLazyAsyncData(lookupKey, (_app, { signal }) => api.request<PaginatedResponse<{ id: number, name: string }>>(props.endpoint, { signal, query: { ...props.filters, page: page.value, page_size: 25, search: debounced.value || undefined } }), { watch: [page, debounced, () => props.filters] })
-const selected = ref<{ id: number, name: string }>()
-watch([model, data], () => {
-  if (model.value === 0) {
+type Option = { id: number, name: string }
+
+const selected = shallowRef<Option>()
+const resolving = ref(false)
+const itemEndpoints = new Set(['org/units', 'org/departments', 'designations'])
+let cachedEndpoint = ''
+watch([model, () => props.endpoint, data], async ([value, endpoint, response], _old, onCleanup) => {
+  const item = response?.items.find(option => option.id === value)
+  if (item) {
+    cachedEndpoint = endpoint
+    selected.value = item
+  } else if (!value || cachedEndpoint !== endpoint || selected.value?.id !== value) {
     selected.value = undefined
-    return
   }
-  const item = data.value?.items.find(item => item.id === model.value)
-  if (item) selected.value = item
-})
-const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value && !data.value?.items.some(item => item.id === selected.value?.id) ? [selected.value] : []), ...(data.value?.items || [])])
+  resolving.value = false
+  const path = endpoint.replace(/\/$/, '')
+  if (!value || selected.value || !response || !itemEndpoints.has(path)) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  resolving.value = true
+  try {
+    const option = await api.request<Option>(`${path}/${value}`, { signal: controller.signal })
+    if (!controller.signal.aborted) {
+      cachedEndpoint = endpoint
+      selected.value = option
+    }
+  } catch {
+    // Keep the saved ID and let the user choose or clear the unavailable option.
+  } finally {
+    if (!controller.signal.aborted) resolving.value = false
+  }
+}, { immediate: true })
+const items = computed(() => [
+  { id: 0, name: props.label },
+  ...(selected.value && !data.value?.items.some(item => item.id === selected.value?.id) ? [selected.value] : []),
+  ...(data.value?.items || [])
+])
+const selectedName = computed(() => model.value
+  ? selected.value?.name || (resolving.value || pending.value ? '…' : t('common.lookupSelectedUnavailable'))
+  : props.label)
+const lookupSearchInput = computed(() => ({
+  'placeholder': t('common.lookupSearch'),
+  'aria-label': t('common.lookupSearch')
+}))
+const showPagination = computed(() => page.value > 1 || Boolean(data.value?.has_next))
 </script>
 
 <template>
   <div
-    ref="root"
     class="people-remote-select"
     :class="$attrs.class"
   >
     <USelectMenu
+      ref="trigger"
       v-bind="$attrs"
       v-model="model"
       v-model:search-term="search"
@@ -62,10 +98,20 @@ const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value &
       value-key="id"
       label-key="name"
       :ignore-filter="true"
-      :loading="pending"
+      :loading="pending || resolving"
+      :search-input="lookupSearchInput"
+      :content="{ align: 'start', collisionPadding: 8 }"
+      :ui="{ content: 'remote-options', itemLabel: 'whitespace-normal break-words leading-normal' }"
+      :aria-describedby="model ? selectionId : undefined"
       :aria-label="label"
       class="min-w-0 flex-1"
     >
+      <span
+        :id="selectionId"
+        class="min-w-0 whitespace-normal break-words text-left leading-normal"
+      >
+        {{ selectedName }}
+      </span>
       <template #content-bottom>
         <UAlert
           v-if="error"
@@ -73,7 +119,10 @@ const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value &
           color="error"
           :actions="[{ label: t('common.retry'), onClick: () => refresh() }]"
         />
-        <div class="flex items-center justify-between gap-2 border-t border-default p-2">
+        <div
+          v-if="showPagination"
+          class="flex shrink-0 items-center justify-between gap-2 border-t border-default p-2"
+        >
           <UButton
             :aria-label="t('common.previousOptions')"
             icon="i-lucide-chevron-left"
@@ -92,15 +141,19 @@ const items = computed(() => [{ id: 0, name: props.label }, ...(selected.value &
         </div>
       </template>
     </USelectMenu>
-    <UButton
+    <UTooltip
       v-if="clearable && model !== 0"
-      type="button"
-      icon="i-lucide-x"
-      color="neutral"
-      variant="ghost"
-      :aria-label="t('common.clearSelection', { label })"
-      class="min-h-11 min-w-11 justify-center"
-      @click="clearSelection"
-    />
+      :text="t('common.clearSelection', { label })"
+    >
+      <UButton
+        type="button"
+        icon="i-lucide-x"
+        color="neutral"
+        variant="ghost"
+        :aria-label="t('common.clearSelection', { label })"
+        class="min-h-11 min-w-11 justify-center"
+        @click="clearSelection"
+      />
+    </UTooltip>
   </div>
 </template>

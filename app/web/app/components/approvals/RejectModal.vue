@@ -32,7 +32,7 @@ const emit = defineEmits<{
             v-model="reason"
             class="w-full"
             :rows="4"
-            placeholder="Explain why this request cannot be approved."
+            placeholder="Reason for rejection"
           />
         </UFormField>
         <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

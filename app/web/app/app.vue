@@ -2,6 +2,7 @@
 import { en, hi } from '@nuxt/ui/locale'
 
 const { locale } = useI18n()
+const route = useRoute()
 const nuxtUiLocale = computed(() => locale.value === 'hi' ? hi : en)
 
 useHead({
@@ -38,7 +39,7 @@ useSeoMeta({
       <NuxtPage />
     </NuxtLayout>
     <ClientOnly>
-      <PwaUpdatePrompt />
+      <PwaUpdatePrompt v-if="route.meta.layout !== 'auth'" />
     </ClientOnly>
   </UApp>
 </template>

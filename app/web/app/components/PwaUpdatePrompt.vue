@@ -1,11 +1,12 @@
 <script setup lang="ts">
+defineProps<{ inlineOnMobile?: boolean }>()
+
 const { $hr365Pwa: pwa } = useNuxtApp()
 const { t } = useI18n()
 
 const dismissKey = 'hr365_pwa_install_dismissed_at'
 const dismissCooldown = 7 * 24 * 60 * 60 * 1000
-const dismissedWorker = shallowRef<ServiceWorker>()
-const installDismissed = ref(false)
+const installDismissed = ref(true)
 const installHelp = ref(false)
 
 onMounted(() => {
@@ -13,11 +14,11 @@ onMounted(() => {
     const dismissedAt = Number(localStorage.getItem(dismissKey))
     installDismissed.value = dismissedAt > 0 && Date.now() - dismissedAt < dismissCooldown
   } catch {
-    // Storage can be unavailable in private browsing.
+    installDismissed.value = false
   }
 })
 
-const showUpdate = computed(() => Boolean(pwa?.waiting && pwa.waiting !== dismissedWorker.value))
+const showUpdate = computed(() => pwa?.showUpdate)
 const showInstall = computed(() => pwa?.canInstall && !installDismissed.value)
 
 async function install() {
@@ -38,6 +39,7 @@ function dismissInstall() {
   <div
     v-if="showUpdate || showInstall"
     class="pwa-banner fixed inset-x-4 z-50 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] shadow-xl sm:inset-x-auto sm:right-4 sm:w-96"
+    :class="{ 'pwa-banner--auth': inlineOnMobile }"
     role="region"
     :aria-label="t(showUpdate ? 'pwa.updateTitle' : 'pwa.installTitle')"
     aria-live="polite"
@@ -52,7 +54,7 @@ function dismissInstall() {
       :description="t(pwa.updateFailed ? 'pwa.updateFailed' : 'pwa.updateDescription')"
       :actions="[
         { label: t('pwa.reload'), color: 'primary', variant: 'solid', size: 'sm', loading: pwa.updating, onClick: pwa.update },
-        { label: t('pwa.later'), color: 'neutral', variant: 'ghost', size: 'sm', disabled: pwa.updating, onClick: () => { dismissedWorker = pwa.waiting } }
+        { label: t('pwa.later'), color: 'neutral', variant: 'ghost', size: 'sm', disabled: pwa.updating, onClick: pwa.dismissUpdate }
       ]"
     />
     <UAlert
@@ -77,6 +79,12 @@ function dismissInstall() {
 }
 
 @media (max-width: 1023px) {
+  .pwa-banner--auth {
+    position: static;
+    width: 100%;
+    margin-block-start: 24px;
+  }
+
   :global(body:has(.platform-mobile-nav)) .pwa-banner {
     bottom: calc(16px + max(72px, 60px + env(safe-area-inset-bottom)));
   }

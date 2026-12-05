@@ -7,14 +7,7 @@ defineProps<{
 </script>
 
 <template>
-  <section class="mt-6">
-    <h3 class="font-semibold">
-      Correction requests
-    </h3>
-    <UEmpty
-      v-if="!items.length"
-      title="No correction requests"
-    />
+  <div>
     <article
       v-for="item in items"
       :key="item.id"
@@ -32,5 +25,5 @@ defineProps<{
         />
       </div>
     </article>
-  </section>
+  </div>
 </template>

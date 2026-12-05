@@ -30,12 +30,18 @@ const canLeave = computed(() => hasLeavePerm.value || assignedCounts.value.leave
 const canRejectLeave = computed(() => auth.hasPermission('leave.reject') || assignedCounts.value.leave > 0)
 const canWork = computed(() => hasWorkPerm.value || assignedCounts.value.work_arrangement > 0)
 const canOvertime = computed(() => hasOvertimePerm.value || assignedCounts.value.overtime > 0)
-const activeTab = ref<ApprovalTab>(canLeave.value ? 'leave' : canWork.value ? 'work' : 'overtime')
-watch([canLeave, canWork, canOvertime], () => {
-  if (activeTab.value === 'leave' && !canLeave.value) activeTab.value = canWork.value ? 'work' : 'overtime'
-  if (activeTab.value === 'work' && !canWork.value) activeTab.value = canLeave.value ? 'leave' : 'overtime'
-  if (activeTab.value === 'overtime' && !canOvertime.value && (canLeave.value || canWork.value)) {
-    activeTab.value = canLeave.value ? 'leave' : 'work'
+const route = useRoute()
+const router = useRouter()
+const activeTab = computed<ApprovalTab>({
+  get: () => {
+    const selected = route.query.approval_tab
+    if (selected === 'leave' && canLeave.value) return selected
+    if (selected === 'work' && canWork.value) return selected
+    if (selected === 'overtime' && canOvertime.value) return selected
+    return canLeave.value ? 'leave' : canWork.value ? 'work' : 'overtime'
+  },
+  set: (approvalTab) => {
+    void router.push({ query: { ...route.query, approval_tab: approvalTab } })
   }
 })
 const actionKey = ref('')
@@ -44,29 +50,32 @@ const workReject = ref<WorkArrangement | null>(null)
 const overtimeReject = ref<OvertimeRecord | null>(null)
 const rejectionReason = ref('')
 const leaveList = useListState({}, 'leave_')
+const leaveDates = useListDateRange(leaveList)
 const workList = useListState({}, 'work_')
+const workDates = useListDateRange(workList)
 const overtimeList = useListState({}, 'overtime_')
+const overtimeDates = useListDateRange(overtimeList)
 const leaveQueue = useAsyncData('leave-approval-queue', async (_app, { signal }) => {
   if (!canLeave.value) return null
   return api.request<PaginatedResponse<LeaveApplication>>('leaves/', {
     signal,
-    query: { ...leaveList.query.value, status: 'PENDING,CANCELLATION_PENDING', actionable_only: !hasLeavePerm.value }
+    query: { ...leaveList.query.value, ...leaveDates.query.value, status: 'PENDING,CANCELLATION_PENDING', actionable_only: !hasLeavePerm.value }
   })
-}, { watch: [leaveList.query, canLeave] })
+}, { watch: [leaveList.query, leaveDates.query, canLeave] })
 const workQueue = useAsyncData('work-arrangement-approval-queue', async (_app, { signal }) => {
   if (!canWork.value) return null
   return api.request<PaginatedResponse<WorkArrangement>>('work-arrangements/', {
     signal,
-    query: { ...workList.query.value, status: 'PENDING', actionable_only: !hasWorkPerm.value }
+    query: { ...workList.query.value, ...workDates.query.value, status: 'PENDING', actionable_only: !hasWorkPerm.value }
   })
-}, { watch: [workList.query, canWork] })
+}, { watch: [workList.query, workDates.query, canWork] })
 const overtimeQueue = useAsyncData('overtime-approval-queue', async (_app, { signal }) => {
   if (!canOvertime.value) return null
   return api.request<OvertimePage>('overtime/', {
     signal,
-    query: { ...overtimeList.query.value, status: 'PENDING', actionable_only: !hasOvertimePerm.value }
+    query: { ...overtimeList.query.value, ...overtimeDates.query.value, status: 'PENDING', actionable_only: !hasOvertimePerm.value }
   })
-}, { watch: [overtimeList.query, canOvertime] })
+}, { watch: [overtimeList.query, overtimeDates.query, canOvertime] })
 
 function canActOnItem(item: { approval_summary?: { can_current_user_act?: boolean } | null }) {
   return item.approval_summary ? item.approval_summary.can_current_user_act !== false : true
@@ -301,36 +310,51 @@ async function rejectRequest() {
     <ListControls
       v-if="activeTab === 'leave'"
       v-model:search="leaveList.search.value"
-      v-model:sort-by="leaveList.sortBy.value"
-      v-model:sort-order="leaveList.sortOrder.value"
       :active="leaveList.active.value"
-      :sorts="[{ label: 'Submitted', value: 'applied_at' }, { label: 'Status', value: 'status' }]"
+      :active-count="leaveList.activeCount.value"
       label="Filter leave approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="leaveList.clear"
-    />
+    >
+      <ListDateRange
+        :from="leaveDates.from.value"
+        :to="leaveDates.to.value"
+        @apply="leaveDates.apply"
+      />
+    </ListControls>
     <ListControls
       v-else-if="activeTab === 'work'"
       v-model:search="workList.search.value"
-      v-model:sort-by="workList.sortBy.value"
-      v-model:sort-order="workList.sortOrder.value"
       :active="workList.active.value"
-      :sorts="[{ label: 'Submitted', value: 'created_at' }, { label: 'Status', value: 'status' }]"
+      :active-count="workList.activeCount.value"
       label="Filter work arrangement approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="workList.clear"
-    />
+    >
+      <ListDateRange
+        :from="workDates.from.value"
+        :to="workDates.to.value"
+        @apply="workDates.apply"
+      />
+    </ListControls>
     <ListControls
       v-else-if="activeTab === 'overtime'"
       v-model:search="overtimeList.search.value"
-      v-model:sort-by="overtimeList.sortBy.value"
-      v-model:sort-order="overtimeList.sortOrder.value"
       :active="overtimeList.active.value"
-      :sorts="[{ label: 'Attendance date', value: 'attendance_date' }, { label: 'Status', value: 'status' }]"
+      :active-count="overtimeList.activeCount.value"
       label="Filter overtime approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="overtimeList.clear"
-    />
+    >
+      <ListDateRange
+        :from="overtimeDates.from.value"
+        :to="overtimeDates.to.value"
+        @apply="overtimeDates.apply"
+      />
+    </ListControls>
 
     <UAlert
       v-if="!canLeave && !canWork && !canOvertime"

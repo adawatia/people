@@ -230,11 +230,10 @@ const formatDate = (value?: string | null) => {
       </section>
       <ListControls
         v-model:search="list.search.value"
-        v-model:sort-by="list.sortBy.value"
-        v-model:sort-order="list.sortOrder.value"
         :active="list.active.value"
-        :sorts="[{ label: 'Start date', value: 'from_date' }, { label: 'End date', value: 'to_date' }, { label: 'Recorded', value: 'created_at' }]"
-        search-placeholder="Search history notes"
+        :active-count="list.activeCount.value"
+        search-placeholder="Search work history notes"
+        search-placeholder-mobile="Search notes"
         @clear="list.clear"
       />
     </template>

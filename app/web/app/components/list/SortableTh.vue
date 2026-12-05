@@ -1,33 +1,33 @@
 <script setup lang="ts">
+import type { ListSort } from '~/composables/useListState'
+
 const props = withDefaults(defineProps<{
   label: string
   column: string
   align?: 'left' | 'right'
+  sort: ListSort
 }>(), {
   align: 'left'
 })
 
-const sortBy = defineModel<string>('sortBy', { default: '' })
-const sortOrder = defineModel<string>('sortOrder', { default: 'desc' })
+const emit = defineEmits<{ sort: [sort: ListSort] }>()
 
-const isActive = computed(() => sortBy.value === props.column)
+const isActive = computed(() => props.sort.column === props.column)
 const ariaSort = computed(() => {
   if (!isActive.value) return 'none'
-  return sortOrder.value === 'asc' ? 'ascending' : 'descending'
+  return props.sort.order === 'asc' ? 'ascending' : 'descending'
 })
 
 const icon = computed(() => {
   if (!isActive.value) return 'i-lucide-arrow-up-down'
-  return sortOrder.value === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'
+  return props.sort.order === 'asc' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'
 })
 
 function toggle() {
-  if (isActive.value) {
-    sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
-  } else {
-    sortBy.value = props.column
-    sortOrder.value = 'asc'
-  }
+  emit('sort', {
+    column: props.column,
+    order: isActive.value && props.sort.order === 'asc' ? 'desc' : 'asc'
+  })
 }
 </script>
 

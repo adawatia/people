@@ -31,7 +31,7 @@ watch([fromDate, toDate, unitId], () => {
   if (dateError.value) return
   const next = { from: fromDate.value, to: toDate.value, unit: unitId.value }
   if (JSON.stringify(next) !== JSON.stringify(applied.value)) applied.value = next
-})
+}, { immediate: true })
 function resetFilters() {
   ownerFilters.clear()
 }
@@ -125,29 +125,13 @@ const trendOption = computed<ECOption>(() => {
       class="dashboard-filters"
       aria-label="Analytics filters"
     >
-      <UFormField
-        label="Start date"
-        :error="dateError || undefined"
-      >
-        <UInput
-          v-model="fromDate"
-          type="date"
-          aria-label="Analytics start date"
-          :aria-invalid="Boolean(dateError)"
-          :aria-describedby="dateError ? 'analytics-date-error' : undefined"
-          class="w-full"
-        />
-      </UFormField>
-      <UFormField label="End date">
-        <UInput
-          v-model="toDate"
-          type="date"
-          aria-label="Analytics end date"
-          :aria-invalid="Boolean(dateError)"
-          :aria-describedby="dateError ? 'analytics-date-error' : undefined"
-          class="w-full"
-        />
-      </UFormField>
+      <ListDateRange
+        :from="fromDate"
+        :to="toDate"
+        :max-days="366"
+        required
+        @apply="(from, to) => ownerFilters.update({ from_date: from, to_date: to })"
+      />
       <div class="dashboard-filter-unit">
         <label
           class="text-sm font-medium"

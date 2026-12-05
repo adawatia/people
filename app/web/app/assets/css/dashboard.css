@@ -73,6 +73,7 @@
   .dashboard-page button, .dashboard-page input, .dashboard-page [role=combobox], .dashboard-page .dashboard-panel-actions a, .dashboard-page .dashboard-section-heading a, .dashboard-exceptions button { min-height: 44px; }
 }
 .dashboard-page :is(button, a, input, [role=combobox]), .dashboard-exceptions a { scroll-margin-block: 100px; }
+@media (max-width: 767px) { .dashboard-filters { grid-template-columns: minmax(0, 1fr); } }
 @media (min-width: 640px) { .dashboard-details { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 768px) {
   .dashboard-performance-table { display: block; }
