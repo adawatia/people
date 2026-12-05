@@ -34,8 +34,9 @@
 .people-page > [class~="mt-7"], .people-page > section[class~="mt-5"] { margin-top: 24px; }
 .people-page [data-slot=header] { background: var(--people-surface); border-color: var(--people-border); }
 .people-page .people-card > .people-card { border: 0; border-radius: 0; }
-.people-page [data-page-tabs] { gap: 8px; margin-top: 24px; padding-bottom: 8px; border-color: var(--people-border); }
-.people-page [data-page-tabs] > button { border: 0; border-radius: 8px; padding: 10px 14px; color: var(--people-muted); font-size: 13px; white-space: nowrap; }
+.people-page [data-page-tabs] { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; padding-bottom: 8px; border-color: var(--people-border); }
+.people-page [data-page-tabs] > button { display: inline-flex; min-height: 44px; min-width: 0; max-width: 100%; align-items: center; gap: 7px; border: 0; border-radius: 8px; padding: 10px 14px; color: var(--people-muted); font-size: 13px; font-weight: 600; line-height: 1.35; white-space: normal; text-align: start; }
+.people-page [data-page-tabs] > button :is(svg,[class*="i-lucide-"]) { flex-shrink: 0; }
 .people-page [data-page-tabs] > button[aria-pressed=true] { color: var(--people-forest-ink); background: var(--people-forest); }
 .people-page [data-page-tabs] > button:hover { background: var(--people-canvas); color: var(--people-text); }
 .people-page [data-page-tabs] > button[aria-pressed=true]:hover { background: var(--people-forest); color: var(--people-forest-ink); }

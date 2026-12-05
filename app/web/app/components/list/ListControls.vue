@@ -3,6 +3,7 @@ const props = withDefaults(defineProps<{
   active?: boolean
   activeCount?: number
   searchPlaceholder?: string
+  searchPlaceholderMobile?: string
   label?: string
   inset?: boolean
   activeFilters?: { key: string, label: string, value: string, onClear: () => void }[]
@@ -35,7 +36,7 @@ async function clear() {
 <template>
   <section
     class="list-controls"
-    :class="{ 'list-controls--inset': inset }"
+    :class="{ 'list-controls--inset': inset, 'list-controls--simple': !inset && !slots.default && !slots.quick, 'list-controls--quick-only': !inset && !slots.default && Boolean(slots.quick) }"
     :aria-label="label || t('common.listFilters')"
   >
     <div class="list-controls-toolbar">
@@ -46,7 +47,7 @@ async function clear() {
         <SearchInput
           ref="searchField"
           v-model="search"
-          :placeholder="searchPlaceholder || t('common.searchRecords')"
+          :placeholder="(!isDesktop && searchPlaceholderMobile) || searchPlaceholder || t('common.searchRecords')"
           autocomplete="off"
           class="w-full"
         />

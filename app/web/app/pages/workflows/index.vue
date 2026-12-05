@@ -29,6 +29,12 @@ const canManage = computed(() => auth.hasPermission('workflow.manage'))
 const isOrgScope = computed(() => auth.scopeType.value === 'ORGANIZATION')
 
 const WORKFLOW_TYPES: WorkflowType[] = ['LEAVE', 'LEAVE_CANCELLATION', 'WORK_ARRANGEMENT', 'OVERTIME']
+const WORKFLOW_ICONS: Record<WorkflowType, string> = {
+  LEAVE: 'i-lucide-calendar-days',
+  LEAVE_CANCELLATION: 'i-lucide-calendar-x',
+  WORK_ARRANGEMENT: 'i-lucide-briefcase-business',
+  OVERTIME: 'i-lucide-timer'
+}
 const APPROVER_TYPES: ApproverType[] = [
   'REPORTING_MANAGER',
   'SKIP_LEVEL_MANAGER',
@@ -619,20 +625,24 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
     />
 
     <template v-else>
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <PageCategoryTabs
           :active="activeWorkflow"
           label="Workflow type"
+          data-workflow-categories
         >
           <button
             v-for="wf in WORKFLOW_TYPES"
             :key="wf"
             type="button"
-            class="flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-xs font-semibold sm:text-sm"
-            :class="activeWorkflow === wf ? 'border-primary text-primary' : 'border-transparent text-muted'"
+            class="flex items-center gap-2"
             :aria-pressed="activeWorkflow === wf"
             @click="activeWorkflow = wf; resetBuilder()"
           >
+            <UIcon
+              :name="WORKFLOW_ICONS[wf]"
+              aria-hidden="true"
+            />
             <span>{{ t(`workflows.types.${wf}`) }}</span>
             <UBadge
               :label="String((assignments || []).filter(r => r.workflow_type === wf).length)"
@@ -643,11 +653,16 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
           </button>
         </PageCategoryTabs>
 
-        <div class="inline-flex shrink-0 rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] p-1">
+        <div
+          class="flex flex-wrap items-stretch gap-1 rounded-xl border border-default bg-default p-1 lg:flex-nowrap"
+          role="group"
+          :aria-label="t('workflows.title')"
+        >
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm"
-            :class="studioTab === 'rules' ? 'bg-primary text-white shadow-xs' : 'text-muted hover:text-[var(--people-text)]'"
+            class="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm leading-normal font-medium"
+            :class="studioTab === 'rules' ? 'bg-[var(--people-forest)] text-[var(--people-forest-ink)]' : 'text-muted hover:text-[var(--people-text)]'"
+            :aria-pressed="studioTab === 'rules'"
             @click="studioTab = 'rules'"
           >
             <UIcon
@@ -658,8 +673,9 @@ function scopeBadgeColor(scopeType: FlowScopeType) {
           </button>
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:text-sm"
-            :class="studioTab === 'builder' ? 'bg-primary text-white shadow-xs' : 'text-muted hover:text-[var(--people-text)]'"
+            class="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-left text-sm leading-normal font-medium"
+            :class="studioTab === 'builder' ? 'bg-[var(--people-forest)] text-[var(--people-forest-ink)]' : 'text-muted hover:text-[var(--people-text)]'"
+            :aria-pressed="studioTab === 'builder'"
             @click="studioTab = 'builder'"
           >
             <UIcon

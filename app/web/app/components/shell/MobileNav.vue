@@ -95,7 +95,7 @@ onBeforeUnmount(() => navObserver?.disconnect())
     :description="props.workspaceLabel(props.currentWorkspace)"
     direction="bottom"
     close
-    :ui="{ content: 'max-h-[80dvh]', container: 'min-h-0', body: 'overflow-y-auto', footer: 'shrink-0 border-t border-[var(--people-border)] pb-[max(16px,env(safe-area-inset-bottom))]' }"
+    :ui="{ content: 'max-h-[88dvh]', container: 'min-h-0', body: 'min-h-0 overflow-y-auto overscroll-contain', footer: 'shrink-0 border-t border-[var(--people-border)] pb-[max(16px,env(safe-area-inset-bottom))]' }"
   >
     <template #body>
       <div
@@ -141,7 +141,7 @@ onBeforeUnmount(() => navObserver?.disconnect())
       </div>
       <slot
         v-if="props.mobileGroup === 'More'"
-        name="preferences"
+        name="install"
       />
       <p
         v-if="props.mobileGroup !== 'Workspace' && !props.mobileSheetItems.length"
@@ -154,6 +154,7 @@ onBeforeUnmount(() => navObserver?.disconnect())
       v-if="props.mobileGroup === 'More'"
       #footer
     >
+      <slot name="preferences" />
       <UButton
         class="platform-mobile-sign-out text-[var(--people-forest-ink)] bg-[var(--people-forest)] hover:bg-[var(--people-surface)]"
         icon="i-lucide-log-out"

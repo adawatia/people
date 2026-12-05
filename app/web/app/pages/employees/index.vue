@@ -67,7 +67,8 @@ const data = useRetainedData(rawData)
       v-model:search="search"
       :active="list.active.value"
       :active-count="list.activeCount.value"
-      search-placeholder="Search name, code, email"
+      search-placeholder="Search by name, code, or email"
+      search-placeholder-mobile="Search employees"
       @clear="list.clear"
     >
       <UFormField label="Unit">

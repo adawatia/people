@@ -232,7 +232,8 @@ const formatDate = (value?: string | null) => {
         v-model:search="list.search.value"
         :active="list.active.value"
         :active-count="list.activeCount.value"
-        search-placeholder="Search history notes"
+        search-placeholder="Search work history notes"
+        search-placeholder-mobile="Search notes"
         @clear="list.clear"
       />
     </template>

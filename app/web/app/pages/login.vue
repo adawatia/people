@@ -189,7 +189,7 @@ async function afterMfa() {
             class="w-full"
             size="xl"
             autocomplete="username"
-            placeholder="Enter mobile number or username"
+            placeholder="Mobile number or username"
             :autocapitalize="'none'"
             :spellcheck="false"
           />

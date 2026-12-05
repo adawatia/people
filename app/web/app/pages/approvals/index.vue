@@ -313,7 +313,8 @@ async function rejectRequest() {
       :active="leaveList.active.value"
       :active-count="leaveList.activeCount.value"
       label="Filter leave approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="leaveList.clear"
     >
       <ListDateRange
@@ -328,7 +329,8 @@ async function rejectRequest() {
       :active="workList.active.value"
       :active-count="workList.activeCount.value"
       label="Filter work arrangement approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="workList.clear"
     >
       <ListDateRange
@@ -343,7 +345,8 @@ async function rejectRequest() {
       :active="overtimeList.active.value"
       :active-count="overtimeList.activeCount.value"
       label="Filter overtime approvals"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="overtimeList.clear"
     >
       <ListDateRange

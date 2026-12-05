@@ -172,55 +172,63 @@ const leaveChartOption = computed<ECOption>(() => {
           {{ t('reports.subtitle') }}
         </p>
       </div>
-      <UFormField :label="tab === 'attendance' ? t('reports.fields.month') : t('reports.fields.year')">
-        <UInput
-          v-if="tab === 'attendance'"
-          v-model="month"
-          type="month"
-          icon="i-lucide-calendar-range"
-        />
-        <UInput
-          v-else
-          v-model.number="year"
-          type="number"
-          :min="2020"
-          :max="2100"
-          icon="i-lucide-calendar"
-        />
-      </UFormField>
+      <ListDateEntry
+        v-if="tab === 'attendance'"
+        v-model="month"
+        :label="t('reports.fields.month')"
+        precision="month"
+        min="2000-01"
+        max="2100-12"
+        required
+      />
+      <ListDateEntry
+        v-else
+        :model-value="String(year)"
+        :label="t('reports.fields.year')"
+        precision="year"
+        min="2000"
+        max="2100"
+        required
+        @update:model-value="year = Number($event)"
+      />
     </div>
 
-    <div
-      data-page-tabs
-      class="mt-6 flex gap-2 border-b border-[var(--people-border)]"
+    <PageCategoryTabs
+      :active="tab"
+      label="Report category"
     >
       <button
         v-if="auth.hasPermission('reports.attendance')"
         type="button"
-        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
-        :class="tab === 'attendance' ? 'border-primary text-primary' : 'border-transparent text-muted'"
+        class="flex items-center gap-2"
         :aria-pressed="tab === 'attendance'"
         @click="reportTab = 'attendance'"
       >
-        {{ t('reports.tabs.attendance') }}
+        <UIcon
+          name="i-lucide-calendar-days"
+          aria-hidden="true"
+        />{{ t('reports.tabs.attendance') }}
       </button>
       <button
         v-if="auth.hasPermission('reports.leave')"
         type="button"
-        class="min-h-10 border-b-2 px-3 text-sm font-semibold"
-        :class="tab === 'leave' ? 'border-primary text-primary' : 'border-transparent text-muted'"
+        class="flex items-center gap-2"
         :aria-pressed="tab === 'leave'"
         @click="reportTab = 'leave'"
       >
-        {{ t('reports.tabs.leave') }}
+        <UIcon
+          name="i-lucide-clipboard-list"
+          aria-hidden="true"
+        />{{ t('reports.tabs.leave') }}
       </button>
-    </div>
+    </PageCategoryTabs>
 
     <ListControls
       v-model:search="list.search.value"
       :active="activeCount > 0"
       :active-count="activeCount"
       :search-placeholder="t('reports.searchPlaceholder')"
+      :search-placeholder-mobile="t('reports.searchMobile')"
       @clear="list.clear"
     >
       <template

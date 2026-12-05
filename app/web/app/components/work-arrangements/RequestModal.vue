@@ -32,31 +32,18 @@ const emit = defineEmits<{
   >
     <template #body>
       <div class="mt-6 grid gap-5 sm:grid-cols-2">
-        <UFormField
-          label="From"
+        <ListDateEntry
+          v-model="form.from_date"
+          label="Start date"
+          :min="localDateKey()"
           required
-        >
-          <UInput
-            v-model="form.from_date"
-            class="w-full"
-            type="date"
-            size="xl"
-            :min="localDateKey()"
-          />
-        </UFormField>
-        <UFormField
-          label="To"
-          :error="props.requestDays <= 0 ? 'Enter a valid date range with end on or after start.' : undefined"
+        />
+        <ListDateEntry
+          v-model="form.to_date"
+          label="End date"
+          :min="form.from_date || localDateKey()"
           required
-        >
-          <UInput
-            v-model="form.to_date"
-            class="w-full"
-            type="date"
-            size="xl"
-            :min="form.from_date"
-          />
-        </UFormField>
+        />
         <UFormField
           class="sm:col-span-2"
           label="Contact phone"
@@ -80,7 +67,7 @@ const emit = defineEmits<{
             v-model="form.reason"
             class="w-full"
             :rows="4"
-            placeholder="Explain the business or personal context for your approver."
+            placeholder="Reason for your request"
           />
         </UFormField>
       </div>

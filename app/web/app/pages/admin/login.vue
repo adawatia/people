@@ -164,7 +164,7 @@ async function afterMfa() {
             class="w-full"
             size="xl"
             autocomplete="username"
-            placeholder="Enter technical username"
+            placeholder="Administrator username"
             :autocapitalize="'none'"
             :spellcheck="false"
           />

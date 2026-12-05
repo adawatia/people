@@ -144,7 +144,7 @@ async function reset() {
           class="w-full"
           size="xl"
           autocomplete="username"
-          placeholder="Enter mobile number or username"
+          placeholder="Mobile number or username"
           :autocapitalize="'none'"
           :spellcheck="false"
         />
@@ -161,7 +161,7 @@ async function reset() {
           size="xl"
           inputmode="numeric"
           autocomplete="one-time-code"
-          placeholder="Enter 6-digit code"
+          placeholder="6-digit code"
           autofocus
         />
       </UFormField>

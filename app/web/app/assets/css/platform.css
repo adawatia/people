@@ -47,7 +47,13 @@
 .platform-search { padding: 4px; }
 .platform-mobile-nav { position: fixed; inset: auto 0 0; z-index: 40; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--people-border); background: var(--people-surface); }
 .platform-mobile-nav a[aria-current=page], .platform-mobile-nav button[data-selected=true] { color: var(--people-forest-ink); background: var(--people-forest); font-weight: 600; }
-.platform-mobile-links { display: grid; gap: 4px; }
+.platform-mobile-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.platform-mobile-links .platform-nav-link { min-width: 0; min-height: 70px; align-items: flex-start; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 12px; border: 1px solid var(--people-border); border-radius: 12px; background: var(--people-surface); font-size: 13px; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; }
+.platform-mobile-links .platform-nav-link[aria-current=page] { border-color: var(--people-forest-ink); background: var(--people-forest); color: var(--people-forest-ink); }
+.platform-mobile-preferences { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.platform-mobile-preference { width: 100%; min-width: 0; min-height: 52px; justify-content: flex-start; gap: 8px; padding: 8px 10px; font-size: 12px; }
+.platform-mobile-preference > span { min-width: 0; }
+.platform-mobile-preference-value { padding-inline-start: 6px; color: var(--people-muted); font-weight: 400; }
 .platform-mobile-brand { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
 .platform-mobile-brand .platform-brand-symbol { width: 32px; height: 32px; }
 .platform-mobile-brand .platform-company-badge { width: 32px; height: 32px; border-radius: 8px; }

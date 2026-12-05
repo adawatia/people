@@ -186,7 +186,7 @@ function clearAccountFilters() {
           >
             <SearchInput
               v-model="searchInput"
-              placeholder="Enter an employee identifier"
+              placeholder="Name, username, or code"
               autocomplete="off"
               class="w-full"
             />

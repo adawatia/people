@@ -53,7 +53,7 @@ const emit = defineEmits<{
           v-model="correction.reason"
           class="w-full"
           :rows="4"
-          placeholder="For example: I forgot to check out after the client meeting."
+          placeholder="e.g. Forgot to check out"
         />
       </UFormField>
       <UAlert

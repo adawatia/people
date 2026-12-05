@@ -16,6 +16,7 @@ const auth = useAuth()
 const api = useHrmsApi()
 const workspace = useWorkspace()
 const { t, locale, setLocale } = useI18n()
+const colorMode = useColorMode()
 const availableWorkspaces = workspace.available
 const currentWorkspace = workspace.current
 const workspaceDefinition = computed(() => workspace.definition.value || WORKSPACES[0]!)
@@ -590,26 +591,36 @@ onMounted(() => {
         <div class="platform-mobile-preferences">
           <UDropdownMenu
             :items="languageMenuItems"
-            :content="{ align: 'start' }"
+            :content="{ align: 'start', side: 'top' }"
           >
             <UButton
               icon="i-lucide-languages"
               color="neutral"
               variant="outline"
+              class="platform-mobile-preference"
+              :aria-label="t('shell.switchLanguage')"
             >
-              {{ t('shell.switchLanguage') }}
+              <span>{{ t('shell.language') }}</span>
+              <span class="platform-mobile-preference-value">{{ locale === 'hi' ? 'हिन्दी' : 'English' }}</span>
             </UButton>
           </UDropdownMenu>
           <ClientOnly>
-            <UColorModeButton
-              class="min-h-11 min-w-11"
+            <UButton
+              :icon="colorMode.value === 'dark' ? 'i-lucide-moon' : 'i-lucide-sun'"
+              color="neutral"
+              variant="outline"
+              class="platform-mobile-preference"
               :aria-label="t('shell.toggleColorMode')"
-            />
-          </ClientOnly>
-          <ClientOnly>
-            <PwaInstallAction />
+              @click="colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'"
+            >
+              <span>{{ t('shell.appearance') }}</span>
+              <span class="platform-mobile-preference-value">{{ colorMode.value === 'dark' ? t('shell.dark') : t('shell.light') }}</span>
+            </UButton>
           </ClientOnly>
         </div>
+      </template>
+      <template #install>
+        <ClientOnly><PwaInstallAction /></ClientOnly>
       </template>
     </ShellMobileNav>
   </div>

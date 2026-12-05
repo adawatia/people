@@ -297,7 +297,8 @@ async function confirmCancellation() {
           inset
           :active="list.active.value"
           :active-count="list.activeCount.value"
-          search-placeholder="Search leave requests"
+          search-placeholder="Search employee name or code"
+          search-placeholder-mobile="Search leave"
           @clear="list.clear"
         >
           <ListDateRange
@@ -495,7 +496,8 @@ async function confirmCancellation() {
         inset
         :active="list.active.value"
         :active-count="list.activeCount.value"
-        search-placeholder="Search name or code"
+        search-placeholder="Search employee name or code"
+        search-placeholder-mobile="Search employees"
         @clear="list.clear"
       >
         <ListDateRange

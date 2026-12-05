@@ -160,7 +160,7 @@ const recoveryCodes = computed(() => enrollment.value?.recovery_codes ?? [])
             size="xl"
             icon="i-lucide-shield-check"
             autocomplete="one-time-code"
-            placeholder="Enter your code"
+            placeholder="6-digit code"
             :autocapitalize="'none'"
             :spellcheck="false"
             autofocus

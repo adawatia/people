@@ -20,13 +20,10 @@ const toast = useToast()
 const employeeId = computed(() => auth.user.value?.employee_id)
 const personalView = computed(() => workspace.current.value === 'MY')
 const defaultMonth = localDateKey().slice(0, 7)
-const monthFilter = list.field('month', defaultMonth)
+const { month: monthFilter, dates, hasRange, bounds, setMonth } = useRecordPeriod(list, defaultMonth)
 const monthCursor = computed({
-  get: () => {
-    const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthFilter.value) ? monthFilter.value : defaultMonth
-    return new Date(`${month}-01T00:00:00`)
-  },
-  set: (next) => { monthFilter.value = localDateKey(next).slice(0, 7) }
+  get: () => new Date(`${monthFilter.value}-01T00:00:00`),
+  set: (next) => { setMonth(localDateKey(next).slice(0, 7)) }
 })
 const correctionRecord = ref<AttendanceRecord | null>(null)
 const correction = reactive({ requested_punch_in: '', requested_punch_out: '', reason: '' })
@@ -78,21 +75,25 @@ const { data: rawScopedRecords, pending: scopedPending, error: scopedError, refr
   'scoped-attendance',
   async (_app, { signal }) => {
     if (personalView.value) return null
-    const year = monthCursor.value.getFullYear()
-    const month = monthCursor.value.getMonth() + 1
     return await api.request<PaginatedResponse<AttendanceRecord>>('attendance/', {
       query: {
-        from_date: `${year}-${String(month).padStart(2, '0')}-01`,
-        to_date: dateKey(new Date(year, month, 0)),
+        ...bounds.value,
         ...list.query.value,
         status: status.value === 'ALL' ? undefined : status.value
       },
       signal
     })
   },
-  { watch: [monthKey, personalView, list.query, status] }
+  { watch: [bounds, personalView, list.query, status] }
 )
 const scopedRecords = useRetainedData(rawScopedRecords)
+
+const scopedPeriodLabel = computed(() => {
+  const { from_date, to_date } = bounds.value
+  if (!hasRange.value || !from_date || !to_date) return monthLabel.value
+  const format = new Intl.DateTimeFormat(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' })
+  return format.formatRange(new Date(`${from_date}T00:00:00`), new Date(`${to_date}T00:00:00`))
+})
 
 const records = computed(() => attendanceData.value?.records || [])
 const recordMap = computed(() => new Map(records.value.map(record => [record.attendance_date, record])))
@@ -276,7 +277,7 @@ function hasPendingCorrection(recordId: number) {
       :has-data="personalView ? Boolean(attendanceData) : Boolean(scopedRecords)"
     />
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-      <div>
+      <div class="min-w-0 lg:w-80 lg:flex-none">
         <h1 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">
           Attendance
         </h1>
@@ -284,23 +285,40 @@ function hasPendingCorrection(recordId: number) {
           {{ personalView ? 'Review your ERP-synced attendance and flag anything that needs correction.' : 'Review attendance records within your authorized scope.' }}
         </p>
       </div>
-      <div class="flex items-center gap-2">
-        <UButton
-          icon="i-lucide-chevron-left"
-          color="neutral"
-          variant="soft"
-          aria-label="Previous month"
-          @click="moveMonth(-1)"
-        />
+      <div
+        v-if="personalView"
+        class="flex items-center gap-2"
+      >
+        <UTooltip text="Previous month">
+          <UButton
+            icon="i-lucide-chevron-left"
+            color="neutral"
+            variant="soft"
+            aria-label="Previous month"
+            @click="moveMonth(-1)"
+          />
+        </UTooltip>
         <span class="min-w-36 text-center text-sm font-semibold">{{ monthLabel }}</span>
-        <UButton
-          icon="i-lucide-chevron-right"
-          color="neutral"
-          variant="soft"
-          aria-label="Next month"
-          @click="moveMonth(1)"
-        />
+        <UTooltip text="Next month">
+          <UButton
+            icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="soft"
+            aria-label="Next month"
+            @click="moveMonth(1)"
+          />
+        </UTooltip>
       </div>
+      <ListPeriodFilter
+        v-else
+        :month="monthFilter"
+        :from="dates.from.value"
+        :to="dates.to.value"
+        :has-range="hasRange"
+        :label="t('common.periodMonth')"
+        @month="setMonth"
+        @range="dates.apply"
+      />
     </div>
     <UButton
       v-if="personalView && monthFilter !== defaultMonth"
@@ -318,7 +336,8 @@ function hasPendingCorrection(recordId: number) {
       v-model:search="list.search.value"
       :active="list.active.value"
       :active-count="list.activeCount.value"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="list.clear"
     >
       <template #quick>
@@ -371,7 +390,7 @@ function hasPendingCorrection(recordId: number) {
       :records="scopedRecords"
       :pending="scopedPending"
       :error="scopedError"
-      :month-label="monthLabel"
+      :month-label="scopedPeriodLabel"
       :filtered="list.active.value"
       @reset="list.clear"
       @sort="list.setSort"
@@ -636,7 +655,8 @@ function hasPendingCorrection(recordId: number) {
         v-model:search="correctionList.search.value"
         :active="correctionList.active.value"
         :active-count="correctionList.activeCount.value"
-        search-placeholder="Search corrections"
+        search-placeholder="Search employee name or code"
+        search-placeholder-mobile="Search employees"
         label="Correction history filters"
         @clear="correctionList.clear"
       >

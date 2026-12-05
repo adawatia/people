@@ -63,24 +63,25 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
           {{ scopeDescription }}
         </p>
       </div>
-    </div><div
-      data-page-tabs
-      role="tablist"
-      aria-label="Shift management sections"
-      class="mt-7 flex gap-2 border-b border-(--people-border)"
+    </div>
+    <PageCategoryTabs
+      :active="tab"
+      label="Shift management sections"
     >
       <button
         v-for="item in [{ key: 'definitions', label: 'Shift definitions', icon: 'i-lucide-clock-3' }, { key: 'assignments', label: 'Assignments', icon: 'i-lucide-calendar-range' }]"
         :key="item.key"
-        class="flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-semibold"
-        :class="tab === item.key ? 'border-primary text-primary' : 'border-transparent text-muted'"
-        role="tab"
-        :aria-selected="tab === item.key"
+        type="button"
+        class="flex items-center gap-2"
+        :aria-pressed="tab === item.key"
         @click="tabField = item.key"
       >
-        <UIcon :name="item.icon" />{{ item.label }}
+        <UIcon
+          :name="item.icon"
+          aria-hidden="true"
+        />{{ item.label }}
       </button>
-    </div>
+    </PageCategoryTabs>
     <ListControls
       v-if="tab === 'definitions'"
       v-model:search="definitionList.search.value"
@@ -94,7 +95,8 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:search="assignmentList.search.value"
       :active="assignmentList.active.value"
       :active-count="assignmentList.activeCount.value"
-      search-placeholder="Search name or code"
+      search-placeholder="Search employee name or code"
+      search-placeholder-mobile="Search employees"
       @clear="assignmentList.clear"
     >
       <UFormField label="Assignment status">

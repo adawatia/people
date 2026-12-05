@@ -28,15 +28,17 @@ async function clearSearch() {
       v-if="model"
       #trailing
     >
-      <UButton
-        type="button"
-        icon="i-lucide-x"
-        color="neutral"
-        variant="ghost"
-        :aria-label="clearLabel"
-        class="min-h-11 min-w-11 justify-center"
-        @click="clearSearch"
-      />
+      <UTooltip :text="clearLabel">
+        <UButton
+          type="button"
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          :aria-label="clearLabel"
+          class="min-h-11 min-w-11 justify-center"
+          @click="clearSearch"
+        />
+      </UTooltip>
     </template>
   </UInput>
 </template>
