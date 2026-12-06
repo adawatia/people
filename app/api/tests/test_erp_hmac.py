@@ -30,7 +30,6 @@ PATH = "/erp/v1/attendance/records/bulk"
 def _settings(**overrides):
     base = {
         "is_development": False,
-        "erp_api_key": "",
         "erp_api_clients": json.dumps({CLIENT_ID: {"secret": SECRET, "scopes": ["attendance:write"]}}),
         "erp_signature_max_age_seconds": 300,
     }
@@ -100,7 +99,6 @@ def _patched_auth(monkeypatch):
 async def _authenticate(request, headers):
     return await erp_auth.authenticate_erp_client(
         request,
-        legacy_key=None,
         client_id=CLIENT_ID,
         timestamp=headers["timestamp"],
         nonce=headers["nonce"],
@@ -191,7 +189,6 @@ async def test_unknown_client_is_rejected():
     with pytest.raises(HTTPException) as exc:
         await erp_auth.authenticate_erp_client(
             request,
-            legacy_key=None,
             client_id="unknown-client",
             timestamp=headers["timestamp"],
             nonce=headers["nonce"],
@@ -255,7 +252,6 @@ async def test_configured_client_id_over_audit_storage_limit_is_rejected(monkeyp
     with pytest.raises(HTTPException) as exc:
         await erp_auth.authenticate_erp_client(
             request,
-            legacy_key=None,
             client_id=oversized_client_id,
             timestamp=headers["timestamp"],
             nonce=headers["nonce"],
@@ -283,7 +279,6 @@ async def test_client_id_at_audit_storage_limit_is_accepted(monkeypatch):
 
     principal = await erp_auth.authenticate_erp_client(
         request,
-        legacy_key=None,
         client_id=boundary_client_id,
         timestamp=headers["timestamp"],
         nonce=headers["nonce"],

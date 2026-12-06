@@ -362,28 +362,11 @@ def erp_openapi() -> dict:
             "joined by newlines. X-ERP-Client-ID, X-ERP-Timestamp, X-ERP-Nonce, and X-ERP-Signature are all required. "
         ),
     }
-    if settings.is_development:
-        schemes["ErpDevApiKey"] = {
-            "type": "apiKey",
-            "in": "header",
-            "name": "X-API-Key",
-            "description": (
-                "Development-only static API key matching ERP_API_KEY in .env "
-                "(accepted only when ENVIRONMENT is development, dev, test, or local)."
-            ),
-        }
     for path_item in schema.get("paths", {}).values():
         for method, operation in path_item.items():
             if method not in {"get", "put", "post", "delete", "patch", "options", "head", "trace"}:
                 continue
             operation["security"] = [{"ErpHmac": []}]
-            if settings.is_development:
-                operation["security"].append({"ErpDevApiKey": []})
-            else:
-                operation["parameters"] = [
-                    parameter for parameter in operation.get("parameters", [])
-                    if parameter.get("name", "").lower() != "x-api-key"
-                ]
     erp_app.openapi_schema = schema
     return schema
 

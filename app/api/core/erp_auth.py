@@ -89,7 +89,6 @@ def _nonce_consume_failure_status(reason: str) -> int:
 
 async def authenticate_erp_client(
     request: Request,
-    legacy_key: str | None = Header(None, alias="X-API-Key", description="Development-only compatibility key"),
     client_id: str | None = Header(None, alias="X-ERP-Client-ID"),
     timestamp: str | None = Header(None, alias="X-ERP-Timestamp", description="Unix timestamp in seconds"),
     nonce: str | None = Header(None, alias="X-ERP-Nonce", min_length=16, max_length=128),
@@ -97,10 +96,6 @@ async def authenticate_erp_client(
     session: AsyncSession = Depends(get_async_session),
 ) -> ErpPrincipal:
     settings = get_settings()
-    if settings.is_development and settings.erp_api_key and legacy_key:
-        if hmac.compare_digest(legacy_key, settings.erp_api_key):
-            return ErpPrincipal(client_id="legacy-development", scopes=frozenset({"*"}))
-
     if not all((client_id, timestamp, nonce, signature)):
         raise _deny(request, "missing_credentials")
     if not 16 <= len(nonce) <= 128:
@@ -200,6 +195,3 @@ def require_erp_scope(scope: str):
         return principal
 
     return dependency
-
-
-verify_erp_api_key = authenticate_erp_client

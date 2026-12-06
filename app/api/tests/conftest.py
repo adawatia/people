@@ -29,6 +29,12 @@ from sqlalchemy.engine import make_url
 # outlive it and fail on reuse. This must be set before the application imports
 # its settings, which is why it lives at module import rather than in a fixture.
 os.environ.setdefault("DB_DISABLE_POOL", "true")
+# The API requires a scoped HMAC client even in development/test environments.
+os.environ.setdefault(
+    "ERP_API_CLIENTS",
+    '{"pytest-erp":{"secret":"pytest-only-hmac-secret-32-characters","scopes":["*"]}}',
+)
+
 
 _TEST_DB_NAME: str | None = None
 _MAINTENANCE_DB: str | None = None

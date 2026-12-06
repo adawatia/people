@@ -143,7 +143,7 @@ Module inventory:
 |---|---|
 | `main.py` | App factory, lifespan, routers, CORS, middleware, custom OpenAPI security schemes, `/`, `/health`, `/db-health` |
 | `core/auth.py` | fastapi-users wiring, `UserManager` (password policy, 3-way login lookup, dummy hash for unknown users), JWT strategy, workforce/technical permission separation, live-session checks for sensitive routes, and the global rate limiter |
-| `core/erp_auth.py` | scoped ERP client authentication: HMAC request signing, timestamp window, nonce replay protection, development-only legacy key compatibility, and audit events |
+| `core/erp_auth.py` | scoped ERP client authentication: HMAC request signing, timestamp window, nonce replay protection, and audit events |
 | `core/tokens.py` | The only place credentials are minted/hashed: opaque refresh secrets (`token_urlsafe(48)`), SHA-256 storage hash, short-lived access JWT, **separate-audience** MFA challenge token |
 | `core/session_policy.py` | `SessionPolicy` + `policy_for(privileged=…)`: access/refresh TTL, idle timeout, absolute lifetime, whether MFA is mandated. Two profiles: `business` and `privileged` |
 | `core/auth_throttle.py` | `AuthThrottle` + pluggable `ThrottleStore` (`memory` / `redis`): per-IP, per-account and per-(IP+account) failure budgets with progressive delay and capped blocks |
@@ -197,10 +197,9 @@ Notes that matter operationally:
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://dev:SuperAdmin@localhost:5432/hrms` | async driver; sync variant derived for Alembic |
 | `JWT_SECRET` | dev default | must be replaced outside development |
-| `ENVIRONMENT` | `development` | `development/dev/test` relax startup rules |
-| `ERP_API_CLIENTS` | `""` | JSON map of ERP client ids to 32+ character HMAC secrets and explicit scopes; mandatory outside development |
+| `ENVIRONMENT` | `development` | `development/dev/test/local` relax deployment-secret checks; HMAC clients remain mandatory |
+| `ERP_API_CLIENTS` | `""` | JSON map of ERP client ids to 32+ character HMAC secrets and explicit scopes; mandatory in every environment |
 | `ERP_SIGNATURE_MAX_AGE_SECONDS` | `300` | Maximum signed-request clock skew and nonce lifetime |
-| `ERP_API_KEY` | `""` | Development-only compatibility key; rejected outside development |
 | `BOOTSTRAP_SEED_DATA` | `false` | opt-in seeding in non-dev environments |
 | `SUPER_ADMIN_*` | admin@hrms.com / superadmin / SuperAdmin@123 | bootstrap technical account |
 | `MAIL_*`, `FRONTEND_URL` | Zoho SMTP, `http://192.168.103.20:3000` | invitation / reset / alert emails |
@@ -230,7 +229,7 @@ Notes that matter operationally:
 
 **Lifespan (`main.py`)** — in order: log start → `create_db_and_tables()` **only in development** → `ensure_seed_data()` in dev or when `BOOTSTRAP_SEED_DATA=true` → start `notification_cleanup_loop()` as a task → on shutdown cancel the task cleanly.
 
-`validate_runtime_secrets()` runs at import-time startup of `main.py` and raises `RuntimeError` outside development if signing/database/bootstrap secrets are defaults, scoped `ERP_API_CLIENTS` credentials are absent or weak, Redis-backed throttling is unavailable, the MFA encryption key is the development key, or Super Admin MFA is not required. The development shortcut uses an explicit environment allow-list. `settings.security_warnings()` logs weaker development posture without exposing secrets.
+`validate_runtime_secrets()` runs at import-time startup of `main.py` and requires valid, nonempty `ERP_API_CLIENTS` in every environment. Outside development it also raises `RuntimeError` if signing/database/bootstrap secrets are defaults, Redis-backed throttling is unavailable, the MFA encryption key is the development key, or Super Admin MFA is not required. The remaining deployment-secret checks use an explicit environment allow-list. `settings.security_warnings()` logs weaker development posture without exposing secrets.
 
 **Schema management:** Alembic (`app/api/alembic/versions/`, 20 migrations). `create_all` is a development convenience only. Production releases must run `alembic upgrade head` first.
 
@@ -405,7 +404,7 @@ EXPIRED and REVOKED are both represented by `revoked_at` + `revoked_reason`; reu
 
 #### 2.5.10 ERP machine authentication
 
-Production ERP requests use four headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, and `X-ERP-Signature`. The signature is lowercase HMAC-SHA256 over `METHOD`, request path plus query, timestamp, nonce, and the SHA-256 request-body hash, joined by newlines. Each client has a 32+ character secret and explicit scopes in `ERP_API_CLIENTS`; timestamps expire after `ERP_SIGNATURE_MAX_AGE_SECONDS` and nonces are single-use. `X-API-Key` is accepted only as a development compatibility shortcut when `ERP_API_KEY` is configured. ERP credentials never reach a browser or use a human session.
+ERP requests in every environment use four headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, and `X-ERP-Signature`. The signature is lowercase HMAC-SHA256 over `METHOD`, request path plus query, timestamp, nonce, and the SHA-256 request-body hash, joined by newlines. Each client has a 32+ character secret and explicit scopes in `ERP_API_CLIENTS`; timestamps expire after `ERP_SIGNATURE_MAX_AGE_SECONDS` and nonces are single-use. Static API-key authentication is not supported. ERP credentials never reach a browser or use a human session.
 
 ### 2.6 Authorization: identity, permissions, scope, and domain rules
 
@@ -586,9 +585,8 @@ Config: `create_period`, `create_type`, `update_type`, `allocate_leaves` (writes
 
 | Endpoint group | Environment | Required headers |
 |---|---|---|
-| **`/erp/v1/**`** | `production` / `uat` (non-dev) | All 4 HMAC headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce` (16–128 chars), `X-ERP-Signature` (lowercase hex `HMAC-SHA256(secret, "{METHOD}\n{PATH_WITH_QUERY}\n{TIMESTAMP}\n{NONCE}\n{SHA256_BODY_HEX}")`) |
-| **`/erp/v1/**`** | `development` / `dev` / `test` / `local` | Either the 4 `X-ERP-*` HMAC headers **or** `X-API-Key: <ERP_API_KEY>` (leave all 4 `X-ERP-*` headers empty when using `X-API-Key`; in Swagger `/erp/docs`, authorize via `ErpDevApiKey`) |
-| **Normal HRMS app APIs** (`/api/v1/org/**`, `/employees/**`, `/leaves/**`, `/attendance/**`, etc.) | All | `Authorization: Bearer <access_token>` (handled automatically by the Nuxt `/api/hrms/**` cookie BFF for browser users; `X-ERP-*` and `X-API-Key` are never used here) |
+| **`/erp/v1/**`** | All environments | All 4 HMAC headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce` (16–128 chars), `X-ERP-Signature` (lowercase hex `HMAC-SHA256(secret, "{METHOD}\n{PATH_WITH_QUERY}\n{TIMESTAMP}\n{NONCE}\n{SHA256_BODY_HEX}")`) |
+| **Normal HRMS app APIs** (`/api/v1/org/**`, `/employees/**`, `/leaves/**`, `/attendance/**`, etc.) | All | `Authorization: Bearer <access_token>` (handled automatically by the Nuxt `/api/hrms/**` cookie BFF for browser users; ERP HMAC headers are never used here) |
 
 | Method & path | Purpose | Idempotency / notes |
 |---|---|---|
@@ -1206,7 +1204,7 @@ These are verified against the current code and are the highest-value item in th
 
 ### C. Environment variables (backend)
 
-`DATABASE_URL`, `POSTGRES_HOST/PORT/USER/PASSWORD/DB`, `DB_POOL_SIZE` (default 10), `DB_MAX_OVERFLOW` (default 10), `DB_POOL_TIMEOUT_SECONDS` (default 30), `JWT_SECRET`, `ENVIRONMENT`, `EXPOSE_API_DOCS`, `ERP_API_CLIENTS`, `ERP_SIGNATURE_MAX_AGE_SECONDS`, `ERP_SYNC_STALE_AFTER_SECONDS` (backlog alarm threshold, default 86400), `ERP_API_KEY` (development only), `BOOTSTRAP_SEED_DATA`, `CORS_ORIGINS`, `SUPER_ADMIN_*`, `AUTH_THROTTLE_BACKEND`, `REDIS_URL`, `MFA_*`, `PASSWORD_*`, mail and logging settings. The synchronous health-check engine keeps its own 1+1 pool. Frontend: `NUXT_HRMS_API_BASE` (default `http://127.0.0.1:8000`).
+`DATABASE_URL`, `POSTGRES_HOST/PORT/USER/PASSWORD/DB`, `DB_POOL_SIZE` (default 10), `DB_MAX_OVERFLOW` (default 10), `DB_POOL_TIMEOUT_SECONDS` (default 30), `JWT_SECRET`, `ENVIRONMENT`, `EXPOSE_API_DOCS`, `ERP_API_CLIENTS`, `ERP_SIGNATURE_MAX_AGE_SECONDS`, `ERP_SYNC_STALE_AFTER_SECONDS` (backlog alarm threshold, default 86400), `BOOTSTRAP_SEED_DATA`, `CORS_ORIGINS`, `SUPER_ADMIN_*`, `AUTH_THROTTLE_BACKEND`, `REDIS_URL`, `MFA_*`, `PASSWORD_*`, mail and logging settings. The synchronous health-check engine keeps its own 1+1 pool. Frontend: `NUXT_HRMS_API_BASE` (default `http://127.0.0.1:8000`).
 
 ### D. Glossary
 

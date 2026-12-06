@@ -112,11 +112,11 @@ def test_erp_cors_and_rate_limit_run_on_child_once(client, monkeypatch):
     assert "X-Request-ID" in limited.headers
 
 
-def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkeypatch):
+@pytest.mark.parametrize("environment", ["development", "dev", "test", "local", "uat", "production"])
+def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkeypatch, environment):
     secret = "s" * 48
     config = SimpleNamespace(
-        is_development=False,
-        erp_api_key="",
+        is_development=environment in {"development", "dev", "test", "local"},
         erp_api_clients=json.dumps({"mount-test": {"secret": secret, "scopes": ["employees:write"]}}),
         erp_signature_max_age_seconds=300,
     )
@@ -139,7 +139,18 @@ def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkey
             "X-ERP-Signature": hmac.new(secret.encode(), canonical.encode(), hashlib.sha256).hexdigest(),
         }
 
+    # An obsolete configured key must never bypass HMAC, including in development.
+    monkeypatch.setenv("ERP_API_KEY", "obsolete-static-key")
+    assert client.put(path, content=body, headers={"X-API-Key": "obsolete-static-key"}).status_code == 403
+    incomplete = headers()
+    del incomplete["X-ERP-Signature"]
+    incomplete["X-API-Key"] = "obsolete-static-key"
+    assert client.put(path, content=body, headers=incomplete).status_code == 403
+    invalid = headers()
+    invalid.update({"X-ERP-Signature": "0" * 64, "X-API-Key": "obsolete-static-key"})
+    assert client.put(path, content=body, headers=invalid).status_code == 403
     signed = headers()
+    signed["X-API-Key"] = "obsolete-static-key"
     accepted = client.put(path, content=body, headers=signed)
     assert accepted.status_code == 422
     audit.assert_awaited_once()
@@ -149,3 +160,18 @@ def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkey
     assert client.put(path, content=body, headers=headers()).status_code == 403
     store.consume = AsyncMock(side_effect=NonceStoreError("unavailable"))
     assert client.put(path, content=body, headers=headers()).status_code == 503
+
+
+@pytest.mark.parametrize("environment", ["development", "dev", "test", "local", "uat", "production"])
+def test_erp_schema_only_advertises_hmac_in_every_environment(client, monkeypatch, environment):
+    import main
+
+    monkeypatch.setattr(main, "settings", Settings(_env_file=None, ENVIRONMENT=environment))
+    monkeypatch.setattr(erp_app, "openapi_schema", None)
+    schema = client.get("/erp/openapi.json").json()
+    assert set(schema["components"]["securitySchemes"]) == {"ErpHmac"}
+    assert "X-API-Key" not in str(schema)
+    assert "ErpDevApiKey" not in str(schema)
+    for path in schema["paths"].values():
+        for operation in path.values():
+            assert operation["security"] == [{"ErpHmac": []}]

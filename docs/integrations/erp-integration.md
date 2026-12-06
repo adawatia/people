@@ -86,8 +86,14 @@ Configuration:
 ERP_API_CLIENTS={"erp-prod":{"secret":"<48+ random chars>","scopes":["employees:write","master-data:write","shifts:write","attendance:write","holidays:write","overtime:write","leaves:read","leaves:write","leave-master:write","sync:read"]}}
 ```
 
-`ERP_API_KEY` (legacy `X-API-Key`) is honoured **only** when
-`ENVIRONMENT=development`.
+HMAC is the only ERP authentication method in every environment. The API refuses
+to start without valid, nonempty `ERP_API_CLIENTS`: client IDs must match
+`[A-Za-z0-9._:-]{1,100}`, secrets must be strings of at least 32 characters,
+and scopes must be nonempty lists of nonblank strings.
+
+Before upgrading, configure HMAC credentials and migrate all ERP callers, then
+remove the obsolete `ERP_API_KEY` environment variable. Static `X-API-Key`
+credentials no longer authenticate requests.
 
 Scopes in use: `employees:write`, `master-data:write`, `shifts:write`,
 `attendance:write`, `holidays:write`, `overtime:write`, `leaves:read`,

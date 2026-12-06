@@ -87,7 +87,6 @@ The repository includes detailed architectural and operational documentation:
 | **User Roles, Permissions & Flows** | [user-roles-permissions-and-flows.md](file:///d:/Projects/people/docs/user-roles-permissions-and-flows.md) | Persona definitions, 4-tier access scopes (`SELF`, `DEPARTMENT`, `UNIT`, `ORGANIZATION`), and cross-role approval flows. |
 | **Seed Data & Credentials Reference** | [seed-data-and-credentials.md](file:///d:/Projects/people/docs/seed-data-and-credentials.md) | Breakdown of test personas, seed lifecycle scripts, and default dev credentials. |
 | **ERP Integration Contract** | [erp-integration.md](file:///d:/Projects/people/docs/erp-integration.md) | Operational contract for machine-to-machine integrations: HMAC SHA-256 signatures, nonce replay protection, and outbox reconciliation. |
-| **ERP Interactive Test Simulator** | [README.md](file:///d:/Projects/people/tools/erp-simulator/README.md) | Zero-dependency browser-based test harness (`tools/erp-simulator`) for exercising 25 ERP synchronization endpoints. |
 | **Editorial Violet Design System** | [DESIGN.md](file:///d:/Projects/people/DESIGN.md) | Color palettes, typographic hierarchies, responsive layout grids, and Nuxt UI v4 token specifications. |
 | **Product Specification** | [PRODUCT.md](file:///d:/Projects/people/PRODUCT.md) | Platform commitments, domain models, compliance requirements, and feature roadmap. |
 

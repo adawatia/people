@@ -255,7 +255,6 @@ git checkout <branch-name>
    SUPER_ADMIN_EMAIL=admin@hrms.com
 
    ERP_API_CLIENTS={"primary-erp": {"secret": "${ERP_SECRET}", "scopes": ["*"]}}
-   ERP_API_KEY=dev-static-erp-key-12345
    EOF
    ```
 
