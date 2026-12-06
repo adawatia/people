@@ -108,8 +108,11 @@ async def _authenticate(request, headers):
 
 
 @pytest.mark.asyncio
-async def test_valid_signature_returns_the_client_scopes():
+@pytest.mark.parametrize("uppercase", [False, True])
+async def test_valid_signature_returns_the_client_scopes(uppercase):
     request, headers = _signed_request()
+    if uppercase:
+        headers["signature"] = headers["signature"].upper()
     principal = await _authenticate(request, headers)
     assert principal.client_id == CLIENT_ID
     assert "attendance:write" in principal.scopes
@@ -288,3 +291,46 @@ async def test_client_id_at_audit_storage_limit_is_accepted(monkeypatch):
 
     assert principal.client_id == boundary_client_id
     erp_auth.record_audit_event.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("signature", ["é" * 64, "g" * 64, "0" * 63, "0" * 65])
+async def test_malformed_signature_is_denied_without_a_server_error(signature):
+    request, headers = _signed_request()
+    headers["signature"] = signature
+    with pytest.raises(HTTPException) as exc:
+        await _authenticate(request, headers)
+    assert exc.value.status_code == 403
+    erp_auth.record_audit_event.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offset", [0, 300])
+async def test_nonce_remains_spent_through_the_entire_timestamp_window(monkeypatch, offset):
+    from core import erp_nonce_store
+
+    clock = [1_800_000_000]
+    monkeypatch.setattr(erp_auth, "time", SimpleNamespace(time=lambda: clock[0]))
+    monkeypatch.setattr(erp_nonce_store, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    timestamp = clock[0] + offset
+    request, headers = _signed_request(ts=timestamp)
+    await _authenticate(request, headers)
+    clock[0] = timestamp + 300
+    replay, _ = _signed_request(ts=timestamp, nonce=headers["nonce"])
+    with pytest.raises(HTTPException) as exc:
+        await _authenticate(replay, headers)
+    assert exc.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_redis_connection_failure_returns_service_unavailable(monkeypatch):
+    redis = SimpleNamespace(set=AsyncMock(side_effect=ConnectionError("private connection details")))
+    store = NonceStore(redis=redis)
+    store.configure_production(redis)
+    monkeypatch.setattr(erp_auth, "get_global_nonce_store", lambda: store)
+    request, headers = _signed_request()
+    with pytest.raises(HTTPException) as exc:
+        await _authenticate(request, headers)
+    assert exc.value.status_code == 503
+    assert "private" not in exc.value.detail
+    erp_auth.record_audit_event.assert_not_awaited()

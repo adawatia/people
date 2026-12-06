@@ -82,20 +82,19 @@ class NonceStore:
         reject with 409".  The nonce is unexpired for ``ttl_seconds`` from the
         first successful consume.
         """
-        if self._production:
-            if self._redis is None:
-                raise NonceStoreError(
-                    "ERP nonce replay protection requires Redis in production "
-                    "(AUTH_THROTTLE_BACKEND=redis and a shared Redis client)."
-                )
+        if self._production and self._redis is None:
+            raise NonceStoreError(
+                "ERP nonce replay protection requires Redis in production "
+                "(AUTH_THROTTLE_BACKEND=redis and a shared Redis client)."
+            )
+        if self._redis is not None:
             key = f"hrms:erp:nonce:{client_id}:{nonce}"
-            ok = await self._redis.set(key, "1", ex=ttl_seconds, nx=True)
-            return bool(ok)
-
-        if not self._redis is None:
-            # A client was supplied but we are not marked production: use it.
-            key = f"hrms:erp:nonce:{client_id}:{nonce}"
-            ok = await self._redis.set(key, "1", ex=ttl_seconds, nx=True)
+            try:
+                ok = await self._redis.set(key, "1", ex=ttl_seconds, nx=True)
+            except Exception as exc:
+                # Translate backend errors at this boundary so auth can fail
+                # closed with 503 without exposing Redis connection details.
+                raise NonceStoreError("ERP nonce store unavailable") from exc
             return bool(ok)
 
         return await self._consume_memory(client_id, nonce, ttl_seconds)

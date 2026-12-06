@@ -113,7 +113,8 @@ def test_erp_cors_and_rate_limit_run_on_child_once(client, monkeypatch):
 
 
 @pytest.mark.parametrize("environment", ["development", "dev", "test", "local", "uat", "production"])
-def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkeypatch, environment):
+@pytest.mark.parametrize("erp_id", ["test", "employee%20one", "caf%C3%A9"])
+def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkeypatch, environment, erp_id):
     secret = "s" * 48
     config = SimpleNamespace(
         is_development=environment in {"development", "dev", "test", "local"},
@@ -125,7 +126,7 @@ def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkey
     monkeypatch.setattr(erp_auth, "get_global_nonce_store", lambda: store)
     audit = AsyncMock()
     monkeypatch.setattr(erp_auth, "record_audit_event", audit)
-    path = "/erp/v1/employees/by-erp-id/test?source=erp&key=a%2Fb"
+    path = f"/erp/v1/employees/by-erp-id/{erp_id}?source=erp&key=a%2Fb"
     body = b"[]"  # Authenticated requests reach payload validation without executing a DB write.
 
     def headers(target=path):

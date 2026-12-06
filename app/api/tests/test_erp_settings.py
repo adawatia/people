@@ -64,3 +64,9 @@ def test_production_still_rejects_other_development_defaults():
     config.jwt_secret = "hrms-jwt-secret-key-32chars-min-2026-auth"
     with pytest.raises(RuntimeError, match="JWT_SECRET"):
         config.validate_runtime_secrets()
+
+
+@pytest.mark.parametrize("client_id", ["a", "c" * 100, "ERP.primary-1_local:sync"])
+def test_client_id_and_secret_boundaries_are_accepted(client_id):
+    clients = {client_id: {"secret": "s" * 32, "scopes": ["*"]}}
+    settings("development", json.dumps(clients)).validate_runtime_secrets()

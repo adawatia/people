@@ -199,7 +199,7 @@ Notes that matter operationally:
 | `JWT_SECRET` | dev default | must be replaced outside development |
 | `ENVIRONMENT` | `development` | `development/dev/test/local` relax deployment-secret checks; HMAC clients remain mandatory |
 | `ERP_API_CLIENTS` | `""` | JSON map of ERP client ids to 32+ character HMAC secrets and explicit scopes; mandatory in every environment |
-| `ERP_SIGNATURE_MAX_AGE_SECONDS` | `300` | Maximum signed-request clock skew and nonce lifetime |
+| `ERP_SIGNATURE_MAX_AGE_SECONDS` | `300` | Maximum signed-request clock skew; nonces persist through request expiry |
 | `BOOTSTRAP_SEED_DATA` | `false` | opt-in seeding in non-dev environments |
 | `SUPER_ADMIN_*` | admin@hrms.com / superadmin / SuperAdmin@123 | bootstrap technical account |
 | `MAIL_*`, `FRONTEND_URL` | Zoho SMTP, `http://192.168.103.20:3000` | invitation / reset / alert emails |
@@ -404,7 +404,7 @@ EXPIRED and REVOKED are both represented by `revoked_at` + `revoked_reason`; reu
 
 #### 2.5.10 ERP machine authentication
 
-ERP requests in every environment use four headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, and `X-ERP-Signature`. The signature is lowercase HMAC-SHA256 over `METHOD`, request path plus query, timestamp, nonce, and the SHA-256 request-body hash, joined by newlines. Each client has a 32+ character secret and explicit scopes in `ERP_API_CLIENTS`; timestamps expire after `ERP_SIGNATURE_MAX_AGE_SECONDS` and nonces are single-use. Static API-key authentication is not supported. ERP credentials never reach a browser or use a human session.
+ERP requests in every environment use four headers: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, and `X-ERP-Signature`. The signature is lowercase HMAC-SHA256 over `METHOD`, request path plus query, timestamp, nonce, and the SHA-256 request-body hash, joined by newlines. Each client has a 32+ character secret and explicit scopes in `ERP_API_CLIENTS`; timestamps expire after `ERP_SIGNATURE_MAX_AGE_SECONDS` and nonces are single-use and retained through the full request validity window, including future clock skew. Static API-key authentication is not supported. ERP credentials never reach a browser or use a human session.
 
 ### 2.6 Authorization: identity, permissions, scope, and domain rules
 
@@ -1053,7 +1053,7 @@ OvertimeRecord  PENDING ──approve/reject──▶ APPROVED | REJECTED
 | **Audit** | `core/audit.py`, `GET /audit` | append-only auth, ERP, role, dashboard, and account-support events; technical read access is paginated |
 | **Rate limiting** | `core/auth.py` | 200/min default, `/health` 10/min, in-process storage |
 | **CORS** | `main.py` | explicit origin list + LAN regex; `allow_credentials=True` |
-| **Secrets** | `core/settings.py` | startup refusal of dev defaults outside development; ERP key fails closed |
+| **Secrets** | `core/settings.py` | HMAC clients required at startup everywhere; development defaults refused outside development; ERP authentication fails closed |
 | **Email** | `legacy/email.py` + `templates/email/` | password reset, invitation, verification, email-changed alert (HTML + text). The invitation *send* path is wired in the email service but **no router currently sends invitations**, so the `/auth/invitation/*` endpoints are reachable only for users created by another path (§8.3) |
 | **Timezone** | `db/models.now_ist()` | IST defaulting/`onupdate` for every timestamp |
 | **Background jobs** | `utils/notifications_cleanup.py` | retention loop; no other scheduled work (attendance processing is on-demand) |

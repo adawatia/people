@@ -106,6 +106,10 @@ A modern, high-performance Human Resource Management System (HRMS) built for ent
      SUPER_ADMIN_EMAIL=admin@example.com
      ```
 
+   - Configure `ERP_API_CLIENTS` with a client ID, a generated secret of at least
+     32 characters, and a nonempty scope list. HMAC clients are required at
+     startup in every environment, including local development.
+
 3. Install dependencies and start the API server:
    ```bash
    uv sync
