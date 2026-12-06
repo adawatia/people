@@ -71,8 +71,11 @@ Canonical string (newline-joined, no trailing newline):
 
 * `path` is the request path exactly as sent (`/erp/v1/...`), the query string is
   appended verbatim when present, and the body hash is over the exact bytes sent.
+* Malformed signatures return **403**, including non-ASCII header values.
 * Signature comparison is constant-time; timestamp age must be within
-  `ERP_SIGNATURE_MAX_AGE_SECONDS` (default 300, allowed 30–900).
+  `ERP_SIGNATURE_MAX_AGE_SECONDS` (default 300, allowed 30–900). Nonces are retained
+  through the entire validity window, including future clock skew and the final
+  accepted timestamp second.
 * Nonces are consumed atomically with `SET NX EX` in Redis. In production a
   missing/unavailable Redis **fails closed** (503); the in-memory fallback is
   only for development and single-process use.
@@ -86,8 +89,14 @@ Configuration:
 ERP_API_CLIENTS={"erp-prod":{"secret":"<48+ random chars>","scopes":["employees:write","master-data:write","shifts:write","attendance:write","holidays:write","overtime:write","leaves:read","leaves:write","leave-master:write","sync:read"]}}
 ```
 
-`ERP_API_KEY` (legacy `X-API-Key`) is honoured **only** when
-`ENVIRONMENT=development`.
+HMAC is the only ERP authentication method in every environment. The API refuses
+to start without valid, nonempty `ERP_API_CLIENTS`: client IDs must match
+`[A-Za-z0-9._:-]{1,100}`, secrets must be strings of at least 32 characters,
+and scopes must be nonempty lists of nonblank strings.
+
+Before upgrading, configure HMAC credentials and migrate all ERP callers, then
+remove the obsolete `ERP_API_KEY` environment variable. Static `X-API-Key`
+credentials no longer authenticate requests.
 
 Scopes in use: `employees:write`, `master-data:write`, `shifts:write`,
 `attendance:write`, `holidays:write`, `overtime:write`, `leaves:read`,

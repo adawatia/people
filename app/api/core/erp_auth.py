@@ -89,7 +89,6 @@ def _nonce_consume_failure_status(reason: str) -> int:
 
 async def authenticate_erp_client(
     request: Request,
-    legacy_key: str | None = Header(None, alias="X-API-Key", description="Development-only compatibility key"),
     client_id: str | None = Header(None, alias="X-ERP-Client-ID"),
     timestamp: str | None = Header(None, alias="X-ERP-Timestamp", description="Unix timestamp in seconds"),
     nonce: str | None = Header(None, alias="X-ERP-Nonce", min_length=16, max_length=128),
@@ -97,10 +96,6 @@ async def authenticate_erp_client(
     session: AsyncSession = Depends(get_async_session),
 ) -> ErpPrincipal:
     settings = get_settings()
-    if settings.is_development and settings.erp_api_key and legacy_key:
-        if hmac.compare_digest(legacy_key, settings.erp_api_key):
-            return ErpPrincipal(client_id="legacy-development", scopes=frozenset({"*"}))
-
     if not all((client_id, timestamp, nonce, signature)):
         raise _deny(request, "missing_credentials")
     if not 16 <= len(nonce) <= 128:
@@ -109,7 +104,8 @@ async def authenticate_erp_client(
         sent_at = int(timestamp)
     except ValueError as exc:
         raise _deny(request, "invalid_timestamp") from exc
-    if abs(int(time.time()) - sent_at) > settings.erp_signature_max_age_seconds:
+    now = int(time.time())
+    if abs(now - sent_at) > settings.erp_signature_max_age_seconds:
         raise _deny(request, "timestamp_outside_window", detail="ERP request timestamp is outside the accepted window")
 
     config = _clients().get(client_id)
@@ -124,14 +120,23 @@ async def authenticate_erp_client(
         raise _deny(request, "invalid_client_configuration", client_id=safe_client_id)
 
     body_hash = hashlib.sha256(await request.body()).hexdigest()
-    target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    # URL.path is decoded by ASGI; clients sign the encoded path actually sent.
+    raw_path = request.scope.get("raw_path")
+    try:
+        path = raw_path.decode("ascii") if raw_path is not None else request.url.path
+    except UnicodeDecodeError as exc:
+        raise _deny(request, "invalid_request_target", client_id=safe_client_id) from exc
+    target = path + (f"?{request.url.query}" if request.url.query else "")
     canonical = f"{request.method.upper()}\n{target}\n{timestamp}\n{nonce}\n{body_hash}"
     expected = hmac.new(secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(signature.lower(), expected):
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", signature) or not hmac.compare_digest(signature.lower(), expected):
         raise _deny(request, "invalid_signature", client_id=safe_client_id)
     store = get_global_nonce_store()
     try:
-        consumed = await store.consume(client_id, nonce, settings.erp_signature_max_age_seconds)
+        # Future-dated requests remain valid longer than one clock-skew window.
+        # Retain the nonce through the inclusive last accepted timestamp second.
+        nonce_ttl = sent_at + settings.erp_signature_max_age_seconds - now + 1
+        consumed = await store.consume(client_id, nonce, nonce_ttl)
     except NonceStoreError as exc:
         # Production store cannot operate: do not accept the request and do not
         # pretend it is a clean replay.
@@ -200,6 +205,3 @@ def require_erp_scope(scope: str):
         return principal
 
     return dependency
-
-
-verify_erp_api_key = authenticate_erp_client

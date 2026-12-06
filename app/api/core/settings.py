@@ -1,4 +1,5 @@
 import json
+import re
 from functools import lru_cache
 
 from pydantic import Field
@@ -63,7 +64,6 @@ class Settings(BaseSettings):
     frontend_url: str = Field(default="http://192.168.103.20:3000", alias="FRONTEND_URL")
 
     # ERP machine-to-machine integration
-    erp_api_key: str = Field(default="", alias="ERP_API_KEY")
     erp_api_clients: str = Field(default="", alias="ERP_API_CLIENTS")
     erp_signature_max_age_seconds: int = Field(default=300, ge=30, le=900, alias="ERP_SIGNATURE_MAX_AGE_SECONDS")
     # A pending outbound event older than this means ERP polling has stalled.
@@ -158,21 +158,7 @@ class Settings(BaseSettings):
         return self.environment.lower() in {"development", "dev", "test", "local"}
 
     def validate_runtime_secrets(self) -> None:
-        """Reject development defaults when the API is started outside development.
-
-        Keeping convenient local defaults is useful for contributors, but silently
-        accepting them in a deployed HR system is not.  This guard is called at
-        application startup rather than at import time so Alembic and local tools
-        can still load configuration deliberately.
-
-        The development shortcut is keyed on an explicit allow-list of
-        environment names rather than "anything that is not production", so a
-        typo such as ``ENVIRONMENT=Production`` cannot silently disable every
-        hardening check below.
-        """
-        if self.is_development:
-            return
-
+        """Require HMAC clients everywhere and secure deployment secrets outside development."""
         try:
             erp_clients = json.loads(self.erp_api_clients)
             erp_clients_valid = (
@@ -180,16 +166,26 @@ class Settings(BaseSettings):
                 and isinstance(erp_clients, dict)
                 and all(
                     isinstance(client_id, str)
-                    and client_id.strip()
+                    and re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", client_id)
                     and isinstance(config, dict)
-                    and len(str(config.get("secret", ""))) >= 32
+                    and isinstance(config.get("secret"), str)
+                    and len(config["secret"]) >= 32
                     and isinstance(config.get("scopes"), list)
                     and bool(config["scopes"])
+                    and all(isinstance(scope, str) and scope.strip() for scope in config["scopes"])
                     for client_id, config in erp_clients.items()
                 )
             )
         except (json.JSONDecodeError, TypeError):
             erp_clients_valid = False
+
+        if not erp_clients_valid:
+            raise RuntimeError(
+                "ERP_API_CLIENTS requires a nonempty JSON object of valid client IDs, "
+                "32+ character secrets, and nonempty scope lists in every environment"
+            )
+        if self.is_development:
+            return
 
         insecure = {
             "JWT_SECRET": self.jwt_secret == "hrms-jwt-secret-key-32chars-min-2026-auth",
@@ -198,7 +194,6 @@ class Settings(BaseSettings):
             # localhost/postgres fallback.
             "DATABASE_URL": not self.database_url.strip() and not self.postgres_password,
             "SUPER_ADMIN_PASSWORD": self.super_admin_password == "SuperAdmin@123",
-            "ERP_API_CLIENTS": not erp_clients_valid,
             "AUTH_THROTTLE_BACKEND": self.auth_throttle_backend != "redis",
             "REDIS_URL": self.auth_throttle_backend == "redis" and not self.redis_url,
             "MFA_ENCRYPTION_KEY": self.mfa_secret_key() == DEVELOPMENT_MFA_KEY,

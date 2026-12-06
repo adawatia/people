@@ -6,7 +6,7 @@ number; passwords are enforced by ``core.password_policy``; API access is
 authorized through an effective permission set — the implicit
 ``BASE_EMPLOYEE_PERMISSIONS`` every employee holds plus the bundle of an
 optional elevated business role (see this module's bottom section) — or the
-ERP API key. Row scope resolution lives in ``core.employee_access`` and the
+ERP HMAC client authentication. Row scope resolution lives in ``core.employee_access`` and the
 session lifecycle (rotation, revocation, idle/absolute expiry) lives in
 ``services/auth_service.py``.
 """

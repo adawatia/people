@@ -63,7 +63,6 @@ async def test_erp_hmac_authentication_enforces_scope_and_nonce_replay(monkeypat
     secret = "a" * 32
     settings = SimpleNamespace(
         is_development=False,
-        erp_api_key="",
         erp_api_clients=json.dumps({"attendance": {"secret": secret, "scopes": ["attendance:write"]}}),
         erp_signature_max_age_seconds=300,
         auth_throttle_backend="memory",
@@ -80,7 +79,6 @@ async def test_erp_hmac_authentication_enforces_scope_and_nonce_replay(monkeypat
 
     principal = await authenticate_erp_client(
         _request("POST", path),
-        legacy_key=None,
         client_id="attendance",
         timestamp=timestamp,
         nonce=nonce,
@@ -96,7 +94,6 @@ async def test_erp_hmac_authentication_enforces_scope_and_nonce_replay(monkeypat
     with pytest.raises(HTTPException) as replay:
         await authenticate_erp_client(
             _request("POST", path),
-            legacy_key=None,
             client_id="attendance",
             timestamp=timestamp,
             nonce=nonce,

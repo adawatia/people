@@ -51,7 +51,7 @@ Key configuration variables:
 - `JWT_SECRET`: 32+ character random secret for signing access and MFA challenge tokens.
 - `SUPER_ADMIN_USERNAME` / `SUPER_ADMIN_PASSWORD` / `SUPER_ADMIN_EMAIL`: Initial bootstrap credentials.
 - `AUTH_THROTTLE_BACKEND`: `memory` for single-process local dev, `redis` for multi-worker production.
-- `ERP_API_CLIENTS`: JSON map of HMAC keys and scopes for ERP machine clients.
+- `ERP_API_CLIENTS`: Required in every environment; a nonempty JSON map of valid client IDs, 32+ character string secrets, and nonempty scope lists. Invalid or absent configuration prevents API startup.
 
 ---
 
@@ -117,7 +117,7 @@ uv run alembic upgrade head
 Client documentation: `/erp/docs` (Swagger), `/erp/redoc` (ReDoc), and `/erp/openapi.json` (schema).
 Internal documentation is disabled when `ENVIRONMENT=production`, regardless of `EXPOSE_API_DOCS`.
 
-The ERP system interacts via `/erp/v1/*` using HMAC-SHA256 request signatures:
+The ERP system interacts via `/erp/v1/*` using HMAC-SHA256 request signatures in every environment. Static API-key authentication is unsupported:
 
 - **Required Headers**: `X-ERP-Client-ID`, `X-ERP-Timestamp`, `X-ERP-Nonce`, `X-ERP-Signature`.
 - **Durable Outbox**: Leave approvals, rejections, and cancellations stage events in `erp_outbox_events` in the same transaction as the state change.

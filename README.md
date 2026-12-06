@@ -65,8 +65,6 @@ A modern, high-performance Human Resource Management System (HRMS) built for ent
 ├── docs/                # Comprehensive architecture and integration references
 │   ├── system-architecture-and-flows.md # Canonical 10-chapter reference specification
 │   └── erp-integration.md               # Detailed ERP HMAC, outbox, and sync guide
-├── tools/               # Developer tooling and test harnesses
-│   └── erp-simulator/   # Interactive browser-based ERP test harness
 ├── AGENTS.md            # Repository guidelines and engineering rules
 ├── DESIGN.md            # Editorial violet design tokens and style specifications
 └── PRODUCT.md           # Product specification and platform commitments
@@ -107,6 +105,10 @@ A modern, high-performance Human Resource Management System (HRMS) built for ent
      SUPER_ADMIN_PASSWORD=YourStrongPassword123!
      SUPER_ADMIN_EMAIL=admin@example.com
      ```
+
+   - Configure `ERP_API_CLIENTS` with a client ID, a generated secret of at least
+     32 characters, and a nonempty scope list. HMAC clients are required at
+     startup in every environment, including local development.
 
 3. Install dependencies and start the API server:
    ```bash
@@ -197,6 +199,5 @@ pnpm build
 - **[User Roles & Permissions](file:///d:/Projects/people/docs/security/user-roles-permissions-and-flows.md)**: 5 user personas, additive permission codes, and 4-tier access scopes.
 - **[ERP Integration Specification](file:///d:/Projects/people/docs/integrations/erp-integration.md)**: In-depth guide on HMAC SHA-256 signatures, replay prevention, outbox change feeds, and bulk upsert envelopes.
 - **[Seed Data & Credentials](file:///d:/Projects/people/docs/data/seed-data-and-credentials.md)**: Test personas, seed lifecycle scripts, and dev credentials.
-- **[ERP Test Simulator Harness](file:///d:/Projects/people/tools/erp-simulator/README.md)**: Interactive testing tool to generate mock ERP events, sync attendance, and test outbox flows.
 - **[Design & Tokens Reference](file:///d:/Projects/people/DESIGN.md)**: Editorial violet design system tokens, color palettes, and responsive layouts.
 - **[Repository Rules & Guidelines](file:///d:/Projects/people/AGENTS.md)**: Module organization, coding style, and pull request rules.

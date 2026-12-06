@@ -42,7 +42,6 @@ Machine-to-machine contracts and synchronization feeds:
 
 ## 2. Related Tools & Root Specifications
 
-- **[ERP Test Simulator Harness](../tools/erp-simulator/README.md)**: Interactive browser-based testing console (`tools/erp-simulator`) to test live ERP sync routes.
 - **[Editorial Violet Design System](../DESIGN.md)**: Color tokens, typographic hierarchy, responsive layout grids, and component conventions.
 - **[Product Specification](../PRODUCT.md)**: Platform commitments, domain models, and feature roadmap.
 - **[Repository Rules & Guidelines](../AGENTS.md)**: Module organization, coding style, and pull request conventions.
