@@ -10,7 +10,8 @@ type SupportAction = 'password' | 'sessions' | 'status' | 'mfa'
 
 const api = useHrmsApi()
 const toast = useToast()
-const list = useListState({ sort_order: 'asc' }, 'accounts_')
+const list = useListState({ status: 'ALL', sort_order: 'asc' }, 'accounts_')
+const accountStatus = list.field('status')
 const selected = ref<TechnicalAccount | null>(null)
 const action = ref<SupportAction | null>(null)
 const currentPassword = ref('')
@@ -29,9 +30,12 @@ const { data: rawData, pending, error, refresh } = await useAsyncData(
   'technical-account-directory',
   (_app, { signal }) => api.request<PaginatedResponse<TechnicalAccount>>('users/admin/accounts', {
     signal,
-    query: list.query.value
+    query: {
+      ...list.query.value,
+      is_active: accountStatus.value === 'ALL' ? undefined : accountStatus.value === 'ACTIVE'
+    }
   }),
-  { watch: [list.query] }
+  { watch: [list.query, accountStatus] }
 )
 const data = useRetainedData(rawData)
 watch(searchInput, (value) => {
@@ -188,6 +192,16 @@ function clearAccountFilters() {
               v-model="searchInput"
               placeholder="Name, username, or code"
               autocomplete="off"
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField
+            label="Status"
+            class="sm:w-40"
+          >
+            <USelect
+              v-model="accountStatus"
+              :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
               class="w-full"
             />
           </UFormField>

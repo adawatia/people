@@ -15,10 +15,13 @@ class UserAdminRepository:
         page: int,
         page_size: int,
         search: str | None,
+        is_active: bool | None = None,
         sort_by: str | None,
         sort_order: str,
     ) -> tuple[dict, dict[int, Employee]]:
         query = select(User).outerjoin(Employee, Employee.user_id == User.id).where(User.is_superuser.is_(False))
+        if is_active is not None:
+            query = query.where(User.is_active.is_(is_active))
         if search and search.strip():
             value = search.strip()
             name = func.coalesce(User.first_name, "") + " " + func.coalesce(User.last_name, "")

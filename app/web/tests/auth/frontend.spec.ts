@@ -56,8 +56,8 @@ async function setup(page: Page, workspace = 'HR', overrides: Record<string, unk
 }
 async function visit(page: Page, name: string) {
   await page.locator('.platform-header').getByRole('button', { name: 'Search pages', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click()
-  await expect(page.locator('[role=dialog]')).toHaveCount(0)
+  await page.getByRole('dialog', { name: 'Search HR365°' }).getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Search HR365°' })).toHaveCount(0)
   await expect(page.locator('.nuxt-loading-indicator')).toHaveCSS('opacity', '0')
 }
 test('shifts loads the selected tab and keeps its filters independent', async ({ page }) => {
@@ -68,7 +68,7 @@ test('shifts loads the selected tab and keeps its filters independent', async ({
     if (path.startsWith('/api/hrms/shifts')) requests.push(path)
   })
   await visit(page, 'Shifts')
-  await expect(page.getByText('Preview shift', { exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Preview shift', exact: true })).toBeVisible()
   expect(requests.some(path => path.includes('/assignments'))).toBe(false)
   requests.length = 0
   await page.getByRole('group', { name: 'Shift management sections' }).getByRole('button', { name: 'Assignments', exact: true }).click()

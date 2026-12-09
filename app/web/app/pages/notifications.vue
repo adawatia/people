@@ -170,57 +170,130 @@ async function markAll() {
       <div
         v-else-if="visible.length"
         :class="{ 'people-refetching': pending }"
-        class="divide-y divide-[var(--people-border)]"
       >
-        <div
-          v-for="item in visible"
-          :key="item.notification_id"
-          class="flex items-start gap-3 p-4 transition-colors hover:bg-muted/5 sm:px-6"
-          :class="!item.is_read && 'bg-[var(--people-forest)]'"
-        >
-          <button
-            type="button"
-            class="flex min-w-0 flex-1 gap-4 text-left"
-            :disabled="markingAll || workingId !== null"
-            @click="openNotification(item)"
+        <div class="divide-y divide-[var(--people-border)] md:hidden">
+          <div
+            v-for="item in visible"
+            :key="item.notification_id"
+            class="flex items-start gap-3 p-4 transition-colors hover:bg-muted/5"
+            :class="!item.is_read && 'bg-[var(--people-forest)]'"
           >
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon
-              :name="iconFor(item.notification_type)"
-              class="size-5"
-            /></span>
-            <span class="min-w-0 flex-1">
-              <span class="notification-heading">
-                <span class="font-semibold">{{ item.title }}</span>
-                <span class="shrink-0 text-xs text-muted">{{ timeAgo(item.created_at) }}</span>
+            <button
+              type="button"
+              class="flex min-w-0 flex-1 gap-4 text-left"
+              :disabled="markingAll || workingId !== null"
+              @click="openNotification(item)"
+            >
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon
+                :name="iconFor(item.notification_type)"
+                class="size-5"
+              /></span>
+              <span class="min-w-0 flex-1">
+                <span class="notification-heading">
+                  <span class="font-semibold">{{ item.title }}</span>
+                  <span class="shrink-0 text-xs text-muted">{{ timeAgo(item.created_at) }}</span>
+                </span>
+                <span class="mt-1 block text-sm leading-6 text-muted">{{ item.message }}</span>
               </span>
-              <span class="mt-1 block text-sm leading-6 text-muted">{{ item.message }}</span>
-            </span>
-          </button>
-          <div class="flex shrink-0 items-center gap-1.5">
-            <UTooltip
-              v-if="!item.is_read"
-              text="Unread"
-            >
-              <span class="size-2 rounded-full bg-primary" />
-            </UTooltip>
-            <UDropdownMenu
-              :items="[[
-                ...(!item.is_read ? [{ label: 'Mark as read', icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
-                ...(item.link ? [{ label: 'Open related page', icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
-              ]]"
-              :content="{ align: 'end' }"
-            >
-              <UTooltip text="More options">
-                <UButton
-                  icon="i-lucide-ellipsis-vertical"
-                  color="neutral"
-                  variant="ghost"
-                  size="xs"
-                  aria-label="More options"
-                />
+            </button>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <UTooltip
+                v-if="!item.is_read"
+                text="Unread"
+              >
+                <span class="size-2 rounded-full bg-primary" />
               </UTooltip>
-            </UDropdownMenu>
+              <UDropdownMenu
+                :items="[[
+                  ...(!item.is_read ? [{ label: 'Mark as read', icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
+                  ...(item.link ? [{ label: 'Open related page', icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
+                ]]"
+                :content="{ align: 'end' }"
+              >
+                <UTooltip text="More options">
+                  <UButton
+                    icon="i-lucide-ellipsis-vertical"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="More options"
+                  />
+                </UTooltip>
+              </UDropdownMenu>
+            </div>
           </div>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+          <table class="people-table min-w-[740px]">
+            <thead>
+              <tr>
+                <th>Notification</th>
+                <th>Message</th>
+                <th>Received</th>
+                <th>Status</th>
+                <th class="text-right">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in visible"
+                :key="item.notification_id"
+                :class="!item.is_read && 'bg-[var(--people-forest)]/45'"
+              >
+                <td>
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 text-left font-semibold hover:text-primary"
+                    :disabled="markingAll || workingId !== null"
+                    @click="openNotification(item)"
+                  >
+                    <UIcon
+                      :name="iconFor(item.notification_type)"
+                      class="size-4 shrink-0 text-primary"
+                    />
+                    <span>{{ item.title }}</span>
+                  </button>
+                </td>
+                <td class="max-w-md truncate text-muted">
+                  {{ item.message }}
+                </td>
+                <td class="whitespace-nowrap text-muted">
+                  {{ timeAgo(item.created_at) }}
+                </td>
+                <td>
+                  <UBadge
+                    :color="item.is_read ? 'neutral' : 'primary'"
+                    variant="soft"
+                    size="sm"
+                  >
+                    {{ item.is_read ? 'Read' : 'Unread' }}
+                  </UBadge>
+                </td>
+                <td class="text-right">
+                  <UDropdownMenu
+                    :items="[[
+                      ...(!item.is_read ? [{ label: 'Mark as read', icon: 'i-lucide-check', onSelect: () => markRead(item) }] : []),
+                      ...(item.link ? [{ label: 'Open related page', icon: 'i-lucide-arrow-right', onSelect: () => openNotification(item) }] : [])
+                    ]]"
+                    :content="{ align: 'end' }"
+                  >
+                    <UTooltip text="More options">
+                      <UButton
+                        icon="i-lucide-ellipsis-vertical"
+                        color="neutral"
+                        variant="ghost"
+                        size="xs"
+                        aria-label="More options"
+                      />
+                    </UTooltip>
+                  </UDropdownMenu>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

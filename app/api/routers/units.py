@@ -16,6 +16,7 @@ router = APIRouter(prefix="/org/units", tags=["units"])
 @router.get("", response_model=PaginatedResponse[UnitRead])
 async def list_units(
     organization_id: int | None = None,
+    is_active: bool | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     search: str | None = None,
@@ -31,7 +32,7 @@ async def list_units(
         search=search,
         sort_by=sort_by,
         sort_order=sort_order,
-        filters={"organization_id": organization_id},
+        filters={"organization_id": organization_id, "is_active": is_active},
     )
 
 

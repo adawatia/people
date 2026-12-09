@@ -54,7 +54,7 @@ async def list_shifts(
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     employee_id: int | None = None,
     unit_id: int | None = None,
-    is_active: bool | None = True,
+    is_active: bool | None = Query(None),
     user: User = Depends(current_business_user),
     session: AsyncSession = Depends(get_async_session),
 ) -> PaginatedResponse[ShiftRead]:

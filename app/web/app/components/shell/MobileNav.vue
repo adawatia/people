@@ -29,22 +29,56 @@ const route = useRoute()
 const workspace = useWorkspace()
 const { t } = useI18n()
 const navRoot = useTemplateRef<HTMLElement>('navRoot')
+const keyboardOpen = ref(false)
 let navObserver: ResizeObserver | undefined
+let baselineHeight = 0
+let lastWidth = 0
+
+function updateKeyboardState() {
+  if (!import.meta.client) return
+  const vv = window.visualViewport
+  if (!vv) return
+  if (Math.abs(window.innerWidth - lastWidth) > 40) {
+    lastWidth = window.innerWidth
+    baselineHeight = vv.height
+  } else if (vv.height > baselineHeight) {
+    baselineHeight = vv.height
+  }
+  const refHeight = Math.max(baselineHeight, window.innerHeight)
+  const activeTag = document.activeElement?.tagName
+  const inputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT'
+  const isOpen = inputFocused && refHeight > 0 && vv.height < refHeight * 0.78
+  if (keyboardOpen.value !== isOpen) {
+    keyboardOpen.value = isOpen
+    if (isOpen) emit('heightChange', 0)
+    else if (navRoot.value) emit('heightChange', Math.ceil(navRoot.value.getBoundingClientRect().height))
+  }
+}
 
 onMounted(() => {
   const nav = navRoot.value
-  if (!nav) return
-  const reportHeight = () => emit('heightChange', Math.ceil(nav.getBoundingClientRect().height))
-  reportHeight()
-  navObserver = new ResizeObserver(reportHeight)
-  navObserver.observe(nav)
+  if (nav) {
+    const reportHeight = () => {
+      if (!keyboardOpen.value) emit('heightChange', Math.ceil(nav.getBoundingClientRect().height))
+    }
+    reportHeight()
+    navObserver = new ResizeObserver(reportHeight)
+    navObserver.observe(nav)
+  }
+  lastWidth = window.innerWidth
+  baselineHeight = window.visualViewport?.height || window.innerHeight
+  window.visualViewport?.addEventListener('resize', updateKeyboardState)
 })
 
-onBeforeUnmount(() => navObserver?.disconnect())
+onBeforeUnmount(() => {
+  navObserver?.disconnect()
+  window.visualViewport?.removeEventListener('resize', updateKeyboardState)
+})
 </script>
 
 <template>
   <nav
+    v-show="!keyboardOpen"
     ref="navRoot"
     class="platform-mobile-nav"
     aria-label="Mobile navigation"
@@ -95,7 +129,7 @@ onBeforeUnmount(() => navObserver?.disconnect())
     :description="props.workspaceLabel(props.currentWorkspace)"
     direction="bottom"
     close
-    :ui="{ content: 'max-h-[88dvh]', container: 'min-h-0', body: 'min-h-0 overflow-y-auto overscroll-contain', footer: 'shrink-0 border-t border-[var(--people-border)] pb-[max(16px,env(safe-area-inset-bottom))]' }"
+    :ui="{ content: 'max-h-[88dvh]', container: 'min-h-0', body: 'min-h-0 overflow-y-auto overscroll-contain', footer: 'shrink-0 gap-2.5 border-t border-[var(--people-border)] px-4 pt-3.5 pb-[max(16px,env(safe-area-inset-bottom))]' }"
   >
     <template #body>
       <div

@@ -7,7 +7,11 @@ useSeoMeta({ title: 'Shifts' })
 const api = useHrmsApi()
 const auth = useAuth()
 const workspace = useWorkspace()
-const definitionList = useListState({ sort_order: 'asc' }, 'shift_')
+const definitionList = useListState({ status: 'ALL', sort_order: 'asc' }, 'shift_', { sortable: ['name', 'code', 'start_time'] })
+const shiftStatus = definitionList.field('status')
+const definitionActiveFilters = computed(() => shiftStatus.value !== 'ALL'
+  ? [{ key: 'status', label: 'Status', value: shiftStatus.value === 'ACTIVE' ? 'Active' : 'Inactive', onClear: () => { shiftStatus.value = 'ALL' } }]
+  : [])
 const assignmentList = useListState({ status: 'ALL', sort_order: 'desc' }, 'assignment_', { sortable: ['effective_from', 'status'], preserve: ['tab'] })
 const tabField = assignmentList.field('tab', 'definitions')
 const tab = computed(() => tabField.value === 'assignments' ? 'assignments' : 'definitions')
@@ -21,7 +25,7 @@ const assignmentQuery = computed(() => ({
 const activeQuery = computed(() => JSON.stringify({
   tab: tab.value,
   query: tab.value === 'definitions'
-    ? definitionList.query.value
+    ? { ...definitionList.query.value, is_active: shiftStatus.value === 'ALL' ? undefined : shiftStatus.value === 'ACTIVE' }
     : assignmentQuery.value
 }))
 const dataKey = computed(() => `shift-workspace:${auth.user.value?.id ?? 'guest'}:${workspace.current.value}`)
@@ -29,7 +33,11 @@ const { data: rawData, pending, error, refresh } = await useAsyncData(dataKey, a
   const selectedTab = tab.value
   if (selectedTab === 'definitions') {
     const shifts = await api.request<PaginatedResponse<Shift>>('shifts/', {
-      signal, query: { ...definitionList.query.value, is_active: true }
+      signal,
+      query: {
+        ...definitionList.query.value,
+        is_active: shiftStatus.value === 'ALL' ? undefined : shiftStatus.value === 'ACTIVE'
+      }
     })
     return { tab: selectedTab, shifts: shifts.items, shiftPage: shifts, assignments: [] as ShiftAssignment[], assignmentPage: null as PaginatedResponse<ShiftAssignment> | null }
   }
@@ -87,9 +95,18 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       v-model:search="definitionList.search.value"
       :active="definitionList.active.value"
       :active-count="definitionList.activeCount.value"
+      :active-filters="definitionActiveFilters"
       search-placeholder="Search shifts"
       @clear="definitionList.clear"
-    />
+    >
+      <UFormField label="Status">
+        <USelect
+          v-model="shiftStatus"
+          :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
+          class="w-full"
+        />
+      </UFormField>
+    </ListControls>
     <ListControls
       v-else
       v-model:search="assignmentList.search.value"
@@ -116,54 +133,155 @@ const scopeDescription = computed(() => workspace.current.value === 'MY'
       title="Updates could not be loaded"
       description="We couldn’t refresh shift details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh shifts', onClick: () => refresh() }]"
-    /><ListSkeleton
-      v-if="pending && !data"
-      variant="cards"
-      :count="4"
     /><section
+      v-if="pending && !data"
+      class="people-card workforce-panel mt-5 overflow-hidden"
+    >
+      <ListSkeleton
+        variant="table"
+        :count="4"
+      />
+    </section><section
       v-else-if="tab === 'definitions'"
-      class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      class="people-card workforce-panel mt-5 overflow-hidden"
       :class="{ 'people-refetching': pending }"
     >
-      <article
-        v-for="item in data?.shifts"
-        :key="item.id"
-        class="people-card workforce-panel p-5 mobile-record"
-      >
-        <div class="flex items-start justify-between">
-          <span class="grid size-11 place-items-center rounded-xl bg-(--people-blue)"><UIcon name="i-lucide-clock-3" /></span><UBadge
-            :color="item.is_active ? 'success' : 'neutral'"
-            variant="soft"
-          >
-            {{ item.is_active ? 'Active' : 'Inactive' }}
-          </UBadge>
-        </div><h3 class="mt-5 text-lg font-semibold">
-          {{ item.name }}
-        </h3><p class="mt-1 text-sm text-muted">
-          {{ item.code || 'No code' }}
-        </p><p class="mt-5 text-2xl font-semibold tabular-nums">
-          {{ time(item.start_time) }} – {{ time(item.end_time) }}
-        </p><div class="mt-3 flex flex-wrap gap-2">
-          <UBadge
-            color="neutral"
-            variant="soft"
-          >
-            {{ item.break_minutes }}m break
-          </UBadge><UBadge
-            v-if="item.is_cross_midnight"
-            color="info"
-            variant="soft"
-          >
-            Night shift
-          </UBadge><UBadge
-            v-if="item.enable_auto_attendance"
-            color="primary"
-            variant="soft"
-          >
-            Auto attendance
-          </UBadge>
-        </div>
-      </article>
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
+        <article
+          v-for="item in data?.shifts"
+          :key="item.id"
+          class="p-4 mobile-record"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-(--people-blue)"><UIcon name="i-lucide-clock-3" /></span>
+              <div class="min-w-0">
+                <h3 class="truncate font-semibold">
+                  {{ item.name }}
+                </h3>
+                <p class="text-xs text-muted">
+                  {{ item.code || 'No code' }} · {{ time(item.start_time) }} – {{ time(item.end_time) }}
+                </p>
+              </div>
+            </div>
+            <UBadge
+              :color="item.is_active ? 'success' : 'neutral'"
+              variant="soft"
+              size="sm"
+            >
+              {{ item.is_active ? 'Active' : 'Inactive' }}
+            </UBadge>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            <UBadge
+              color="neutral"
+              variant="soft"
+              size="xs"
+            >
+              {{ item.break_minutes }}m break
+            </UBadge><UBadge
+              v-if="item.is_cross_midnight"
+              color="info"
+              variant="soft"
+              size="xs"
+            >
+              Night shift
+            </UBadge><UBadge
+              v-if="item.enable_auto_attendance"
+              color="primary"
+              variant="soft"
+              size="xs"
+            >
+              Auto attendance
+            </UBadge>
+          </div>
+        </article>
+      </div>
+      <div class="hidden overflow-x-auto md:block">
+        <table class="people-table min-w-[740px]">
+          <thead>
+            <tr>
+              <ListSortableTh
+                label="Shift"
+                column="name"
+                :sort="definitionList.sort.value"
+                @sort="definitionList.setSort"
+              />
+              <ListSortableTh
+                label="Code"
+                column="code"
+                :sort="definitionList.sort.value"
+                @sort="definitionList.setSort"
+              />
+              <ListSortableTh
+                label="Timing"
+                column="start_time"
+                :sort="definitionList.sort.value"
+                @sort="definitionList.setSort"
+              />
+              <th class="text-right">
+                Break
+              </th>
+              <th>Options</th>
+              <th class="text-right">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in data?.shifts"
+              :key="item.id"
+            >
+              <td class="font-semibold">
+                {{ item.name }}
+              </td>
+              <td class="text-muted">
+                {{ item.code || '—' }}
+              </td>
+              <td class="whitespace-nowrap">
+                {{ time(item.start_time) }} – {{ time(item.end_time) }}
+              </td>
+              <td class="text-right">
+                {{ item.break_minutes }}m
+              </td>
+              <td>
+                <div class="flex flex-wrap gap-1">
+                  <UBadge
+                    v-if="item.is_cross_midnight"
+                    color="info"
+                    variant="soft"
+                    size="xs"
+                  >
+                    Night shift
+                  </UBadge>
+                  <UBadge
+                    v-if="item.enable_auto_attendance"
+                    color="primary"
+                    variant="soft"
+                    size="xs"
+                  >
+                    Auto attendance
+                  </UBadge>
+                  <span
+                    v-if="!item.is_cross_midnight && !item.enable_auto_attendance"
+                    class="text-xs text-muted"
+                  >—</span>
+                </div>
+              </td>
+              <td class="text-right">
+                <UBadge
+                  :color="item.is_active ? 'success' : 'neutral'"
+                  variant="soft"
+                  size="sm"
+                >
+                  {{ item.is_active ? 'Active' : 'Inactive' }}
+                </UBadge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section><section
       v-else
       class="people-card workforce-panel mt-5 overflow-hidden"

@@ -47,6 +47,12 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
         :aria-label="technical ? 'Technical sign-in' : recovery ? 'Account recovery' : 'Workforce sign-in'"
       >
         <div class="auth-form-content">
+          <p
+            v-if="!technical"
+            class="auth-mobile-kicker"
+          >
+            A little more clarity. Every workday.
+          </p>
           <slot />
           <ClientOnly>
             <PwaUpdatePrompt inline-on-mobile />
