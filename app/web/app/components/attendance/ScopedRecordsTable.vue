@@ -45,6 +45,7 @@ const { formatDuration } = useFormatting()
     <div
       v-else-if="props.records?.items.length"
       class="overflow-x-auto"
+      :class="{ 'people-refetching': props.pending }"
     >
       <div
         class="hidden overflow-x-auto md:block"

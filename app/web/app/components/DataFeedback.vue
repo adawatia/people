@@ -5,15 +5,18 @@ const { t } = useI18n()
 
 <template>
   <div
-    v-if="pending || (error && hasData)"
     role="status"
     aria-live="polite"
   >
     <div
-      v-if="pending && hasData"
-      class="mb-3 h-0.5 w-full overflow-hidden rounded-full bg-primary/15"
+      class="h-0.5 w-full overflow-hidden rounded-full bg-primary/15 transition-opacity duration-200"
+      :class="pending && hasData ? 'opacity-100' : 'opacity-0 pointer-events-none'"
+      aria-hidden="true"
     >
-      <div class="people-progress-bar h-full w-2/5 rounded-full bg-primary" />
+      <div
+        v-if="pending && hasData"
+        class="people-progress-bar h-full w-2/5 rounded-full bg-primary"
+      />
     </div>
     <span
       v-if="pending"
@@ -22,7 +25,7 @@ const { t } = useI18n()
       {{ hasData ? t('common.updatingResults') : t('common.loadingResults') }}
     </span>
     <p
-      v-else-if="error && hasData"
+      v-if="error && hasData"
       class="people-data-feedback"
     >
       {{ t('common.staleResults') }}

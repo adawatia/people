@@ -52,62 +52,67 @@ async function clear() {
           class="w-full"
         />
       </UFormField>
-      <UDrawer
-        v-if="!isDesktop && slots.default"
-        v-model:open="expanded"
-        :title="label || t('common.filters')"
-        direction="bottom"
-        close
-        :ui="{ content: 'max-h-[85dvh]', body: 'overflow-y-auto', footer: 'pb-[max(16px,env(safe-area-inset-bottom))]' }"
-      >
-        <UButton
-          icon="i-lucide-sliders-horizontal"
-          color="neutral"
-          variant="outline"
-          :aria-label="t('common.filters')"
+      <div class="lg:hidden">
+        <UDrawer
+          v-if="slots.default"
+          v-model:open="expanded"
+          :title="label || t('common.filters')"
+          direction="bottom"
+          close
+          :ui="{ content: 'max-h-[85dvh]', body: 'overflow-y-auto', footer: 'pb-[max(16px,env(safe-area-inset-bottom))]' }"
         >
-          {{ t('common.filters') }}
-          <UBadge
-            v-if="active"
-            size="xs"
-            color="primary"
-            variant="soft"
+          <UButton
+            icon="i-lucide-sliders-horizontal"
+            color="neutral"
+            variant="outline"
+            :aria-label="t('common.filters')"
           >
-            {{ activeCount || 1 }}
-          </UBadge>
-        </UButton>
-        <template #body>
-          <div class="list-controls-fields">
-            <slot />
-          </div>
-        </template>
-        <template #footer>
-          <div class="list-controls-footer">
-            <UButton
-              color="neutral"
-              variant="outline"
-              :disabled="!active"
-              @click="emit('clear')"
+            {{ t('common.filters') }}
+            <UBadge
+              v-if="active"
+              size="xs"
+              color="primary"
+              variant="soft"
             >
-              {{ t('common.resetFilters') }}
-            </UButton>
-            <UButton @click="expanded = false">
-              {{ t('common.close') }}
-            </UButton>
-          </div>
-        </template>
-      </UDrawer>
+              {{ activeCount || 1 }}
+            </UBadge>
+          </UButton>
+          <template #body>
+            <div class="list-controls-fields">
+              <slot />
+            </div>
+          </template>
+          <template #footer>
+            <div class="list-controls-footer">
+              <UButton
+                color="neutral"
+                variant="outline"
+                :disabled="!active"
+                @click="emit('clear')"
+              >
+                {{ t('common.resetFilters') }}
+              </UButton>
+              <UButton @click="expanded = false">
+                {{ t('common.close') }}
+              </UButton>
+            </div>
+          </template>
+        </UDrawer>
+      </div>
       <div
-        v-if="isDesktop && slots.default"
-        class="list-controls-desktop"
+        v-if="slots.default"
+        class="list-controls-desktop hidden lg:flex"
       >
         <slot />
       </div>
       <UButton
-        v-if="active"
         icon="i-lucide-rotate-ccw"
         variant="ghost"
         color="neutral"
+        class="transition-opacity duration-150"
+        :class="active ? 'opacity-100' : 'pointer-events-none opacity-0 max-lg:hidden'"
+        :tabindex="active ? 0 : -1"
+        :aria-hidden="!active"
         :aria-label="t('common.resetFilters')"
         @click="clear"
       >

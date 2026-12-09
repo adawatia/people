@@ -312,7 +312,7 @@ onMounted(async () => {
       <UFormField
         label="Username"
         name="username"
-        hint="3–50 characters; letters, numbers, dots, dashes or underscores"
+        description="3–50 characters; letters, numbers, dots, dashes or underscores"
       >
         <UInput
           v-model="username"
@@ -422,6 +422,7 @@ onMounted(async () => {
         :loading="savingPassword"
         :disabled="savingPassword"
         icon="i-lucide-key-round"
+        class="min-h-11 w-full justify-center sm:min-h-9 sm:w-auto"
         @click="savePassword"
       >
         Change password

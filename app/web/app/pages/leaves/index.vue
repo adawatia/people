@@ -323,6 +323,7 @@ async function confirmCancellation() {
 
         <div
           class="hidden overflow-x-auto md:block"
+          :class="{ 'people-refetching': pending }"
           tabindex="0"
           aria-label="Scrollable comparison table"
         >

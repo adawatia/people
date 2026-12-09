@@ -158,26 +158,26 @@ function clearAccountFilters() {
 </script>
 
 <template>
-  <section class="people-card space-y-5 p-5 sm:p-6">
-    <div class="flex items-start gap-3">
-      <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-blue)] text-primary">
-        <UIcon
-          name="i-lucide-users-round"
-          class="size-5"
-        />
-      </span>
-      <div class="min-w-0">
-        <h3 class="mt-0.5 text-lg font-semibold">
+  <section class="people-card space-y-4 p-4 sm:p-6">
+    <div class="space-y-1.5">
+      <div class="flex items-center gap-2.5">
+        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[var(--people-blue)] text-primary">
+          <UIcon
+            name="i-lucide-users-round"
+            class="size-4.5"
+          />
+        </span>
+        <h3 class="text-lg font-semibold">
           Login accounts
         </h3>
-        <p class="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          Find an employee account, then reset its password, sign out its devices, reset MFA, or suspend login access. Each action asks for your Super Admin password and is audited.
-        </p>
       </div>
+      <p class="max-w-3xl text-sm leading-6 text-muted">
+        Find an employee account, then reset its password, sign out its devices, reset MFA, or suspend login access. Each action asks for your Super Admin password and is audited.
+      </p>
     </div>
 
     <form
-      class="rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-3.5 sm:p-4"
+      class="border-t border-[var(--people-border)] pt-4"
       aria-label="Find an account"
       @submit.prevent="runAccountSearch"
     >
