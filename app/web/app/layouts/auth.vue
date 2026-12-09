@@ -34,7 +34,7 @@ const year = useState('auth-copyright-year', () => new Date().getFullYear())
         <div class="auth-story-copy">
           <h2>A little more clarity. Every workday.</h2>
         </div>
-        <AuthWorkdayArt :technical="technical" />
+        <AuthWorkdayArt />
         <div class="auth-story-bottom">
           <span>Made for the everyday</span>
           <span class="hr365-wordmark text-sm">

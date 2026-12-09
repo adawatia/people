@@ -32,7 +32,8 @@ const fixtures: Record<string, unknown> = {
   'shifts/assignments': paged([{ id: 1, employee_id: 901, employee_name: 'Preview Employee', shift_name: 'Preview shift', effective_from: day, status: 'ACTIVE' }]),
   'holidays/lists': paged([{ id: 1, name: 'Preview calendar', from_date: '2026-01-01', to_date: '2026-12-31', weekly_off_day: 'SUNDAY', is_default: true, holidays: [{ id: 1, name: 'Preview holiday', holiday_date: day, is_weekly_off: false }] }]),
   'notifications': paged([{ id: 1, notification_id: 1, notification_type: 'attendance', title: 'Preview notification', message: 'Synthetic preview update', created_at: `${day}T09:00:00Z`, is_read: false }]),
-  'notifications/unread-count': { unread_count: 1 }, 'auth/mfa/status': { enabled: false, recovery_codes_remaining: 0 }, 'auth/sessions': []
+  'notifications/unread-count': { unread_count: 1 }, 'auth/mfa/status': { enabled: false, recovery_codes_remaining: 0 }, 'auth/sessions': [],
+  'approval-flows': [], 'approval-flows/assignments': []
 }
 async function setup(page: Page, workspace = 'HR', overrides: Record<string, unknown> = {}) {
   await page.route('**/api/session/me', r => r.fulfill({ status: 401, json: {} }))
@@ -99,6 +100,92 @@ test('reports displays its page while data is still loading', async ({ page }) =
 })
 
 const routes = ['Dashboard', 'Employees', 'Attendance', 'Leave management', 'Work arrangements', 'Overtime', 'Approvals', 'Shifts', 'Holidays', 'Organization', 'Reports', 'Notifications', 'Profile', 'Settings']
+const screenSizes = [
+  [320, 468], [360, 540], [375, 567], [390, 744], [412, 815], [430, 832],
+  [768, 924], [1024, 668], [1280, 620], [1366, 668], [1920, 980]
+] as const
+
+for (const [width, height] of screenSizes) {
+  test.describe(`app screens ${width}x${height} at 100%`, () => {
+    test.use({ isMobile: width < 768, hasTouch: width < 1024, deviceScaleFactor: width < 768 ? 3 : 1 })
+    test('pages, tabs and scrolling', async ({ page }, testInfo) => {
+      test.setTimeout(180000)
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const errors: string[] = []
+      page.on('pageerror', error => errors.push(error.message))
+      await setup(page, 'HR', { scope_type: 'ORGANIZATION', permissions: [...permissions, 'workflow.manage'] })
+
+      async function inspect(name: string) {
+        const content = page.locator('.people-page')
+        await expect(content).toBeVisible()
+        await page.evaluate(() => document.fonts.ready)
+        expect(await page.evaluate(() => ({ width: innerWidth, scale: window.visualViewport?.scale, zoom: getComputedStyle(document.documentElement).zoom })), name).toEqual({ width, scale: 1, zoom: '1' })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name).toBe(true)
+        expect(errors, name).toEqual([])
+        await page.mouse.move(0, 0)
+        await page.screenshot({ path: testInfo.outputPath(`${name.replaceAll(' ', '-')}.png`), fullPage: false, scale: 'css', animations: 'disabled' })
+        const lastControl = content.locator('button:visible, a:visible, input:visible, select:visible, textarea:visible').last()
+        if (await lastControl.count()) {
+          await lastControl.evaluate(el => el.scrollIntoView({ block: 'center' }))
+          await expect(lastControl).toBeInViewport({ ratio: 0.99 })
+          if (width < 1024) {
+            const nav = await page.locator('.platform-mobile-nav').boundingBox()
+            const control = await lastControl.boundingBox()
+            expect(control!.y + control!.height, `${name}: last control above bottom navigation`).toBeLessThanOrEqual(nav!.y + 1)
+          }
+        }
+        await page.evaluate(() => window.scrollTo(0, 0))
+      }
+
+      for (const name of [...routes, 'Approval flows', 'Help']) {
+        if (name !== 'Dashboard') await visit(page, name)
+        await inspect(name)
+        if (name === 'Employees') {
+          await page.locator('.people-page').getByRole('link', { name: /Preview Employee/ }).first().click()
+          await expect(page.locator('.people-page h1')).toContainText('Preview Employee')
+          await inspect('Employee details')
+        }
+      }
+    })
+  })
+}
+
+for (const [width, height] of [[320, 468], [390, 744], [768, 924], [1280, 620], [1920, 980]] as const) {
+  test.describe(`app panels ${width}x${height} at 100%`, () => {
+    test.use({ isMobile: width < 768, hasTouch: width < 1024, deviceScaleFactor: width < 768 ? 3 : 1 })
+    test('alternate tabs and filter drawers', async ({ page }, testInfo) => {
+      test.setTimeout(120000)
+      await page.setViewportSize({ width, height })
+      await page.emulateMedia({ colorScheme: width === 320 || width === 768 ? 'dark' : 'light', reducedMotion: 'reduce' })
+      await setup(page, 'HR', { scope_type: 'ORGANIZATION', permissions: [...permissions, 'workflow.manage'] })
+      for (const name of ['Reports', 'Shifts', 'Approvals', 'Organization', 'Approval flows']) {
+        await visit(page, name)
+        const tabs = page.locator('.people-page [data-page-tabs] > button')
+        for (let index = 0; index < await tabs.count(); index++) {
+          await tabs.nth(index).click()
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} tab ${index}`).toBe(true)
+          const filters = page.getByRole('button', { name: 'Filters', exact: true })
+          if (await filters.isVisible()) {
+            await filters.click()
+            const drawer = page.getByRole('dialog')
+            await expect(drawer).toBeVisible()
+            await expect.poll(async () => {
+              const bounds = await drawer.boundingBox()
+              return Boolean(bounds && bounds.x >= -1 && bounds.y >= -1
+                && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1)
+            }, { message: `${name}: filter drawer settles inside the viewport` }).toBe(true)
+            await drawer.getByRole('button', { name: 'Close', exact: true }).last().click()
+            await expect(drawer).not.toBeVisible()
+          }
+          await page.mouse.move(0, 0)
+          await page.screenshot({ path: testInfo.outputPath(`${name.replaceAll(' ', '-')}-${index}.png`), fullPage: false, scale: 'css', animations: 'disabled' })
+        }
+      }
+    })
+  })
+}
+
 for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
   test(`frontend all pages ${width} ${theme}`, async ({ page }) => {
     test.setTimeout(180000)
@@ -222,9 +309,9 @@ test('mobile filter drawer preserves selection and hides empty pagination', asyn
 })
 test('executive validation, clear/reset and exception pagination', async ({ page }) => {
   await setup(page, 'EXECUTIVE', { business_role: 'ORGANIZATION_OWNER', scope_type: 'ORGANIZATION', permissions: [...permissions, 'dashboard.view_organization'] })
-  for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
+  for (const theme of ['light', 'dark'] as const) for (const [width, height] of screenSizes) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
-    await page.setViewportSize({ width, height: 900 })
+    await page.setViewportSize({ width, height })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-EXECUTIVE-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
   }
@@ -254,9 +341,9 @@ for (const [workspace, overrides] of [['MY', { role: 'EMPLOYEE', business_role: 
   test(`dashboard role ${workspace}`, async ({ page }) => {
     test.setTimeout(120000)
     await setup(page, workspace, overrides)
-    for (const theme of ['light', 'dark'] as const) for (const width of [360, 390, 430, 768, 1024, 1366, 1920]) {
+    for (const theme of ['light', 'dark'] as const) for (const [width, height] of screenSizes) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
-      await page.setViewportSize({ width, height: 900 })
+      await page.setViewportSize({ width, height })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       if (width === 390 || width === 1366) await page.screenshot({ path: `test-results/auth/dashboard-${workspace}-${width}-${theme}.png`, fullPage: true, animations: 'disabled' })
     }
