@@ -173,7 +173,7 @@
   .workforce-banner[open] > p { margin-top: 8px; font-size: 13px; line-height: 1.5; }
   .workforce-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .workforce-banner-actions > :is(button, a) { min-height: 48px; }
-  .profile-details-group + .profile-details-group { margin-top: 16px; }
+  .profile-details-group + .profile-details-group { margin-top: 0; border-top: 1px solid var(--people-border); }
   .profile-details-group h3 { font-size: 13px; }
   .profile-detail { padding: 14px 16px; }
   .leave-request-fields { gap: 16px; }

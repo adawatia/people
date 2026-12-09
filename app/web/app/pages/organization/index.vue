@@ -11,21 +11,59 @@ const auth = useAuth()
 const toast = useToast()
 const { setBranding } = useOrgBranding()
 const api = useHrmsApi()
-const list = useListState({ tab: 'units', unit_id: '0', designation_status: 'ALL', sort_order: 'asc' }, '', { preserve: ['tab'] })
+const list = useListState({ tab: 'units', unit_id: '0', unit_status: 'ALL', department_status: 'ALL', designation_status: 'ALL', sort_order: 'asc' }, '', { preserve: ['tab'] })
 const tabField = list.field('tab')
 const activeTab = computed<Tab>({
   get: () => tabField.value === 'departments' || tabField.value === 'designations' ? tabField.value : 'units',
-  set: (next) => { void list.update({ tab: next, unit_id: 0, designation_status: 'ALL' }) }
+  set: (next) => { void list.update({ tab: next, unit_id: 0, unit_status: 'ALL', department_status: 'ALL', designation_status: 'ALL' }) }
 })
 const unit = list.field('unit_id')
 const departmentUnit = computed({
   get: () => Number(unit.value) || 0,
   set: (value) => { unit.value = String(value) }
 })
+const unitStatus = list.field('unit_status')
+const departmentStatus = list.field('department_status')
 const designationStatus = list.field('designation_status')
+const statusOptions = [
+  { label: 'All statuses', value: 'ALL' },
+  { label: 'Active', value: 'ACTIVE' },
+  { label: 'Inactive', value: 'INACTIVE' }
+]
+const activeStatusField = computed(() => {
+  if (activeTab.value === 'units') return unitStatus.value
+  if (activeTab.value === 'departments') return departmentStatus.value
+  return designationStatus.value
+})
 const activeCount = computed(() => Number(Boolean(list.search.value.trim() || list.query.value.search))
   + Number(activeTab.value === 'departments' && Boolean(departmentUnit.value))
-  + Number(activeTab.value === 'designations' && designationStatus.value !== 'ALL'))
+  + Number(activeStatusField.value !== 'ALL'))
+const activeFilterChips = computed(() => {
+  const chips: { key: string, label: string, value: string, onClear: () => void }[] = []
+  if (activeTab.value === 'departments' && departmentUnit.value) {
+    chips.push({
+      key: 'unit',
+      label: 'Unit',
+      value: `#${departmentUnit.value}`,
+      onClear: () => {
+        departmentUnit.value = 0
+      }
+    })
+  }
+  if (activeStatusField.value !== 'ALL') {
+    chips.push({
+      key: 'status',
+      label: 'Status',
+      value: activeStatusField.value === 'ACTIVE' ? 'Active' : 'Inactive',
+      onClear: () => {
+        if (activeTab.value === 'units') unitStatus.value = 'ALL'
+        else if (activeTab.value === 'departments') departmentStatus.value = 'ALL'
+        else designationStatus.value = 'ALL'
+      }
+    })
+  }
+  return chips
+})
 const { data: organization, pending: organizationPending, error: organizationError, refresh: refreshOrganization } = await useAsyncData(
   'organization-profile',
   () => api.request<Organization>('org/organization')
@@ -159,13 +197,11 @@ const { data: rawData, pending, error, refresh } = await useAsyncData('organizat
     query: {
       ...list.query.value,
       unit_id: selectedTab === 'departments' ? departmentUnit.value || undefined : undefined,
-      is_active: selectedTab === 'designations' && designationStatus.value !== 'ALL'
-        ? designationStatus.value === 'ACTIVE'
-        : undefined
+      is_active: activeStatusField.value !== 'ALL' ? activeStatusField.value === 'ACTIVE' : undefined
     }
   })
   return { ...result, units: selectedTab === 'units' ? result.items as Unit[] : [], departments: selectedTab === 'departments' ? result.items as Department[] : [], designations: selectedTab === 'designations' ? result.items as Designation[] : [] }
-}, { watch: [activeTab, departmentUnit, designationStatus, list.query] })
+}, { watch: [activeTab, departmentUnit, unitStatus, departmentStatus, designationStatus, list.query] })
 const data = useRetainedData(rawData)
 function unitName(id: number) {
   return `Unit #${id}`
@@ -326,35 +362,51 @@ function departmentIsActive(department: Department) {
       v-model:search="list.search.value"
       :active="activeCount > 0"
       :active-count="activeCount"
+      :active-filters="activeFilterChips"
       :search-placeholder="`Search ${activeTab}`"
       @clear="list.clear"
     >
-      <template
-        v-if="activeTab !== 'units'"
-        #default
+      <UFormField
+        v-if="activeTab === 'departments'"
+        label="Unit"
       >
-        <UFormField
-          v-if="activeTab === 'departments'"
-          label="Unit"
-        >
-          <RemoteSelect
-            v-model="departmentUnit"
-            endpoint="org/units"
-            label="All units"
-            clearable
-          />
-        </UFormField>
-        <UFormField
-          v-else
-          label="Designation status"
-        >
-          <USelect
-            v-model="designationStatus"
-            :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
-            class="w-full"
-          />
-        </UFormField>
-      </template>
+        <RemoteSelect
+          v-model="departmentUnit"
+          endpoint="org/units"
+          label="All units"
+          clearable
+        />
+      </UFormField>
+      <UFormField
+        v-if="activeTab === 'units'"
+        label="Status"
+      >
+        <USelect
+          v-model="unitStatus"
+          :items="statusOptions"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-else-if="activeTab === 'departments'"
+        label="Status"
+      >
+        <USelect
+          v-model="departmentStatus"
+          :items="statusOptions"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-else
+        label="Status"
+      >
+        <USelect
+          v-model="designationStatus"
+          :items="statusOptions"
+          class="w-full"
+        />
+      </UFormField>
     </ListControls>
     <UAlert
       v-if="error"
@@ -366,62 +418,118 @@ function departmentIsActive(department: Department) {
       description="We couldn’t refresh these details right now. Please try again in a moment."
       :actions="[{ label: 'Refresh details', onClick: () => refresh() }]"
     />
-    <ListSkeleton
+    <section
       v-if="pending && !data"
-      variant="cards"
-      :count="6"
-    />
+      class="people-card workforce-panel mt-5 overflow-hidden"
+    >
+      <ListSkeleton
+        variant="table"
+        :count="6"
+      />
+    </section>
     <section
       v-else-if="activeTab === 'units'"
-      class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      class="people-card workforce-panel mt-5 overflow-hidden"
       :class="{ 'people-refetching': pending }"
     >
-      <article
-        v-for="item in data?.units"
-        :key="item.id"
-        class="people-card workforce-panel p-5 mobile-record"
-      >
-        <div class="flex items-start justify-between">
-          <span class="grid size-11 place-items-center rounded-xl bg-[var(--people-blue)]"><UIcon
-            name="i-lucide-building-2"
-            class="size-5"
-          /></span><UBadge
-            :color="item.is_active ? 'success' : 'neutral'"
-            variant="soft"
-          >
-            {{ item.is_active ? 'Active' : 'Inactive' }}
-          </UBadge>
-        </div>
-        <h3 class="mt-5 text-lg font-semibold">
-          {{ item.name }}
-        </h3>
-        <p class="mt-1 text-sm text-muted">
-          {{ item.code || 'No code' }}<span v-if="item.city"> · {{ item.city }}</span>
-        </p>
-        <p
-          v-if="formatUnitAddress(item)"
-          class="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted"
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
+        <article
+          v-for="item in data?.units"
+          :key="item.id"
+          class="p-4 mobile-record"
         >
-          <UIcon
-            name="i-lucide-map-pin"
-            class="mt-0.5 size-3.5 shrink-0"
-          />
-          <span>{{ formatUnitAddress(item) }}</span>
-        </p>
-        <div class="mt-5 flex items-center gap-2 text-sm text-muted">
-          <UIcon name="i-lucide-network" />Unit
-        </div>
-      </article>
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-blue)]"><UIcon
+                name="i-lucide-building-2"
+                class="size-5"
+              /></span>
+              <div class="min-w-0">
+                <h3 class="truncate font-semibold">
+                  {{ item.name }}
+                </h3>
+                <p class="text-xs text-muted">
+                  {{ item.code || 'No code' }}<span v-if="item.city"> · {{ item.city }}</span>
+                </p>
+              </div>
+            </div>
+            <UBadge
+              :color="item.is_active ? 'success' : 'neutral'"
+              variant="soft"
+              size="sm"
+            >
+              {{ item.is_active ? 'Active' : 'Inactive' }}
+            </UBadge>
+          </div>
+          <p
+            v-if="formatUnitAddress(item)"
+            class="mt-2.5 flex items-start gap-1.5 text-xs text-muted"
+          >
+            <UIcon
+              name="i-lucide-map-pin"
+              class="mt-0.5 size-3.5 shrink-0"
+            />
+            <span>{{ formatUnitAddress(item) }}</span>
+          </p>
+        </article>
+      </div>
+      <div class="hidden overflow-x-auto md:block">
+        <table class="people-table min-w-[680px]">
+          <thead>
+            <tr>
+              <ListSortableTh
+                label="Unit"
+                column="name"
+                :sort="list.sort.value"
+                @sort="list.setSort"
+              />
+              <th>Code</th>
+              <th>City / Location</th>
+              <th>Address</th>
+              <th class="text-right">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in data?.units"
+              :key="item.id"
+            >
+              <td class="font-semibold">
+                {{ item.name }}
+              </td>
+              <td class="text-muted">
+                {{ item.code || '—' }}
+              </td>
+              <td>{{ [item.city, item.state].filter(Boolean).join(', ') || '—' }}</td>
+              <td class="max-w-xs truncate text-muted">
+                {{ formatUnitAddress(item) || '—' }}
+              </td>
+              <td class="text-right">
+                <UBadge
+                  :color="item.is_active ? 'success' : 'neutral'"
+                  variant="soft"
+                  size="sm"
+                >
+                  {{ item.is_active ? 'Active' : 'Inactive' }}
+                </UBadge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
     <section
       v-else-if="activeTab === 'departments'"
       class="people-card workforce-panel mt-5 overflow-hidden"
+      :class="{ 'people-refetching': pending }"
     >
-      <div class="divide-y divide-[var(--people-border)]">
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
         <article
           v-for="item in data?.departments"
           :key="item.id"
-          class="flex items-center gap-4 p-5 sm:px-6 mobile-record"
+          class="flex items-center gap-4 p-4 mobile-record"
         >
           <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-mint)]"><UIcon name="i-lucide-network" /></span><div class="min-w-0 flex-1">
             <h3 class="break-words font-semibold">
@@ -443,33 +551,143 @@ function departmentIsActive(department: Department) {
           </UBadge>
         </article>
       </div>
+      <div class="hidden overflow-x-auto md:block">
+        <table class="people-table min-w-[640px]">
+          <thead>
+            <tr>
+              <ListSortableTh
+                label="Department"
+                column="name"
+                :sort="list.sort.value"
+                @sort="list.setSort"
+              />
+              <th>Code</th>
+              <th>Unit</th>
+              <th>Notes</th>
+              <th class="text-right">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in data?.departments"
+              :key="item.id"
+            >
+              <td class="font-semibold">
+                {{ item.name }}
+              </td>
+              <td class="text-muted">
+                {{ item.code || '—' }}
+              </td>
+              <td>{{ unitName(item.unit_id) }}</td>
+              <td>
+                <span
+                  v-if="item.is_active && item.unit_is_active === false"
+                  class="text-xs font-medium text-warning"
+                >
+                  Parent unit inactive
+                </span>
+                <span
+                  v-else
+                  class="text-xs text-muted"
+                >—</span>
+              </td>
+              <td class="text-right">
+                <UBadge
+                  :color="departmentIsActive(item) ? 'success' : 'neutral'"
+                  variant="soft"
+                  size="sm"
+                  :title="item.is_active && item.unit_is_active === false ? 'The parent unit is inactive' : undefined"
+                >
+                  {{ departmentIsActive(item) ? 'Active' : 'Inactive' }}
+                </UBadge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
     <section
       v-else
-      class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      class="people-card workforce-panel mt-5 overflow-hidden"
+      :class="{ 'people-refetching': pending }"
     >
-      <article
-        v-for="item in data?.designations"
-        :key="item.id"
-        class="people-card workforce-panel p-5 mobile-record"
-      >
-        <div class="flex items-start justify-between">
-          <span class="grid size-10 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon name="i-lucide-badge" /></span><UBadge
-            :color="item.is_active ? 'success' : 'neutral'"
-            variant="soft"
-          >
-            {{ item.is_active ? 'Active' : 'Inactive' }}
-          </UBadge>
-        </div><h3 class="mt-5 font-semibold">
-          {{ item.name }}
-        </h3><p class="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">
-          {{ item.code || 'No code' }}
-        </p><p class="mt-3 text-sm text-muted">
-          {{ item.description || 'No description provided.' }}
-        </p><p class="mt-4 flex items-center justify-end gap-2 text-xs text-muted">
-          <UIcon name="i-lucide-refresh-cw" />Managed by ERP
-        </p>
-      </article>
+      <div class="divide-y divide-[var(--people-border)] md:hidden">
+        <article
+          v-for="item in data?.designations"
+          :key="item.id"
+          class="p-4 mobile-record"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--people-forest)]"><UIcon name="i-lucide-badge" /></span>
+              <div class="min-w-0">
+                <h3 class="truncate font-semibold">
+                  {{ item.name }}
+                </h3>
+                <p class="text-xs font-semibold uppercase tracking-wide text-muted">
+                  {{ item.code || 'No code' }}
+                </p>
+              </div>
+            </div>
+            <UBadge
+              :color="item.is_active ? 'success' : 'neutral'"
+              variant="soft"
+              size="sm"
+            >
+              {{ item.is_active ? 'Active' : 'Inactive' }}
+            </UBadge>
+          </div>
+          <p class="mt-2.5 text-sm text-muted">
+            {{ item.description || 'No description provided.' }}
+          </p>
+        </article>
+      </div>
+      <div class="hidden overflow-x-auto md:block">
+        <table class="people-table min-w-[640px]">
+          <thead>
+            <tr>
+              <ListSortableTh
+                label="Designation"
+                column="name"
+                :sort="list.sort.value"
+                @sort="list.setSort"
+              />
+              <th>Code</th>
+              <th>Description</th>
+              <th class="text-right">
+                Status
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="item in data?.designations"
+              :key="item.id"
+            >
+              <td class="font-semibold">
+                {{ item.name }}
+              </td>
+              <td class="text-muted">
+                {{ item.code || '—' }}
+              </td>
+              <td class="max-w-md truncate text-muted">
+                {{ item.description || 'No description provided.' }}
+              </td>
+              <td class="text-right">
+                <UBadge
+                  :color="item.is_active ? 'success' : 'neutral'"
+                  variant="soft"
+                  size="sm"
+                >
+                  {{ item.is_active ? 'Active' : 'Inactive' }}
+                </UBadge>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
     <ListEmptyState
       v-if="!pending && !error && !data?.total"

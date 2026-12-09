@@ -136,7 +136,7 @@ const detailGroups = computed(() => [
       </div>
       <div
         v-else
-        class="profile-details-grid bg-[var(--people-border)]"
+        class="profile-details-grid bg-[var(--people-surface)]"
       >
         <div
           v-for="group in detailGroups"
@@ -145,7 +145,7 @@ const detailGroups = computed(() => [
         >
           <h3>{{ group.label }}</h3>
           <dl
-            class="grid gap-px sm:grid-cols-2"
+            class="grid gap-px bg-[var(--people-border)] sm:grid-cols-2"
             :class="{ 'sm:grid-cols-3': group.label === 'Employment' }"
           >
             <div

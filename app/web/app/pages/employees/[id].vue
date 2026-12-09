@@ -211,21 +211,60 @@ const formatDate = (value?: string | null) => {
           No work history recorded.
         </div><div
           v-else-if="data.history?.items.length"
-          class="divide-y divide-[var(--people-border)]"
+          :class="{ 'people-refetching': historyPending }"
         >
-          <article
-            v-for="item in data.history?.items"
-            :key="item.id"
-            class="flex gap-4 p-5 sm:px-6 mobile-record"
-          >
-            <span class="mt-1 size-3 shrink-0 rounded-full bg-primary ring-4 ring-primary/10" /><div>
-              <p class="font-medium">
-                {{ formatDate(item.from_date) }} – {{ item.to_date ? formatDate(item.to_date) : 'Present' }}
-              </p><p class="mt-1 text-sm text-muted">
-                {{ item.remarks || 'Employment assignment' }}
-              </p>
-            </div>
-          </article>
+          <div class="divide-y divide-[var(--people-border)] md:hidden">
+            <article
+              v-for="item in data.history?.items"
+              :key="item.id"
+              class="flex gap-4 p-4 mobile-record"
+            >
+              <span class="mt-1 size-3 shrink-0 rounded-full bg-primary ring-4 ring-primary/10" /><div>
+                <p class="font-medium">
+                  {{ formatDate(item.from_date) }} – {{ item.to_date ? formatDate(item.to_date) : 'Present' }}
+                </p><p class="mt-1 text-sm text-muted">
+                  {{ item.remarks || 'Employment assignment' }}
+                </p>
+              </div>
+            </article>
+          </div>
+          <div class="hidden overflow-x-auto md:block">
+            <table class="people-table min-w-[580px]">
+              <thead>
+                <tr>
+                  <ListSortableTh
+                    label="From"
+                    column="from_date"
+                    :sort="list.sort.value"
+                    @sort="list.setSort"
+                  />
+                  <ListSortableTh
+                    label="To"
+                    column="to_date"
+                    :sort="list.sort.value"
+                    @sort="list.setSort"
+                  />
+                  <th>Assignment / Remarks</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="item in data.history?.items"
+                  :key="item.id"
+                >
+                  <td class="whitespace-nowrap font-medium">
+                    {{ formatDate(item.from_date) }}
+                  </td>
+                  <td class="whitespace-nowrap text-muted">
+                    {{ item.to_date ? formatDate(item.to_date) : 'Present' }}
+                  </td>
+                  <td>
+                    {{ item.remarks || 'Employment assignment' }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
       <ListControls

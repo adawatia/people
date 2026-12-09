@@ -115,6 +115,7 @@ async def list_admin_accounts(
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
     search: str | None = Query(None, max_length=200),
+    is_active: bool | None = Query(None),
     sort_by: TechnicalAccountSort | None = None,
     sort_order: str = Query("asc", pattern="^(asc|desc)$"),
     actor: User = Depends(current_sensitive_user),
@@ -125,6 +126,7 @@ async def list_admin_accounts(
         page=page,
         page_size=page_size,
         search=search,
+        is_active=is_active,
         sort_by=sort_by,
         sort_order=sort_order,
     )
