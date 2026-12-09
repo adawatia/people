@@ -126,7 +126,6 @@ async function clear() {
       class="list-controls-chips"
       :aria-label="t('common.activeFilters', { count: activeFilters.length })"
     >
-      <span class="list-controls-chips-label">{{ t('common.activeFilters', { count: activeFilters.length }) }}</span>
       <UButton
         v-for="filter in activeFilters"
         :key="filter.key"
@@ -141,12 +140,12 @@ async function clear() {
         <span class="font-medium">{{ filter.label }}:</span> {{ filter.value }}
       </UButton>
     </div>
-    <p
+    <span
       v-if="active"
-      class="list-controls-active"
+      class="sr-only"
       role="status"
     >
       {{ activeLabel }}
-    </p>
+    </span>
   </section>
 </template>

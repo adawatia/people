@@ -27,7 +27,8 @@
 .list-controls-footer > button { flex: 1; justify-content: center; min-height: 44px; }
 .list-controls-quick { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; margin-top: 12px; }
 .list-controls-quick > * { flex-shrink: 0; white-space: nowrap; }
-.list-controls-active { margin-top: 8px; font-size: 12px; color: var(--people-muted); }
+.list-controls-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.list-controls-chip { min-height: 32px; max-width: 100%; }
 .platform-mobile-workspace { display: none; }
 .platform-mobile-tab-list { display: flex; align-items: stretch; gap: 4px; width: 100%; max-width: 600px; margin-inline: auto; }
 .platform-mobile-links .platform-nav-link { min-height: 70px; font-size: 13px; }
@@ -48,9 +49,7 @@
   .list-controls-desktop > * { flex: 0 1 190px; min-width: 150px; max-width: 220px; }
   .list-controls :is(input:not([type=checkbox]):not([type=radio]), select, [role=combobox]),
   .list-controls-toolbar > button { min-height: 40px; }
-  .list-controls-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .list-controls-chips-label { margin-right: 2px; color: var(--people-muted); font-size: 12px; font-weight: 600; }
-  .list-controls-chip { min-height: 30px; max-width: 320px; }
+  .list-controls-chip { max-width: 320px; }
   .people-page table:not(.people-matrix-table) { font-size: 14px; line-height: 1.45; }
   .people-page table:not(.people-matrix-table) thead th { padding: 12px 16px; font-size: 12px; letter-spacing: 0.02em; text-transform: none; }
   .people-page table:not(.people-matrix-table) tbody td { padding: 12px 16px; }
@@ -88,6 +87,8 @@
 @media (max-width: 1023px) {
   .platform-shell .platform-desktop-control { display: none; }
   .platform-header { min-height: 64px; gap: 8px; padding: env(safe-area-inset-top) 16px 0; }
+  .list-controls-toolbar { flex-wrap: wrap; }
+  .list-controls-search { flex: 1 1 100%; }
   .list-controls-desktop { display: none; }
   .list-controls-toolbar > button, .list-controls-toolbar > [data-slot=trigger], .list-controls-fields :is(button, input, select) { min-height: 48px; }
   .list-controls-search input { min-height: 48px; font-size: 16px; }
