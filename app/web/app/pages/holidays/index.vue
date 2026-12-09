@@ -138,6 +138,7 @@ const summaryItems = computed(() => [
     <div
       v-if="pending || data?.lists.length"
       class="mt-7"
+      :class="{ 'people-refetching': pending && Boolean(data) }"
     >
       <div class="lg:hidden">
         <div
