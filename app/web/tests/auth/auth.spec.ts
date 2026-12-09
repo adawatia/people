@@ -14,6 +14,29 @@ async function credentials(page: Page) {
   await page.getByLabel('Password', { exact: true }).fill('sample-password')
 }
 
+test('workday illustration supports keyboard pause and reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await open(page)
+  const illustration = page.getByRole('figure', { includeHidden: true })
+  const hand = illustration.locator('.workday-clock-hand')
+  await expect(hand).toHaveCSS('animation-play-state', 'running')
+  const pause = illustration.getByRole('button', { name: 'Pause illustration' })
+  await pause.focus()
+  await page.keyboard.press('Enter')
+  await expect(hand).toHaveCSS('animation-play-state', 'paused')
+  await expect(illustration.getByRole('button', { name: 'Play illustration' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Enter')
+  await expect(hand).toHaveCSS('animation-play-state', 'running')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(hand).toHaveCSS('animation-name', 'none')
+  await expect(illustration.getByRole('button')).toHaveCount(0)
+  await expect(illustration.locator('svg')).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(illustration).toBeHidden()
+  await expect(illustration).not.toHaveClass(/auth-art--playing/)
+})
+
 for (const colorScheme of ['light', 'dark'] as const) {
   for (const width of [360, 390, 768, 1366, 1920]) {
     test(`responsive ${width} ${colorScheme}`, async ({ page }) => {
@@ -38,6 +61,125 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   }
 }
+
+const mobileResolutions = [
+  [320, 568], [360, 640], [360, 800], [375, 667], [375, 812],
+  [390, 844], [393, 852], [412, 915], [414, 896], [430, 932]
+] as const
+
+for (const [width, screenHeight] of mobileResolutions) {
+  test.describe(`mobile login ${width}x${screenHeight} at 100%`, () => {
+    test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3, screen: { width, height: screenHeight } })
+
+    // Browser bars vary by device; exercise a reduced content area as well.
+    for (const chromeHeight of [0, 100]) {
+      const height = screenHeight - chromeHeight
+      test(`viewport ${width}x${height}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height })
+        for (const path of ['/login', '/admin/login']) {
+          await open(page, path)
+          await page.evaluate(() => document.fonts.ready)
+          expect(await page.evaluate(() => ({
+            width: innerWidth,
+            height: innerHeight,
+            scale: window.visualViewport?.scale,
+            zoom: getComputedStyle(document.documentElement).zoom
+          }))).toEqual({ width, height, scale: 1, zoom: '1' })
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+          await expect(page.locator('.auth-story')).toBeHidden()
+          expect(await page.locator('.auth-form-content').evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0)
+          // Full-size phones from 360x640 upward should need no page scrolling.
+          if (width >= 360 && chromeHeight === 0) {
+            const shell = page.locator('.auth-shell')
+            expect(await shell.evaluate(el => ({ height: el.clientHeight, content: el.scrollHeight }))).toEqual({ height, content: height })
+            await page.locator('.auth-form-content').hover()
+            await page.mouse.wheel(0, 500)
+            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+            expect(await page.evaluate(() => window.scrollY)).toBe(0)
+            expect(await shell.evaluate(el => el.scrollTop)).toBe(0)
+            // High-density mobile emulation can round an edge by a fraction of a CSS pixel.
+            await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 0.99 })
+          }
+          await page.screenshot({
+            path: testInfo.outputPath(`${path.replaceAll('/', '-')}-${width}x${height}-100pct.png`),
+            fullPage: false,
+            scale: 'css'
+          })
+          for (const input of await page.locator('.auth-form input:not([type=checkbox])').all()) {
+            expect(await input.evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16)
+            await input.scrollIntoViewIfNeeded()
+            await input.tap()
+            await expect(input).toBeFocused()
+            expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1)
+          }
+          const submit = page.getByRole('button', { name: 'Sign in', exact: true })
+          await submit.scrollIntoViewIfNeeded()
+          await expect(submit).toBeInViewport({ ratio: 0.99 })
+          expect(await submit.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+          await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+          await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 0.99 })
+        }
+      })
+    }
+  })
+}
+
+const desktopResolutions = [
+  [1024, 768], [1280, 720], [1280, 800], [1366, 768], [1440, 900],
+  [1536, 864], [1600, 900], [1920, 1080], [2560, 1440]
+] as const
+
+for (const [width, screenHeight] of desktopResolutions) {
+  test.describe(`desktop login ${width}x${screenHeight} at 100%`, () => {
+    test.use({ deviceScaleFactor: 1, screen: { width, height: screenHeight } })
+
+    // Also reserve 100 CSS pixels for browser controls and the desktop taskbar.
+    for (const chromeHeight of [0, 100]) {
+      const height = screenHeight - chromeHeight
+      test(`viewport ${width}x${height}`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height })
+        for (const path of ['/login', '/admin/login']) {
+          await open(page, path)
+          await page.evaluate(() => document.fonts.ready)
+          expect(await page.evaluate(() => ({
+            width: innerWidth,
+            height: innerHeight,
+            scale: window.visualViewport?.scale,
+            dpr: devicePixelRatio,
+            zoom: getComputedStyle(document.documentElement).zoom
+          }))).toEqual({ width, height, scale: 1, dpr: 1, zoom: '1' })
+          const shell = page.locator('.auth-shell')
+          expect(await shell.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true)
+          expect(await shell.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+          await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeInViewport({ ratio: 1 })
+          await expect(page.getByRole('contentinfo')).toBeInViewport({ ratio: 1 })
+          await page.locator('.auth-form-content').hover()
+          await page.mouse.wheel(0, 500)
+          await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+          expect(await shell.evaluate(el => el.scrollTop)).toBe(0)
+          expect(await page.evaluate(() => window.scrollY)).toBe(0)
+          await page.screenshot({
+            path: testInfo.outputPath(`${path.replaceAll('/', '-')}-${width}x${height}-100pct.png`),
+            fullPage: false,
+            scale: 'css'
+          })
+        }
+      })
+    }
+  })
+}
+
+test('desktop login keeps long forms scrollable in short windows', async ({ page }) => {
+  for (const path of ['/login', '/admin/login']) {
+    await page.setViewportSize({ width: 1024, height: 420 })
+    await open(page, path)
+    const shell = page.locator('.auth-shell')
+    expect(await shell.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+    await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+    await expect(page.getByRole('contentinfo')).toBeInViewport()
+    expect(await shell.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  }
+})
 
 test('both account types: visibility, pending, error and correct payload', async ({ page }) => {
   for (const [path, accountType] of [['/login', 'employee'], ['/admin/login', 'super_admin']]) {
