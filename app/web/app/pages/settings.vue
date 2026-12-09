@@ -351,6 +351,7 @@ onMounted(async () => {
         :loading="savingUsername"
         :disabled="savingUsername"
         icon="i-lucide-save"
+        class="min-h-11 w-full justify-center sm:min-h-9 sm:w-auto"
         @click="saveUsername"
       >
         Save username

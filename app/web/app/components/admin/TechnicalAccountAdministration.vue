@@ -177,7 +177,7 @@ function clearAccountFilters() {
     </div>
 
     <form
-      class="rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)]/45 p-3 sm:p-4"
+      class="rounded-xl border border-[var(--people-border)] bg-[var(--people-canvas)] p-3.5 sm:p-4"
       aria-label="Find an account"
       @submit.prevent="runAccountSearch"
     >
@@ -185,7 +185,7 @@ function clearAccountFilters() {
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <UFormField
             label="Find an account"
-            description="Search by name, username, email, mobile, or employee code"
+            description="Search by name, username, email, mobile, or code"
             class="min-w-0 flex-1"
           >
             <SearchInput
@@ -195,20 +195,22 @@ function clearAccountFilters() {
               class="w-full"
             />
           </UFormField>
-          <UFormField
-            label="Status"
-            class="sm:w-40"
-          >
-            <USelect
-              v-model="accountStatus"
-              :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
-              class="w-full"
-            />
-          </UFormField>
-          <div class="flex flex-wrap gap-2 sm:shrink-0 sm:pb-px">
+          <div class="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-end">
+            <UFormField
+              label="Status"
+              class="col-span-2 sm:w-36"
+            >
+              <USelect
+                v-model="accountStatus"
+                :items="[{ label: 'All statuses', value: 'ALL' }, { label: 'Active', value: 'ACTIVE' }, { label: 'Inactive', value: 'INACTIVE' }]"
+                class="w-full"
+              />
+            </UFormField>
             <UButton
               type="submit"
               icon="i-lucide-search"
+              class="min-h-11 justify-center sm:min-h-9"
+              :class="list.active.value || searchInput ? '' : 'col-span-2 sm:col-span-1'"
               :loading="pending"
               :disabled="pending"
             >
@@ -218,11 +220,12 @@ function clearAccountFilters() {
               v-if="list.active.value || searchInput"
               type="button"
               color="neutral"
-              variant="ghost"
-              icon="i-lucide-x"
+              variant="outline"
+              icon="i-lucide-rotate-ccw"
+              class="min-h-11 justify-center sm:min-h-9"
               @click="clearAccountFilters"
             >
-              Reset filters
+              Reset
             </UButton>
           </div>
         </div>
@@ -241,17 +244,11 @@ function clearAccountFilters() {
       :error="error"
       :has-data="Boolean(data)"
     />
-    <div
+    <ListSkeleton
       v-if="pending && !data"
-      class="space-y-3"
-      aria-hidden="true"
-    >
-      <USkeleton
-        v-for="row in 4"
-        :key="row"
-        class="h-16 w-full"
-      />
-    </div>
+      variant="table"
+      :count="4"
+    />
     <div
       v-if="error"
       class="rounded-xl border border-[var(--people-border)] bg-[var(--people-rose)] p-5"
@@ -397,57 +394,69 @@ function clearAccountFilters() {
         </table>
       </div>
 
-      <div class="grid gap-3 lg:hidden">
+      <div
+        class="grid gap-3 lg:hidden"
+        :class="{ 'people-refetching': pending }"
+      >
         <article
           v-for="account in data.items"
           :key="account.id"
-          class="rounded-xl border border-[var(--people-border)] p-4"
+          class="rounded-xl border border-[var(--people-border)] bg-[var(--people-surface)] p-4"
         >
           <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="font-semibold">
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-semibold">
                 {{ displayName(account) }}
-              </p><p class="mt-1 text-xs text-muted">
+              </p><p class="mt-0.5 truncate text-xs text-muted">
                 {{ account.username }} · {{ account.employee_code || 'No employee code' }}
               </p>
             </div><UBadge
               :color="account.is_active ? 'success' : 'error'"
               variant="soft"
+              size="sm"
+              class="shrink-0"
             >
               {{ account.is_active ? 'Active' : 'Suspended' }}
             </UBadge>
           </div>
-          <p class="mt-3 break-all text-sm text-muted">
+          <p class="mt-2.5 break-all text-xs text-muted">
             {{ account.email }}
           </p>
-          <div class="mt-3 flex flex-wrap gap-2">
+          <div class="mt-3 flex flex-wrap gap-1.5">
             <UBadge
               color="neutral"
               variant="soft"
+              size="xs"
             >
               {{ roleLabel(account.employee_role) }}
             </UBadge><UBadge
               :color="account.mfa_enabled ? 'success' : 'neutral'"
               variant="soft"
+              size="xs"
             >
               {{ account.mfa_enabled ? 'MFA enabled' : 'No MFA' }}
             </UBadge><UBadge
               v-if="account.must_change_password"
               color="warning"
               variant="soft"
+              size="xs"
             >
               Password change due
             </UBadge>
           </div>
-          <div class="mt-4 grid grid-cols-2 gap-2">
+          <div class="mt-3.5 grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
             <UButton
               variant="soft"
+              size="sm"
+              class="min-h-11 justify-center"
               icon="i-lucide-key-round"
               @click="start(account, 'password')"
             >
               Reset password
             </UButton><UButton
               variant="soft"
+              size="sm"
+              class="min-h-11 justify-center"
               icon="i-lucide-log-out"
               @click="start(account, 'sessions')"
             >
@@ -455,6 +464,8 @@ function clearAccountFilters() {
             </UButton><UButton
               v-if="account.mfa_enabled"
               variant="soft"
+              size="sm"
+              class="min-h-11 justify-center"
               icon="i-lucide-shield-off"
               @click="start(account, 'mfa')"
             >
@@ -462,6 +473,9 @@ function clearAccountFilters() {
             </UButton><UButton
               :color="account.is_active ? 'error' : 'success'"
               variant="soft"
+              size="sm"
+              class="min-h-11 justify-center"
+              :icon="account.is_active ? 'i-lucide-user-round-x' : 'i-lucide-user-round-check'"
               @click="start(account, 'status')"
             >
               {{ account.is_active ? 'Suspend' : 'Reactivate' }}
@@ -528,10 +542,11 @@ function clearAccountFilters() {
             :description="actionError"
             role="alert"
           />
-          <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <div class="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
             <UButton
               color="neutral"
               variant="soft"
+              class="min-h-11 justify-center sm:min-h-9"
               :disabled="busy"
               @click="close"
             >
@@ -539,6 +554,7 @@ function clearAccountFilters() {
             </UButton><UButton
               v-if="!temporaryPassword"
               :color="action === 'status' && selected?.is_active ? 'error' : 'primary'"
+              class="min-h-11 justify-center sm:min-h-9"
               :loading="busy"
               :disabled="busy || !currentPassword"
               @click="submit"
