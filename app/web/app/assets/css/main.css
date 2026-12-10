@@ -145,7 +145,8 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 
 @utility people-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -153,8 +154,8 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
 
   & thead th {
     position: sticky;
-    top: 0;
-    z-index: 1;
+    inset-block-start: 0;
+    z-index: 10;
     background: var(--people-canvas);
     border-bottom: 1px solid var(--people-border);
     padding: 0.625rem 0.875rem;
@@ -167,11 +168,14 @@ html { scrollbar-color: var(--people-muted) var(--people-canvas); }
   }
 
   & tbody tr {
-    border-bottom: 1px solid var(--people-border);
     transition: background-color 120ms ease;
   }
 
-  & tbody tr:last-child {
+  & tbody :is(td, th) {
+    border-bottom: 1px solid var(--people-border);
+  }
+
+  & tbody tr:last-child :is(td, th) {
     border-bottom: 0;
   }
 

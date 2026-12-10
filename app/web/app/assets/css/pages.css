@@ -170,3 +170,31 @@
 .people-page .people-leave-type {
   max-width: 12rem;
 }
+
+@media (min-width: 768px) {
+  .people-page .overflow-x-auto:has(> table:not(.people-matrix-table)),
+  .people-page .dashboard-performance-table:has(> table) {
+    max-block-size: min(68dvh, 680px);
+    overflow: auto;
+    overflow-anchor: none;
+    overscroll-behavior-inline: contain;
+    scroll-padding-block-start: 48px;
+  }
+
+  .people-page table:not(.people-matrix-table) {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  .people-page table:not(.people-matrix-table) thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 10;
+    background: var(--people-canvas);
+    border-bottom: 1px solid var(--people-border);
+  }
+
+  .people-page table:not(.people-matrix-table, .people-table) tbody.divide-y tr:not(:last-child) :is(td, th) {
+    border-bottom: 1px solid var(--people-border);
+  }
+}

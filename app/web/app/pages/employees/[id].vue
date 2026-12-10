@@ -5,7 +5,7 @@ import type { Employee, EmployeeWorkHistory } from '#shared/types/employee'
 
 const route = useRoute()
 const api = useHrmsApi()
-const list = useListState({ sort_order: 'desc' })
+const list = useListState({ sort_order: 'desc' }, '', { sortable: ['from_date', 'to_date'] })
 const employeeId = computed(() => Number(route.params.id))
 const { canResetEmployee } = useHrPasswordReset()
 const resetOpen = ref(false)

@@ -24,7 +24,7 @@ production, even with `EXPOSE_API_DOCS=true`.
 with `/erp/v1`. Old URLs return 404; there are no aliases or redirects.
 Compute HMAC signatures using the full new path, including `/erp/v1` and the
 unchanged query string. Business payloads and required scopes are unchanged.
-The development API-key alternative is documented only in development profiles.
+HMAC-SHA256 is required in every environment (including development); static API-key authentication is not supported.
 Documentation is shared across ERP clients; scopes restrict execution, not visibility.
 
 ## 1. Ownership

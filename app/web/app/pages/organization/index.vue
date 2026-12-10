@@ -11,7 +11,7 @@ const auth = useAuth()
 const toast = useToast()
 const { setBranding } = useOrgBranding()
 const api = useHrmsApi()
-const list = useListState({ tab: 'units', unit_id: '0', unit_status: 'ALL', department_status: 'ALL', designation_status: 'ALL', sort_order: 'asc' }, '', { preserve: ['tab'] })
+const list = useListState({ tab: 'units', unit_id: '0', unit_status: 'ALL', department_status: 'ALL', designation_status: 'ALL', sort_order: 'asc' }, '', { sortable: ['name'], preserve: ['tab'] })
 const tabField = list.field('tab')
 const activeTab = computed<Tab>({
   get: () => tabField.value === 'departments' || tabField.value === 'designations' ? tabField.value : 'units',
