@@ -273,7 +273,7 @@ class EmployeeBulkUpsertItem(EmployeeUpsert):
 
     ``erp_id`` is the identity: it is required here because a bulk request has
     no per-item URL to carry it, and every item is matched against
-    ``Employee.erp_id`` exactly the way the single upsert endpoint does.
+    ``Employee.erp_id`` using the same item-level rules as every bulk upsert.
     """
 
     erp_id: str

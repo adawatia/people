@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, or_, select
 
 from core.database import async_session_maker
 from db.models import AuditLog, AuthSession, Employee, User, now_ist
-from routers.erp.employees import upsert_employee_from_erp
+from routers.erp.employees import _apply_employee_upsert
 from schemas.designations import DesignationUpdate
 from schemas.employees import EmployeeCreate, EmployeeUpsert
 from schemas.org import DepartmentUpsert, OrganizationCreate, UnitUpdate
@@ -158,10 +158,10 @@ async def test_employee_upsert_preserves_password_and_reconciles_login_status():
     async with async_session_maker() as session:
         erp_id = f"employee-{suffix}"
         with pytest.raises(HTTPException) as incomplete:
-            await upsert_employee_from_erp(erp_id, EmployeeUpsert(first_name="A"), manager, session)
+            await _apply_employee_upsert(erp_id, EmployeeUpsert(first_name="A"), manager, session)
         assert incomplete.value.status_code == 422
 
-        employee = await upsert_employee_from_erp(
+        employee_id = await _apply_employee_upsert(
             erp_id,
             EmployeeUpsert(
                 employee_code=f"E{suffix}",
@@ -172,6 +172,8 @@ async def test_employee_upsert_preserves_password_and_reconciles_login_status():
             manager,
             session,
         )
+        await session.commit()
+        employee = await session.get(Employee, employee_id)
         row = await session.get(User, employee.user_id)
         assert row is not None and row.hashed_password == "saved-hash" and row.is_active
         auth_session = AuthSession(
@@ -185,21 +187,25 @@ async def test_employee_upsert_preserves_password_and_reconciles_login_status():
         auth_session_id = auth_session.id
         await session.commit()
 
-        updated = await upsert_employee_from_erp(
+        updated_id = await _apply_employee_upsert(
             erp_id, EmployeeUpsert(first_name="Updated", initial_password="IgnoredPassword@123"), manager, session
         )
+        await session.commit()
+        updated = await session.get(Employee, updated_id)
         assert updated.id == employee.id and updated.first_name == "Updated"
         manager.validate_password.assert_awaited_once()
         row = await session.get(User, employee.user_id)
         assert row.hashed_password == "saved-hash" and row.first_name == "Updated"
 
-        await upsert_employee_from_erp(erp_id, EmployeeUpsert(status="INACTIVE"), manager, session)
+        await _apply_employee_upsert(erp_id, EmployeeUpsert(status="INACTIVE"), manager, session)
+        await session.commit()
         await session.refresh(row)
         assert row.is_active is False
         sessions = await session.get(AuthSession, auth_session_id)
         assert sessions is not None and sessions.revoked_at is not None
 
-        await upsert_employee_from_erp(erp_id, EmployeeUpsert(status="ACTIVE"), manager, session)
+        await _apply_employee_upsert(erp_id, EmployeeUpsert(status="ACTIVE"), manager, session)
+        await session.commit()
         await session.refresh(row)
         assert row.is_active is True and row.hashed_password == "saved-hash"
         lifecycle_actions = set(
@@ -231,12 +237,14 @@ async def test_employee_upsert_applies_resolved_erp_reference_updates():
         session.add(employee)
         await session.commit()
 
-        updated = await upsert_employee_from_erp(
+        updated_id = await _apply_employee_upsert(
             employee.erp_id,
             EmployeeUpsert(unit_erp_id=second_unit.erp_id),
             SimpleNamespace(),
             session,
         )
+        await session.commit()
+        updated = await session.get(Employee, updated_id)
         assert updated.unit_id == second_unit.id
 
 

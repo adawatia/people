@@ -116,9 +116,3 @@ class DepartmentApprover(Base):
     department: Mapped[Department] = relationship(back_populates="approvers")
     user: Mapped[User] = relationship()
 
-
-# -----------------------------------------------------------------------------
-# Employees
-# -----------------------------------------------------------------------------
-
-

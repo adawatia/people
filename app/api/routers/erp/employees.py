@@ -1,5 +1,3 @@
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi_users.exceptions import InvalidPasswordException
 from pydantic import ValidationError
@@ -21,7 +19,6 @@ from core.erp_batch import (
 )
 from core.erp_sync import (
     ErpReferenceMap,
-    acquire_erp_upsert_lock,
     acquire_erp_upsert_locks,
     resolve_department_id,
     resolve_designation_id,
@@ -34,9 +31,7 @@ from db.models import Employee, User
 from schemas.employees import (
     EmployeeBulkUpsert,
     EmployeeCreate,
-    EmployeeDeactivateRequest,
     EmployeeOnboardingCreate,
-    EmployeeRead,
     EmployeeUpdate,
     EmployeeUpsert,
 )
@@ -54,8 +49,8 @@ async def _apply_employee_upsert(
 ) -> int:
     """Apply one ERP employee upsert and return the employee id.
 
-    Shared by the single and bulk endpoints so both paths enforce exactly the
-    same identity, status-transition and login-provisioning rules. Neither
+    Used by the bulk endpoint so every item follows the same identity,
+    status-transition and login-provisioning rules. It neither
     commits nor rolls back: the caller decides the transaction boundary, which
     is what lets the bulk endpoint isolate a failing employee in a savepoint.
     """
@@ -172,39 +167,11 @@ async def _apply_employee_upsert(
 
 
 @router.put(
-    "/by-erp-id/{erp_id}",
-    response_model=EmployeeRead,
-    summary="Idempotently upsert an ERP employee",
-    description=(
-        "Creates the linked login only on the first request. Later requests update ERP-owned employee fields "
-        "without changing the account password."
-    ),
-    dependencies=[Depends(require_erp_scope("employees:write"))],
-)
-async def upsert_employee_from_erp(
-    erp_id: str,
-    data: EmployeeUpsert,
-    user_manager: UserManager = Depends(get_user_manager),
-    session: AsyncSession = Depends(get_async_session),
-) -> EmployeeRead:
-    await acquire_erp_upsert_lock(session, "employee", erp_id)
-    try:
-        employee_id = await _apply_employee_upsert(erp_id, data, user_manager, session)
-        await session.commit()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise HTTPException(status_code=409, detail="Employee or linked login conflicts with existing data") from exc
-    session.expire_all()
-    service = EmployeeService(session)
-    return service.enrich(await service.get_employee(employee_id))
-
-
-@router.put(
     "/bulk",
     response_model=ErpBatchResult,
     summary="Idempotently upsert multiple ERP employees",
     description=(
-        "Applies the same rules as the single upsert endpoint to a page of employees identified by erp_id. "
+        "Upserts employees identified by erp_id. Send one employee or a batch in this endpoint. "
         "Each item is isolated in a savepoint and reported in the batch envelope, so one invalid employee "
         "does not abort the page. Retries are idempotent: an existing erp_id is updated and an existing "
         "login keeps its password."
@@ -245,46 +212,6 @@ async def upsert_employees_bulk(
     await record_batch(session, result, client_id=principal.client_id, http_status=response.status_code)
     await session.commit()
     return result
-
-
-@router.patch(
-    "/by-erp-id/{erp_id}/deactivate",
-    response_model=EmployeeRead,
-    summary="Deactivate employee by ERP identity",
-    description="Deactivates the employee identified by the ERP-owned erp_id; no HRMS numeric employee ID is required.",
-    dependencies=[Depends(require_erp_scope("employees:write"))],
-)
-async def deactivate_employee_from_erp(
-    erp_id: str,
-    payload: EmployeeDeactivateRequest | None = None,
-    session: Annotated[AsyncSession, Depends(get_async_session)] = None,
-) -> EmployeeRead:
-    employee = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
-    if employee is None:
-        from core.erp_sync import UnresolvedErpReferenceError
-        raise UnresolvedErpReferenceError("employee", erp_id)
-    return await EmployeeService(session).deactivate_employee(
-        employee.id,
-        exit_date=payload.exit_date if payload else None,
-        exit_reason=payload.exit_reason if payload else None,
-    )
-
-
-@router.patch(
-    "/by-erp-id/{erp_id}/activate",
-    response_model=EmployeeRead,
-    summary="Activate employee by ERP identity",
-    description="Activates the employee identified by the ERP-owned erp_id; no HRMS numeric employee ID is required.",
-    dependencies=[Depends(require_erp_scope("employees:write"))],
-)
-async def activate_employee_from_erp(
-    erp_id: str, session: Annotated[AsyncSession, Depends(get_async_session)]
-) -> EmployeeRead:
-    employee = await session.scalar(select(Employee).where(Employee.erp_id == erp_id))
-    if employee is None:
-        from core.erp_sync import UnresolvedErpReferenceError
-        raise UnresolvedErpReferenceError("employee", erp_id)
-    return await EmployeeService(session).activate_employee(employee.id)
 
 
 async def _create_employee_from_erp(

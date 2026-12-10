@@ -99,8 +99,5 @@ class Holiday(Base):
     holiday_list: Mapped[HolidayList | None] = relationship(back_populates="holidays")
 
 
-# -----------------------------------------------------------------------------
-# Leaves
-# -----------------------------------------------------------------------------
 
 

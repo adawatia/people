@@ -3,7 +3,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_async_session
@@ -21,9 +21,7 @@ from core.erp_sync import ErpReferenceMap
 from schemas.shifts import (
     BulkShiftAssignmentCreate,
     ErpBulkShiftAssignmentCreate,
-    ErpShiftAssignmentCreate,
     ErpShiftAssignmentRead,
-    ShiftAssignmentCreate,
     ShiftRead,
     ShiftUpsert,
 )
@@ -42,37 +40,6 @@ async def upsert_shift(
     erp_id: str, data: ShiftUpsert, session: Annotated[AsyncSession, Depends(get_async_session)]
 ) -> ShiftRead:
     return await ShiftService(session).upsert_shift(erp_id, data)
-
-
-@router.post(
-    "/assignments",
-    response_model=ErpShiftAssignmentRead,
-    status_code=status.HTTP_201_CREATED,
-    summary="ERP assign employee shift",
-    dependencies=[Depends(require_erp_scope("shifts:write"))],
-)
-async def assign_shift(
-    data: ErpShiftAssignmentCreate, session: Annotated[AsyncSession, Depends(get_async_session)]
-) -> ErpShiftAssignmentRead:
-    refs = await ErpReferenceMap.create(session, employee=[data.employee_erp_id], shift=[data.shift_erp_id])
-    read = await ShiftService(session).assign_shift(ShiftAssignmentCreate(
-        employee_id=refs.resolve_employees(data.employee_erp_id, required=True),
-        shift_id=refs.resolve_shifts(data.shift_erp_id, required=True),
-        effective_from=data.effective_from, effective_to=data.effective_to,
-    ))
-    return ErpShiftAssignmentRead(
-        employee_erp_id=data.employee_erp_id,
-        shift_erp_id=data.shift_erp_id,
-        effective_from=read.effective_from,
-        effective_to=read.effective_to,
-        status=read.status,
-        shift_name=read.shift_name,
-        shift_code=read.shift_code,
-        start_time=read.start_time,
-        end_time=read.end_time,
-        employee_name=read.employee_name,
-        employee_code=read.employee_code,
-    )
 
 
 @router.post(

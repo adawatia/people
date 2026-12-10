@@ -30,13 +30,11 @@ from core.erp_batch import (
 )
 from core.erp_sync import ErpReferenceMap
 from schemas import (
-    DepartmentRead,
     OrganizationRead,
     OrganizationUpdate,
-    UnitRead,
     UnitUpdate,
 )
-from schemas.designations import DesignationRead, DesignationUpdate
+from schemas.designations import DesignationUpdate
 from schemas.erp_bulk import (
     ErpDepartmentBulkUpsert,
     ErpDesignationBulkUpsert,
@@ -103,23 +101,12 @@ async def upsert_organization(
 
 
 @router.put(
-    "/units/by-erp-id/{erp_id}",
-    response_model=UnitRead,
-    tags=["erp-units"],
-    summary="Idempotently upsert an ERP unit",
-    dependencies=[Depends(require_erp_scope("master-data:write"))],
-)
-async def upsert_unit(erp_id: str, data: UnitUpdate, session: AsyncSession = Depends(get_async_session)):
-    return await OrgService(session).upsert_unit(erp_id, data)
-
-
-@router.put(
     "/units/bulk",
     response_model=ErpBatchResult,
     tags=["erp-units"],
     summary="Idempotently upsert multiple ERP units",
     description=(
-        "Applies the same rules as the single unit upsert to a page of units. Each "
+        "Applies the unit upsert rules to a page of units. Each "
         "item is reported in the batch envelope; the organization must exist "
         "before units are synced."
     ),
@@ -144,25 +131,12 @@ async def upsert_units_bulk(
 
 
 @router.put(
-    "/departments/by-erp-id/{erp_id}",
-    response_model=DepartmentRead,
-    tags=["erp-departments"],
-    summary="Idempotently upsert an ERP department",
-    dependencies=[Depends(require_erp_scope("master-data:write"))],
-)
-async def upsert_department(
-    erp_id: str, data: DepartmentUpsert, session: Annotated[AsyncSession, Depends(get_async_session)]
-) -> DepartmentRead:
-    return await OrgService(session).upsert_department(erp_id, data)
-
-
-@router.put(
     "/departments/bulk",
     response_model=ErpBatchResult,
     tags=["erp-departments"],
     summary="Idempotently upsert multiple ERP departments",
     description=(
-        "Applies the same rules as the single department upsert. Send units first: "
+        "Applies the department upsert rules. Send units first: "
         "`unit_erp_id` is the stable ERP unit identity, resolved by HRMS. "
         "Unknown references are retryable so the ERP can sync the unit and retry."
     ),
@@ -192,24 +166,11 @@ async def upsert_departments_bulk(
 
 
 @router.put(
-    "/designations/by-erp-id/{erp_id}",
-    response_model=DesignationRead,
-    tags=["erp-designations"],
-    summary="Idempotently upsert an ERP designation",
-    dependencies=[Depends(require_erp_scope("master-data:write"))],
-)
-async def upsert_designation(
-    erp_id: str, data: DesignationUpdate, session: Annotated[AsyncSession, Depends(get_async_session)]
-) -> DesignationRead:
-    return DesignationRead.model_validate(await DesignationService(session).upsert_designation(erp_id, data))
-
-
-@router.put(
     "/designations/bulk",
     response_model=ErpBatchResult,
     tags=["erp-designations"],
     summary="Idempotently upsert multiple ERP designations",
-    description="Applies the same rules as the single designation upsert, with a per-item outcome.",
+    description="Applies designation upsert rules with a per-item outcome.",
 )
 async def upsert_designations_bulk(
     response: Response,

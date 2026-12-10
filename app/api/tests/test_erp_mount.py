@@ -126,7 +126,7 @@ def test_mounted_hmac_uses_full_path_query_and_shared_nonce_store(client, monkey
     monkeypatch.setattr(erp_auth, "get_global_nonce_store", lambda: store)
     audit = AsyncMock()
     monkeypatch.setattr(erp_auth, "record_audit_event", audit)
-    path = f"/erp/v1/employees/by-erp-id/{erp_id}?source=erp&key=a%2Fb"
+    path = "/erp/v1/employees/bulk?source=erp&key=a%2Fb"
     body = b"[]"  # Authenticated requests reach payload validation without executing a DB write.
 
     def headers(target=path):

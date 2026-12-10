@@ -169,13 +169,12 @@ unrelated personal data.
 | Method & path | Notes |
 |---|---|
 | `PUT /erp/v1/organization/{erp_id}` | Single organization |
-| `PUT /erp/v1/units/by-erp-id/{erp_id}`, `/units/bulk` | Teams; bulk = envelope |
-| `PUT /erp/v1/departments/by-erp-id/{erp_id}`, `/departments/bulk` | `unit_erp_id` references the ERP identity of the parent unit |
-| `PUT /erp/v1/designations/by-erp-id/{erp_id}`, `/designations/bulk` | |
-| `PUT /erp/v1/employees/by-erp-id/{erp_id}`, `/employees/bulk` | First call creates the login; later calls preserve the password |
-| `PATCH /erp/v1/employees/{id}/activate`, `/deactivate` | Lifecycle |
+| `PUT /erp/v1/units/bulk` | Batch-only; per-item envelope |
+| `PUT /erp/v1/departments/bulk` | `unit_erp_id` references the ERP identity of the parent unit |
+| `PUT /erp/v1/designations/bulk` | Batch-only; per-item envelope |
+| `PUT /erp/v1/employees/bulk` | Send one employee or many; first call creates the login; status changes use the same upsert contract |
 | `PUT /erp/v1/shifts/by-erp-id/{erp_id}` | Shift definition |
-| `POST /erp/v1/shifts/assignments`, `/assignments/bulk`, `PATCH /assignments/{id}/cancel` | Bulk assignment returns the envelope keyed by employee id |
+| `POST /erp/v1/shifts/assignments/bulk`, `PATCH /erp/v1/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel` | Send a one-employee list for an individual assignment; bulk results use ERP identities |
 | `POST /erp/v1/attendance/records/bulk` | Processed attendance (see §5) |
 | `POST /erp/v1/holidays/bulk` | Organization-wide calendar |
 | `POST /erp/v1/overtime/records/bulk` | Source records only |
@@ -430,6 +429,8 @@ in place (no `/v2` paths):
 
 | Before | After | Action |
 |---|---|---|
+| Single-item employee upsert and activate/deactivate paths | `PUT /employees/bulk` | Send one employee in `employees`; use `status` and optional exit fields for lifecycle changes |
+| Single-item unit, department, designation, and shift assignment paths | Corresponding `*/bulk` endpoint | Send one item (or one employee id) in the batch request |
 | `accepted[]` / `duplicates[]` / `failed[]` | `items[]` with `status` | Read `items[]`; filter by `status`; use `id` for local mapping |
 | `failed[].error` (free text) | `items[].code` + `message` | Branch on `code`, show `message` to operators |
 | `GET /leaves/changes?since=` | `?cursor=` + `next_cursor` | Persist and send `next_cursor`; `since` still works temporarily |

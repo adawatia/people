@@ -16,20 +16,22 @@ def test_erp_ingestion_uses_only_canonical_bulk_routes():
     assert "/v1/leaves/balances/bulk" in paths
 
 
-def test_erp_master_data_has_one_write_route_per_external_identity():
+def test_erp_master_data_uses_batch_routes_for_repeated_entities():
     paths = erp_app.openapi()["paths"]
     prefix = "/v1"
-    upserts = (
-        "/organization/{erp_id}",
+    for path in ("/organization/{erp_id}", "/shifts/by-erp-id/{erp_id}"):
+        assert set(paths[prefix + path]) == {"put"}
+
+    for path in (
         "/units/by-erp-id/{erp_id}",
         "/departments/by-erp-id/{erp_id}",
         "/designations/by-erp-id/{erp_id}",
         "/employees/by-erp-id/{erp_id}",
-        "/shifts/by-erp-id/{erp_id}",
-    )
-    for path in upserts:
-        assert set(paths[prefix + path]) == {"put"}
-
+        "/employees/by-erp-id/{erp_id}/activate",
+        "/employees/by-erp-id/{erp_id}/deactivate",
+        "/shifts/assignments",
+    ):
+        assert prefix + path not in paths
     for path in ("/units", "/departments", "/designations", "/employees", "/shifts"):
         assert prefix + path not in paths
     for path in (
@@ -42,10 +44,7 @@ def test_erp_master_data_has_one_write_route_per_external_identity():
         assert prefix + path not in paths
 
     retained = (
-        "/employees/by-erp-id/{erp_id}/deactivate",
-        "/employees/by-erp-id/{erp_id}/activate",
         "/employees/by-erp-id/{erp_id}/password-reset",
-        "/shifts/assignments",
         "/shifts/assignments/bulk",
         "/shifts/assignments/by-erp-id/{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel",
         "/leaves/periods",
@@ -60,8 +59,7 @@ def test_erp_master_data_has_one_write_route_per_external_identity():
     assert prefix + "/leaves/types/{type_id}" not in paths
     assert "/api/v1/auth/integrations/erp/employees/{employee_id}/password-reset" not in paths
 
-    # Bulk upserts are additive page endpoints, not a second identity-keyed write
-    # route: they carry many erp_ids in the body instead of one in the path.
+    # Batch endpoints are the only write path for repeated ERP entities.
     bulk = (
         "/units/bulk",
         "/departments/bulk",
@@ -71,24 +69,25 @@ def test_erp_master_data_has_one_write_route_per_external_identity():
     for path in bulk:
         assert set(paths[prefix + path]) == {"put"}
 
-    # 25 write/read integration routes plus four operational endpoints:
-    # sync/status, sync/pending-events, and the two reconciliation reports.
-    assert len([path for path in paths if path.startswith(prefix)]) == 29
+    # 18 sync/read integration routes plus four operational endpoints.
+    assert len([path for path in paths if path.startswith(prefix)]) == 22
 
 
-def test_employee_onboarding_is_exposed_only_through_erp_upsert():
+def test_employee_onboarding_is_exposed_only_through_erp_bulk_upsert():
     paths = erp_app.openapi()["paths"]
 
     assert "/api/v1/employees/onboard" not in app.openapi()["paths"]
-    operation = paths["/v1/employees/by-erp-id/{erp_id}"]["put"]
-    assert set(paths["/v1/employees/by-erp-id/{erp_id}"]) == {"put"}
+    assert "/v1/employees/by-erp-id/{erp_id}" not in paths
+    operation = paths["/v1/employees/bulk"]["put"]
+    request_schema = erp_app.openapi()["components"]["schemas"]
     schema_ref = operation["requestBody"]["content"]["application/json"]["schema"]["$ref"]
-    properties = erp_app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]["properties"]
+    bulk_schema = request_schema[schema_ref.rsplit("/", 1)[-1]]
+    item_ref = bulk_schema["properties"]["employees"]["items"]["$ref"]
+    properties = request_schema[item_ref.rsplit("/", 1)[-1]]["properties"]
     assert "role" in properties
     assert "business_role" not in properties
     assert not {"unit_id", "department_id", "designation_id", "shift_id", "reporting_manager_id"} & set(properties)
-    request_schema = erp_app.openapi()["components"]["schemas"][schema_ref.rsplit("/", 1)[-1]]
-    assert request_schema["additionalProperties"] is False
+    assert request_schema[item_ref.rsplit("/", 1)[-1]]["additionalProperties"] is False
     with pytest.raises(ValidationError, match="business_role"):
         EmployeeUpsert.model_validate({"business_role": "ORGANIZATION_OWNER"})
     with pytest.raises(ValidationError):
@@ -114,19 +113,21 @@ def test_erp_leave_master_data_is_under_the_integration_namespace():
     assert "/v1/leaves/types/{type_id}" not in paths
 
 
-def test_erp_shift_assignment_contract_uses_only_external_reference_ids():
+def test_erp_shift_assignment_batch_uses_only_external_reference_ids():
     schema = erp_app.openapi()
     path = (
         "/v1/shifts/assignments/by-erp-id/"
         "{employee_erp_id}/shift/{shift_erp_id}/from/{effective_from}/cancel"
     )
     assert path in schema["paths"]
-    operation = schema["paths"]["/v1/shifts/assignments"]["post"]
-    response_schema = operation["responses"]["201"]["content"]["application/json"]["schema"]
-    response_name = response_schema["$ref"].rsplit("/", 1)[-1]
-    response_fields = schema["components"]["schemas"][response_name]["properties"]
-    assert {"employee_erp_id", "shift_erp_id"} <= set(response_fields)
-    assert not {"id", "employee_id", "shift_id"} & set(response_fields)
+    assert "/v1/shifts/assignments" not in schema["paths"]
+    operation = schema["paths"]["/v1/shifts/assignments/bulk"]["post"]
+    request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    request_name = request_schema["$ref"].rsplit("/", 1)[-1]
+    request_fields = schema["components"]["schemas"][request_name]["properties"]
+    assert {"employee_erp_ids", "shift_erp_id"} <= set(request_fields)
+    assert not {"employee_ids", "shift_id"} & set(request_fields)
+    assert "200" in operation["responses"]
 
 
 def test_collection_contracts_publish_search_not_q():
